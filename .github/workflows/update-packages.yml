@@ -4,12 +4,6 @@ on:
   schedule:
     - cron: "0 10 * * */3"
   workflow_dispatch:
-    inputs:
-      branch:
-        description: "Branch to make PR against"
-        required: false
-        type: string
-        default: "main"
 
 jobs:
   update-and-pr:
@@ -18,14 +12,11 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    env:
-      BRANCH_NAME: ${{ inputs.branch || 'main' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          ref: ${{ env.BRANCH_NAME }}
 
       - name: Install Nix
         uses: cachix/install-nix-action@v31
