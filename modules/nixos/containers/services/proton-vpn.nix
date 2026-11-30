@@ -15,6 +15,9 @@ let
   wireguardInterface = "wg-proton";
   # Port of the Proton WireGuard endpoint
   endpointPort = 51820;
+  # DNS for the VPN container and the VPN'd OCI containers. Not in `lanSubnets`,
+  # so queries go through the tunnel.
+  tunnelDns = "1.1.1.1";
 
   # Subnets reached directly instead of through the tunnel (LAN, home VPN,
   # containers). The tunnel is IPv4-only
@@ -128,7 +131,7 @@ lib.mkMerge [
           [Interface]
           PrivateKey = ${config.sops.placeholder."wireguard/proton/private_key"}
           Address = 10.2.0.2/32
-          DNS = 10.2.0.1
+          DNS = ${tunnelDns}
           MTU = 1420
           FwMark = 51820
           PostUp = ${postUpFile}
@@ -311,7 +314,7 @@ lib.mkMerge [
       extraOptions = [
         "--network=${ociNetwork}"
         "--ip=${containerConfig.address}"
-        "--dns=10.2.0.1"
+        "--dns=${tunnelDns}"
       ];
     }) ociBehindVpn;
   })
