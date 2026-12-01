@@ -50,8 +50,13 @@ in
       };
 
       # System-wide KDE defaults; `[$i]` marks the key immutable, so it takes
-      # precedence over ~/.config/kdeglobals and is greyed out in the GUI
+      # precedence over ~/.config/kdeglobals and is greyed out in the GUI.
+      # Konsole is excluded above, so `Terminal=true` apps must use Ghostty
       etc."xdg/kdeglobals".text = ''
+        [General]
+        TerminalApplication=ghostty
+        TerminalService=com.mitchellh.ghostty.desktop
+
         [KScreen]
         XwaylandClientsScale[$i]=${lib.boolToString cfg.x11AppsScaleThemselves}
       '';

@@ -63,5 +63,12 @@ in
         });
       };
     };
+
+    # Installing/updating needs Flathub; without this the boot-time run starts
+    # before DNS works and fails once before its restart succeeds
+    systemd.services.flatpak-managed-install = {
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+    };
   };
 }
