@@ -35,16 +35,28 @@ let
     '';
   };
 
-  # Instance: the failed unit (`notify-failure@%n.service`)
+  # Instance: the failed unit (`notify-failure@%n.service`). Crash loops would flood
+  # the phone, so each unit notifies at most once per `cfg.muteFor`
   notifyFailure = pkgs.writeShellApplication {
     name = "notify-failure";
     runtimeInputs = [
       publish
+      pkgs.coreutils
       config.systemd.package
     ];
     text = ''
-      journalctl --unit "$1" --lines 15 --no-pager --output cat \
-        | ntfy-publish -t "${config.networking.hostName}: $1 failed" -p high -g warning
+      stamp="$STATE_DIRECTORY/$1"
+      if [[ -f $stamp ]] && (($(date +%s) - $(stat -c %Y "$stamp") < ${toString cfg.muteFor})); then
+        echo "Already notified about $1 recently, muted"
+        exit 0
+      fi
+      touch "$stamp"
+
+      {
+        journalctl --unit "$1" --lines 15 --no-pager --output cat
+        echo
+        echo "Further failures of $1 are muted for ${toString (cfg.muteFor / 60)} min."
+      } | ntfy-publish -t "${config.networking.hostName}: $1 failed" -p high -g warning
     '';
   };
 in
@@ -79,6 +91,12 @@ in
       description = "File with the publishing token";
     };
 
+    muteFor = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 3600;
+      description = "Seconds after a failure notification during which the same unit stays quiet";
+    };
+
     onFailure = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
@@ -96,6 +114,7 @@ in
           description = "Publish the failure of %i to ntfy";
           serviceConfig = {
             Type = "oneshot";
+            StateDirectory = "notify-failure";
             ExecStart = "${lib.getExe notifyFailure} %i";
           };
         };
