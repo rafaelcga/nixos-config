@@ -127,6 +127,13 @@ lib.mapAttrs mkServiceData {
     description = "Personal finance manager";
   };
 
+  firefly-iii-importer = {
+    displayName = "Firefly III Importer";
+    icon = "firefly-iii";
+    description = "Bank imports into Firefly III";
+    container = "firefly-iii";
+  };
+
   trawl = {
     icon = "https://docs.trawl.germondai.com/logo-dark.svg";
     description = "Self-hosted scraping engine";

@@ -257,6 +257,7 @@ lib.mkMerge [
                 "Cloud Services" = mkGroup [
                   "trilium"
                   "firefly-iii"
+                  "firefly-iii-importer"
                 ];
               }
               {

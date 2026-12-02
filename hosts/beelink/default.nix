@@ -26,7 +26,10 @@
       };
     };
     # Services
-    caddy.enable = true;
+    caddy = {
+      enable = true;
+      externalPort = 4433; # Router port forward to 443
+    };
     crowdsec.enable = true;
     # Containers
     containers.services = {
@@ -91,6 +94,7 @@
       firefly-iii = {
         enable = true;
         hostPort = 8013;
+        hostPorts.firefly-iii-importer = 8014;
       };
     };
   };
