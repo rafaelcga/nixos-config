@@ -88,6 +88,10 @@
         enable = true;
         hostPort = 8012;
       };
+      firefly-iii = {
+        enable = true;
+        hostPort = 8013;
+      };
     };
   };
 }

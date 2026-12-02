@@ -4,7 +4,10 @@
 
 # Sets the password shared by the qBittorrent and AdGuard web UIs. It lives in
 # three secrets that must agree:
-#   passwords/services          plain text, for the Homepage widgets
+#   passwords/services          plain text, for the Homepage widgets. Firefly III
+#                               also derives its APP_KEY from it: rotating logs
+#                               out its sessions and invalidates data encrypted
+#                               with the old key
 #   qbittorrent/password_hash   PBKDF2-SHA512 in qBittorrent's @ByteArray format
 #   adguard/password_hash       bcrypt
 # The password is read once from the terminal and only passed through stdin.
