@@ -6,7 +6,7 @@
 #   passwords/services          plain text (Homepage widgets; Firefly III's APP_KEY,
 #                               so rotating logs it out and breaks its encrypted data)
 #   qbittorrent/password_hash   PBKDF2-SHA512, qBittorrent's @ByteArray format
-#   adguard/password_hash       bcrypt
+#   adguard/password_hash       bcrypt (also the ntfy login)
 # Read once from the terminal and only passed through stdin.
 
 set -euo pipefail

@@ -96,6 +96,10 @@
         hostPort = 8013;
         hostPorts.firefly-iii-importer = 8014;
       };
+      ntfy = {
+        enable = true;
+        hostPort = 8015;
+      };
     };
   };
 }
