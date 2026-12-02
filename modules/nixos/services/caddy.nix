@@ -252,6 +252,21 @@ in
       '';
     };
 
+    externalPort = lib.mkOption {
+      type = lib.types.port;
+      default = 443;
+      example = 4433;
+      description = "HTTPS port clients use to reach Caddy (e.g. a router port forward)";
+    };
+
+    externalPortSuffix = lib.mkOption {
+      type = lib.types.str;
+      default = lib.optionalString (cfg.externalPort != 443) ":${toString cfg.externalPort}";
+      readOnly = true;
+      internal = true;
+      description = "`:<externalPort>` for public URLs, empty for 443";
+    };
+
     virtualHosts = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule virtualHostOpts);
       default = { };
