@@ -8,6 +8,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    modules.nixos.notify.onFailure = [ "nixos-upgrade" ];
+
     system.autoUpgrade = {
       enable = true;
       flake = "github:rafaelcga/nixos-config";

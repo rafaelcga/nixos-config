@@ -1,0 +1,146 @@
+"""Imports every Data Importer JSON config in IMPORT_DIR and publishes to ntfy when an
+import fails or an Enable Banking authorization is about to expire."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+import jwt
+
+IMPORT_DIR = Path(os.environ["IMPORT_DIR"])
+ARTISAN = os.environ["ARTISAN"]
+EB_API = "https://api.enablebanking.com"
+# Days before expiry that trigger a reminder (runs are daily)
+REMIND_DAYS = {14, 7, 3, 1}
+# 73/76: nothing new to import
+OK_EXIT_CODES = {0, 73, 76}
+
+
+def read(env: str) -> str:
+    return Path(os.environ[env]).read_text().strip()
+
+
+def eb_token() -> str:
+    # Same claims the Data Importer signs its own requests with
+    now = int(time.time())
+    claims = {
+        "iss": "enablebanking.com",
+        "aud": "api.enablebanking.com",
+        "iat": now,
+        "exp": now + 3600,
+    }
+    return jwt.encode(
+        claims,
+        read("EB_PRIVATE_KEY_FILE"),
+        algorithm="RS256",
+        headers={"kid": read("EB_APP_ID_FILE")},
+    )
+
+
+def check_sessions(config: Path, token: str) -> list[str]:
+    problems = []
+    sessions = json.loads(config.read_text()).get("enable_banking_sessions", [])
+    for session in sessions:
+        request = urllib.request.Request(
+            f"{EB_API}/sessions/{session}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                data = json.load(response)
+        except Exception as error:
+            problems.append(f"{config.name}: could not check session {session}: {error}")
+            continue
+
+        status = data.get("status")
+        if status != "AUTHORIZED":
+            problems.append(f"{config.name}: bank authorization is {status}")
+            continue
+
+        valid_until = data.get("access", {}).get("valid_until")
+        if not valid_until:
+            continue
+        expiry = datetime.fromisoformat(valid_until)
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+        days = (expiry - datetime.now(timezone.utc)).days
+        if days <= 0 or days in REMIND_DAYS:
+            problems.append(
+                f"{config.name}: bank authorization expires in {max(days, 0)} day(s)"
+                f" ({expiry:%Y-%m-%d})"
+            )
+    return problems
+
+
+def run_import(config: Path) -> str | None:
+    result = subprocess.run(
+        [ARTISAN, "importer:import", str(config)], capture_output=True, text=True
+    )
+    output = (result.stdout + result.stderr).strip()
+    print(f"== {config.name} (exit {result.returncode})\n{output}", flush=True)
+    if result.returncode in OK_EXIT_CODES:
+        return None
+    tail = "\n".join(output.splitlines()[-15:])
+    return f"{config.name}: import failed (exit {result.returncode})\n{tail}"
+
+
+def publish(title: str, message: str, priority: str) -> None:
+    # Never fatal: the import results are still in the journal
+    try:
+        _publish(title, message, priority)
+    except Exception as error:
+        print(f"Could not publish to ntfy: {error}\n{title}\n{message}", file=sys.stderr)
+
+
+def _publish(title: str, message: str, priority: str) -> None:
+    request = urllib.request.Request(
+        os.environ["NTFY_URL"],
+        data=message.encode(),
+        headers={
+            "Authorization": f"Bearer {read('NTFY_TOKEN_FILE')}",
+            "Title": title,
+            "Priority": priority,
+            "Tags": "moneybag",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=30):
+        pass
+
+
+def main() -> int:
+    configs = sorted(IMPORT_DIR.glob("*.json"))
+    if not configs:
+        print(f"No JSON configs in {IMPORT_DIR}, nothing to do")
+        return 0
+
+    reminders = []
+    try:
+        token = eb_token()
+        for config in configs:
+            reminders += check_sessions(config, token)
+    except Exception as error:
+        reminders.append(f"Could not check the Enable Banking authorizations: {error}")
+
+    failures = [failure for config in configs if (failure := run_import(config))]
+
+    if reminders:
+        publish(
+            "Firefly III: authenticate again",
+            "\n".join(reminders)
+            + "\n\nRun an Enable Banking import in the Data Importer and copy its"
+            " configuration JSON to the auto-import directory.",
+            "high",
+        )
+    if failures:
+        publish("Firefly III: import failed", "\n\n".join(failures), "high")
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

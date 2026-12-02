@@ -277,6 +277,7 @@ lib.mkMerge [
                 ++ (mkGroup [
                   "adguard"
                   "ddns-updater"
+                  "ntfy"
                 ]);
               }
               {

@@ -134,6 +134,10 @@ lib.mapAttrs mkServiceData {
     container = "firefly-iii";
   };
 
+  ntfy = {
+    description = "Push notifications";
+  };
+
   trawl = {
     icon = "https://docs.trawl.germondai.com/logo-dark.svg";
     description = "Self-hosted scraping engine";

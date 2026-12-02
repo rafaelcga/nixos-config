@@ -3,8 +3,9 @@
     ./homepage
     ./adguard.nix
     ./ddns-updater.nix
-    ./firefly-iii.nix
+    ./firefly-iii
     ./jellyfin.nix
+    ./ntfy.nix
     ./proton-vpn.nix
     ./qbittorrent.nix
     ./servarr.nix

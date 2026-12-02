@@ -1,0 +1,108 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.modules.nixos.notify;
+  ntfy = config.modules.nixos.containers.services.ntfy;
+
+  publish = pkgs.writeShellApplication {
+    name = "ntfy-publish";
+    runtimeInputs = [ pkgs.curl ];
+    text = ''
+      usage() {
+        echo "Usage: ntfy-publish [-t title] [-p priority] [-g tags] [-T topic] < message" >&2
+        exit 1
+      }
+
+      title="" priority="default" tags="" topic=${lib.escapeShellArg cfg.topic}
+      while getopts "t:p:g:T:" opt; do
+        case "$opt" in
+          t) title="$OPTARG" ;;
+          p) priority="$OPTARG" ;;
+          g) tags="$OPTARG" ;;
+          T) topic="$OPTARG" ;;
+          *) usage ;;
+        esac
+      done
+
+      curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-connrefused \
+        -H "Authorization: Bearer $(<${lib.escapeShellArg cfg.tokenFile})" \
+        -H "Title: $title" -H "Priority: $priority" -H "Tags: $tags" \
+        --data-binary @- "${cfg.url}/$topic"
+    '';
+  };
+
+  # Instance: the failed unit (`notify-failure@%n.service`)
+  notifyFailure = pkgs.writeShellApplication {
+    name = "notify-failure";
+    runtimeInputs = [
+      publish
+      config.systemd.package
+    ];
+    text = ''
+      journalctl --unit "$1" --lines 15 --no-pager --output cat \
+        | ntfy-publish -t "${config.networking.hostName}: $1 failed" -p high -g warning
+    '';
+  };
+in
+{
+  options.modules.nixos.notify = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = ntfy.enable;
+      defaultText = lib.literalExpression "config.modules.nixos.containers.services.ntfy.enable";
+      description = "Publish server notifications to the ntfy container";
+    };
+
+    topic = lib.mkOption {
+      type = lib.types.str;
+      default = config.networking.hostName;
+      description = "Default ntfy topic";
+    };
+
+    url = lib.mkOption {
+      type = lib.types.str;
+      default = "http://${ntfy.address}:${toString ntfy.containerPort}";
+      readOnly = true;
+      internal = true;
+      description = "ntfy server URL, over the container bridge";
+    };
+
+    tokenFile = lib.mkOption {
+      type = lib.types.str;
+      default = config.sops.secrets."ntfy/token".path;
+      readOnly = true;
+      internal = true;
+      description = "File with the publishing token";
+    };
+
+    onFailure = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "nixos-upgrade" ];
+      description = "Services (without `.service`) that publish a notification when they fail";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    environment.systemPackages = [ publish ];
+
+    systemd.services = lib.mkMerge [
+      {
+        "notify-failure@" = {
+          description = "Publish the failure of %i to ntfy";
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = "${lib.getExe notifyFailure} %i";
+          };
+        };
+      }
+      (lib.genAttrs cfg.onFailure (_: {
+        onFailure = [ "notify-failure@%n.service" ];
+      }))
+    ];
+  };
+}

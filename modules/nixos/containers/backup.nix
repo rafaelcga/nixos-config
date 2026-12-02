@@ -66,6 +66,8 @@ in
   };
 
   config = lib.mkIf (cfg.backup.enable && backedUp != [ ]) {
+    modules.nixos.notify.onFailure = [ "rclone-containers-backup" ];
+
     sops.secrets."rclone_proton_config" = { };
 
     systemd.services.rclone-containers-backup = {

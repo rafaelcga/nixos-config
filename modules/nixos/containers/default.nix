@@ -167,6 +167,11 @@ in
         }
       ];
 
+    modules.nixos.notify.onFailure =
+      lib.mapAttrsToList (name: _: "container@${name}") nspawnContainers
+      ++ lib.mapAttrsToList (name: _: "podman-${name}") ociContainers
+      ++ lib.optional (ociContainers != { }) "podman-update-images";
+
     boot.enableContainers = true;
     virtualisation = {
       containers.enable = true;
