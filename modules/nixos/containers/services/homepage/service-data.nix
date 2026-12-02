@@ -122,6 +122,11 @@ lib.mapAttrs mkServiceData {
     description = "Personal knowledge base through notes";
   };
 
+  firefly-iii = {
+    displayName = "Firefly III";
+    description = "Personal finance manager";
+  };
+
   trawl = {
     icon = "https://docs.trawl.germondai.com/logo-dark.svg";
     description = "Self-hosted scraping engine";
