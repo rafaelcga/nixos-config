@@ -23,6 +23,14 @@ let
             api_key {$PORKBUN_API_KEY}
             api_secret_key {$PORKBUN_API_SECRET_KEY}
         }
+
+        # Redirect plain HTTP on the HTTPS port to HTTPS (same host and port)
+        servers :443 {
+            listener_wrappers {
+                http_redirect
+                tls
+            }
+        }
       ''
       (lib.optionalString crowdsec.enable ''
         crowdsec {
