@@ -46,8 +46,7 @@ let
         fi
 
         echo "Registering the bouncer and saving the new API key"
-        # Only stdout goes to the key file: warnings printed by cscli on stderr
-        # would otherwise end up in the key and break its consumers
+        # Only stdout: cscli's stderr warnings would corrupt the key
         if ! cscli bouncers add --output raw -- ${name} >${apiKeyFile}; then
           echo "Failed to register the bouncer" >&2
           rm -f ${apiKeyFile}
@@ -94,8 +93,7 @@ let
       };
     };
 
-  # The upstream module only hooks the blocklists into the `input` chain when
-  # using nftables. Also drop banned IPs on forwarded (container) traffic.
+  # Upstream only hooks the blocklists into `input`; also drop banned forwarded traffic
   mkForwardChain =
     family: setName: nftCfg:
     lib.mkIf (cfgBouncer.createRulesets && nftCfg.enabled && nftCfg.set-only) {
@@ -196,10 +194,8 @@ in
 
           acquisitions = [
             {
-              # Matches on the same field are OR-ed by journalctl, so a single
-              # reader covers all transports. Each entry is read exactly once:
-              # overlapping acquisitions would duplicate events and make
-              # scenarios trigger with half the intended threshold.
+              # journalctl ORs same-field matches: one reader covers all transports.
+              # Overlapping ones would duplicate events, halving scenario thresholds
               source = "journalctl";
               journalctl_filter = [
                 "_TRANSPORT=journal"

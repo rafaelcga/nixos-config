@@ -52,17 +52,15 @@ in
           "flakes"
         ];
 
-        # `trusted-users` is left at its default, root only: a trusted user can
-        # disable signature checks or add caches, which amounts to root
-        # without sudo. Only wheel may use the daemon at all
+        # `trusted-users` stays root-only: trusted users can skip signature checks or
+        # add caches (root without sudo). Only wheel may use the daemon at all
         allowed-users = [
           "root"
           "@wheel"
         ];
 
-        # Used for everyone's builds. Listing them as trusted-substituters too
-        # lets non-trusted users explicitly opt into them (e.g. a flake's
-        # `nixConfig.extra-substituters`)
+        # Used for all builds; also trusted-substituters so users can opt in explicitly
+        # (e.g. a flake's `nixConfig.extra-substituters`)
         inherit substituters;
         trusted-substituters = substituters;
         trusted-public-keys = [

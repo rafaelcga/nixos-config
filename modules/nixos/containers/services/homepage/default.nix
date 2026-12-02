@@ -105,8 +105,7 @@ lib.mkMerge [
       allowedTCPPorts = lib.optionals caddy.enable [ caddy.adminProxyPort ];
     };
 
-    # The admin API only listens on loopback. Expose to the container bridge
-    # just the read-only endpoint the Caddy widget needs
+    # Expose only the widget's read-only endpoint of the loopback admin API to bridge
     services.caddy.virtualHosts."http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}" =
       lib.mkIf caddy.enable
         {
@@ -140,9 +139,7 @@ lib.mkMerge [
       config = {
         services.homepage-dashboard = {
           enable = true;
-          # The host's pkgs, which carry overlays/homepage-dashboard.nix (adds the logo).
-          # The container evaluates its own pkgs without host overlays, so the
-          # default package here would be missing the logo.
+          # Host pkgs: the container's lack overlays/homepage-dashboard.nix (logo)
           package = pkgs.homepage-dashboard;
 
           listenPort = cfg.containerPort;

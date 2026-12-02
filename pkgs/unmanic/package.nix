@@ -45,8 +45,7 @@ let
     '';
   };
 
-  # Unmanic pins exact versions of these (see its requirements.txt), which
-  # differ from nixpkgs
+  # Exact versions pinned by Unmanic's requirements.txt, unlike nixpkgs'
   mkPythonDep =
     {
       pname,

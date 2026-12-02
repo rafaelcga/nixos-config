@@ -68,9 +68,8 @@ let
     abort @denied
   '';
 
-  # Access logs are kept in Caddy's default JSON format, which is what
-  # CrowdSec's `crowdsecurity/caddy-logs` parser expects.
-  # Group-readable so that CrowdSec can read them (see `extraGroups` below).
+  # Default JSON format, as CrowdSec's `crowdsecurity/caddy-logs` parser expects;
+  # group-readable for CrowdSec (see `extraGroups`)
   mkLogFormat = hostName: ''
     output file ${cfgCaddy.logDir}/access-${hostName}.log {
         mode 0640
@@ -120,9 +119,7 @@ let
     };
   };
 
-  # Builds Caddy's environment file from the sops template, the current public
-  # IP and (optionally) the CrowdSec bouncer API key. Caddy is only restarted
-  # when the resulting file actually changes.
+  # Builds Caddy's env (sops, public IP, CrowdSec key); restarts Caddy only on changes
   generateEnv = pkgs.writeShellApplication {
     name = "generate-caddy-env";
     runtimeInputs = with pkgs; [
@@ -141,11 +138,11 @@ let
 
       CURR_IP=""
 
-      # Loop through services and stop at the first one that returns a valid IP
+      # Use the first service returning a valid IP
       for url in "''${SERVICES[@]}"; do
         res="$(curl -4 -s -f -m 3 "$url" 2>/dev/null | tr -d '[:space:]' || true)"
 
-        # Validate that the response is strictly an IPv4 address
+        # Strictly an IPv4 address
         if [[ "$res" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
           CURR_IP="$res"
           break
@@ -178,8 +175,7 @@ let
       mv "$tmp" "${envFile}"
       echo "Environment updated (public IP: $CURR_IP)"
 
-      # --no-block: Caddy is ordered after this unit, so waiting for the restart
-      # job from inside this unit would deadlock
+      # --no-block: Caddy is ordered after this unit, so waiting would deadlock
       if systemctl is-active --quiet caddy.service || systemctl is-failed --quiet caddy.service; then
         echo "Restarting Caddy to apply the new environment..."
         systemctl restart --no-block caddy.service
@@ -280,8 +276,7 @@ in
         };
 
         sops = {
-          # Rerun when a rotated secret changes: it rewrites the env file and
-          # restarts Caddy if needed
+          # Rerun on secret rotation (rewrites the env file, restarts Caddy if needed)
           templates."caddy-env".restartUnits = [ "${envServiceName}.service" ];
           secrets = {
             "web_domain".sopsFile = config.modules.nixos.sops-nix.commonSopsFile;
@@ -333,10 +328,8 @@ in
         services.crowdsec = {
           hub.collections = [ "crowdsecurity/caddy" ];
 
-          # Login brute force, from the access logs: failed POSTs to the login
-          # endpoints the virtual hosts declare. 401 = wrong credentials,
-          # 403 = right password but not allowed (e.g. no remote access),
-          # 429 = the app's own login rate limiter kicked in
+          # Login brute force: failed POSTs to `loginPaths`. 401 = wrong credentials,
+          # 403 = valid but not allowed (e.g. no remote access), 429 = app rate limit
           settings.scenarios =
             let
               loginPaths = lib.unique (
@@ -348,8 +341,7 @@ in
               type = "leaky";
               name = "local/http-login-bf";
               description = "Repeated failed logins on the services behind Caddy";
-              # Paths are compared lower-cased and without the query string
-              # (Jellyfin's routes are case-insensitive)
+              # Lower-cased, no query string (Jellyfin's routes are case-insensitive)
               filter = lib.concatStringsSep " && " [
                 "evt.Meta.log_type == 'http_access-log'"
                 "evt.Meta.http_verb == 'POST'"
@@ -357,11 +349,9 @@ in
                 "Split(lower(evt.Meta.http_path), '?')[0] in [${quoted loginPaths}]"
               ];
               groupby = "evt.Meta.source_ip";
-              # Leaky bucket draining one failure per minute: 6 quick failures
-              # ban, as do ~8 at one every 20 s. Only a sustained pace of one
-              # per minute or slower is tolerated (≤1440 guesses a day). The
-              # hub's generic 401/403 scenarios drain every 10 s, so they only
-              # catch fast attacks, and split them per exact path
+              # Drains one failure/min: 6 quick ones (or ~8 at one per 20 s) ban;
+              # ≤1/min (≤1440 guesses a day) is tolerated. The hub's 401/403 scenarios
+              # drain every 10 s per exact path, so they only catch fast attacks
               capacity = 5;
               leakspeed = "1m";
               blackhole = "5m";

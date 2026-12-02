@@ -82,7 +82,7 @@ in
           nvidiaPersistenced = true; # Forces GPU to stay awake
         };
         services.xserver.videoDrivers = [ "nvidia" ];
-        # Load GPU modules as soon as posible
+        # Load GPU modules early
         boot.initrd.kernelModules = [
           "nvidia"
           "nvidia_modeset"

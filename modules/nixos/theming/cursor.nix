@@ -37,16 +37,13 @@ in
     environment = {
       systemPackages = [ cfg.package ];
 
-      # Set through PAM for every login session, so apps launched from the
-      # desktop get the same cursor as those launched from a shell (Home
-      # Manager's `home.sessionVariables` only reach shells)
+      # Via PAM, so desktop apps match shells (HM's sessionVariables only reach shells)
       sessionVariables = {
         XCURSOR_THEME = cfg.name;
         XCURSOR_SIZE = toString cfg.size;
       };
 
-      # KWin takes the cursor from kcminputrc rather than the environment.
-      # Lock it (`[$i]`) to this module's values, overriding System Settings.
+      # KWin reads kcminputrc, not the env: lock it (`[$i]`) over System Settings
       etc."xdg/kcminputrc" = lib.mkIf config.modules.nixos.plasma.enable {
         text = ''
           [Mouse]

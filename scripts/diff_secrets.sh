@@ -2,9 +2,8 @@
 # shellcheck shell=bash
 #!nix-shell --quiet -i bash -p coreutils git openssh sops wireguard-tools "python3.withPackages (p: [ p.pyyaml ])"
 
-# Compares the secrets of two revisions without printing any value: for every
-# secret, whether it changed, plus a format check of the known secret types
-# (e.g. after a rotation). Asks for your SSH key passphrase only once.
+# Compares two revisions' secrets without printing values: which changed, plus format
+# checks of known types (e.g. after a rotation). Asks for the SSH key passphrase once
 
 set -euo pipefail
 
@@ -27,8 +26,7 @@ umask 077
 tmp="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/diff-secrets.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 
-# sops prompts for the passphrase on every decryption: unlock a temporary copy
-# of the key once instead (in a private tmpfs directory, removed on exit)
+# sops asks the passphrase per decryption: unlock a key once (tmpfs, removed on exit)
 key="${SOPS_AGE_SSH_PRIVATE_KEY_FILE:-$HOME/.ssh/id_ed25519}"
 if ! ssh-keygen -y -P "" -f "$key" >/dev/null 2>&1; then
   cp "$key" "$tmp/key"

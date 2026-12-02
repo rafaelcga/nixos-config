@@ -5,8 +5,8 @@ on:
     - cron: "0 10 * * *"
   workflow_dispatch:
 
-# All writes (push, PR, labels) go through the GH_TOKEN PAT, so that the PR
-# triggers build-flake.yml; the default token only needs to read.
+# Writes (push, PR, labels) use the GH_TOKEN PAT so the PR triggers build-flake.yml;
+# the default token only reads
 permissions:
   contents: read
 
@@ -28,8 +28,7 @@ jobs:
           github-token: ${{ secrets.GH_TOKEN }}
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      # Logs are tee'd so the PR body can list what actually changed
-      # (pipefail keeps failures from being masked by tee).
+      # Logs are tee'd for the PR body (pipefail keeps tee from masking failures)
       - name: Update flake.lock
         run: nix flake update 2>&1 | tee "$RUNNER_TEMP/flake.log"
 
@@ -38,7 +37,7 @@ jobs:
 
       - name: Run local packages update script
         env:
-          # Restrict Nix concurrency to prevent OOM on standard runners
+          # Limit Nix concurrency to avoid OOM on standard runners
           NIX_CONFIG: |
             max-jobs = 1
             cores = 2

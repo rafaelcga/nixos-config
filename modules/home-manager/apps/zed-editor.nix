@@ -163,8 +163,7 @@ in
         SOPS_EDITOR = "zeditor --wait";
       };
 
-      # User-level instructions for the Claude Agent (`claude-acp` above). Zed
-      # has no setting for them, but Claude Code loads this file in every session.
+      # Claude Agent user instructions: Zed has no setting, but Claude Code loads this
       file.".claude/CLAUDE.md".text = ''
         # Environment
 

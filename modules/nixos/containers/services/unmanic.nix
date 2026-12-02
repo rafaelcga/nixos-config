@@ -36,7 +36,7 @@ lib.mkMerge [
             ui_port = cfg.containerPort;
             enable_library_scanner = true;
             run_full_scan_on_start = true;
-            cache_path = "${cfg.dataDir}/cache"; # Don't use /tmp in case its in RAM
+            cache_path = "${cfg.dataDir}/cache"; # Not /tmp, which may be in RAM
           };
         };
       };

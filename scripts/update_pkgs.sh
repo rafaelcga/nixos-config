@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_DIR="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
 cd "$REPO_DIR"
 
-# Packages with an update.sh use it; the rest go through nix-update directly.
+# Packages with an update.sh use it; the rest use nix-update
 function update_pkg() {
   local pkg="$1"
 

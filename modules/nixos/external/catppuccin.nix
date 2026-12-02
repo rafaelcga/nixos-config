@@ -77,8 +77,7 @@ in
       };
     in
     lib.mkMerge [
-      # Set unconditionally: the upstream module is always imported, so hosts
-      # with the theme disabled must still set autoEnable explicitly.
+      # Unconditional: the upstream module is always imported, even when disabled
       {
         catppuccin = {
           enable = cfg.enable;
@@ -88,8 +87,7 @@ in
       (lib.mkIf cfg.enable (
         lib.mkMerge [
           themeConfig
-          # Binary cache at the system level only: the Nix daemon ignores caches
-          # from the user's nix.conf, since only root is a trusted user
+          # System-level: the daemon ignores user caches (only root is trusted)
           { catppuccin.cache.enable = true; }
           (lib.mkIf config.modules.nixos.papirus.enable {
             modules.nixos.papirus.package = pkgs.catppuccin-papirus-folders.override {

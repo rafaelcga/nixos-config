@@ -77,10 +77,9 @@ lib.mkMerge [
             User = user.name;
             Group = user.group;
           };
-          # Runs after the module has written AdGuardHome.yaml from `settings`.
-          # Never fatal: DNS must keep working even if the web UI login can't be set.
-          # No `sed -i`: it fchown()s its temp file, which the unit's seccomp filter
-          # (~@privileged) kills. Write a temp file and rename it, like the module does.
+          # Runs after the module writes AdGuardHome.yaml. Never fatal: DNS must work
+          # without the web UI login. No `sed -i`: its fchown() is killed by the seccomp
+          # filter (~@privileged); write and rename instead
           preStart = lib.mkAfter ''
             config_file="$STATE_DIRECTORY/AdGuardHome.yaml"
             if hash="$(< "${passwordSecret}")" && [ -n "$hash" ] \
