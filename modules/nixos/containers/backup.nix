@@ -27,9 +27,8 @@ let
     in
     pkgs.writeText "rclone-container-excludes" (lib.concatStringsSep "\n" allExcludes + "\n");
 
-  # Containers stopped during the sync so their databases are copied consistently.
-  # Only those with a dataDir: stopping e.g. proton-vpn would take down every
-  # container bound to it.
+  # Stopped during the sync for consistent database copies. Only those with a dataDir:
+  # stopping e.g. proton-vpn would take down every container bound to it
   unitsToStop =
     map
       (
@@ -72,8 +71,7 @@ in
     systemd.services.rclone-containers-backup = {
       description = "Backup ${cfg.dataDir} to Proton Drive";
       wants = [ "network-online.target" ];
-      # sops-nix only uses a unit with `useSystemdActivation`; otherwise secrets
-      # are installed during activation, before any service starts
+      # Without `useSystemdActivation`, sops-nix installs secrets before any service
       after = [
         "network-online.target"
       ]
@@ -101,9 +99,7 @@ in
                 config.systemd.package
               ];
               text = ''
-                # rclone needs a mutable configuration (it saves refreshed
-                # session tokens), so it can't be compared with the secret
-                # directly: re-seed it whenever the secret itself changes
+                # rclone saves refreshed tokens: re-seed only when the secret changes
                 secret_hash="$(sha256sum <"${secretPath}" | cut -d' ' -f1)"
                 if [[ ! -f "${mutableConfig}" || "$(cat "${seedHash}" 2>/dev/null)" != "$secret_hash" ]]; then
                   echo "Seeding rclone.conf from the sops-nix secret..."

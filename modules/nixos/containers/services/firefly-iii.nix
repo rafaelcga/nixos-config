@@ -46,8 +46,7 @@ lib.mkMerge [
       config = {
         networking.firewall.allowedTCPPorts = [ cfg.containerPort ];
 
-        # Laravel's APP_KEY must be exactly 32 bytes (AES-256), so derive it from
-        # the service password: base64 of its SHA-256 digest
+        # APP_KEY must be 32 bytes (AES-256): base64 of the password's SHA-256 digest
         systemd.services.${appKeyUnit} = rec {
           description = "Derive the Firefly III APP_KEY from the service password";
           requiredBy = [ "firefly-iii-setup.service" ];
@@ -92,8 +91,7 @@ lib.mkMerge [
               # Requests arrive from Caddy (or forwarded ports) through the bridge host
               TRUSTED_PROXIES = bridge.ipv4.host;
             }
-            # `_FILE` values are exported after the plain ones, so this overrides
-            # the module's default APP_URL with the domain from sops
+            # Overrides the default APP_URL: `_FILE` values are exported last
             (lib.mkIf configModules.caddy.enable { APP_URL_FILE = appUrlFile; })
           ];
         };

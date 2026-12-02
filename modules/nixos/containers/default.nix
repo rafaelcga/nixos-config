@@ -260,9 +260,8 @@ in
         };
 
         services = lib.mkMerge [
-          # `pull = "newer"` only pulls when a container starts, so restart them
-          # daily to pick up new images. (`podman auto-update` would need
-          # per-container labels and a rootless timer per user.)
+          # `pull = "newer"` only pulls on start: restart daily for new images (`podman
+          # auto-update` would need per-container labels and per-user rootless timers)
           (lib.mkIf (ociContainers != { }) {
             "podman-update-images" = {
               description = "Restart OCI containers to pull newer images";
@@ -382,8 +381,8 @@ in
 
               modules.nixos.nix-impl = config.modules.nixos.nix-impl;
 
-              # Use systemd-resolved inside the container
-              # Workaround for bug https://github.com/NixOS/nixpkgs/issues/162686
+              # systemd-resolved, working around
+              # https://github.com/NixOS/nixpkgs/issues/162686
               networking.useHostResolvConf = lib.mkForce false;
               services.resolved.enable = true;
 

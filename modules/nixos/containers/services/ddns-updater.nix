@@ -22,9 +22,8 @@ lib.mkMerge [
         "porkbun/api_secret_key" = { };
       };
       # https://github.com/qdm12/ddns-updater/blob/master/docs/porkbun.md
-      # Holds the Porkbun keys: kept root-only (sops-nix default 0400) and
-      # handed to the service as a systemd credential, so the shared container
-      # UID can't read it
+      # Holds the Porkbun keys: root-only (sops-nix default) and passed as a
+      # systemd credential, so the shared container UID can't read it
       templates."ddns-updater/config.json" = {
         content = ''
           {
@@ -67,9 +66,8 @@ lib.mkMerge [
           };
         };
 
-        # Runs with the upstream module's DynamicUser instead of the shared
-        # container UID. Container root, which owns the bind-mounted secret
-        # (identity mapping), loads it into the service's private credentials
+        # Upstream DynamicUser, not the shared UID: container root (owner of the
+        # bind-mounted secret via identity mapping) loads it as a private credential
         systemd.services.ddns-updater.serviceConfig.LoadCredential = [
           "${credentialName}:${configPath}"
         ];

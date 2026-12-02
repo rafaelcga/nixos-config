@@ -24,8 +24,7 @@ done
 config_path="$REPO_DIR/hosts/$hostname/hardware-configuration.nix"
 echo "Generating hardware configuration for '$hostname'..."
 
-# stderr goes to the terminal, so warnings never end up in the generated file.
-# Formatted like the rest of the repository (nixfmt reads stdin)
+# Warnings (stderr) stay out of the file; nixfmt formats it like the repo
 config="$(nixos-generate-config --show-hardware-config --no-filesystems | nixfmt -)"
 if [[ -z "$config" ]]; then
   echo "[❌] Generated configuration is empty. Aborting." >&2

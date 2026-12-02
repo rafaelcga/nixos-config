@@ -29,10 +29,9 @@ in
           inherit (cfg) configurationLimit;
           edk2-uefi-shell.enable = true;
 
-          # Overwrite new generation with `default @saved` but boot into it after
-          # a nixos-rebuild
-          # Runs inside a systemd-run transient unit (nh >= 4.5) with a minimal
-          # PATH, so every external tool must be referenced by store path.
+          # Replace the new generation as default with `@saved`, but boot it once
+          # (oneshot) after a rebuild. Runs in a systemd-run unit (nh >= 4.5) with a
+          # minimal PATH: use store paths for every tool
           extraInstallCommands =
             let
               sed = lib.getExe pkgs.gnused;

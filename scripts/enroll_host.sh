@@ -2,9 +2,9 @@
 # shellcheck shell=bash
 #!nix-shell --quiet -i bash -p coreutils git openssh sops ssh-to-age wireguard-tools
 
-# Enrolls a host's SSH host key as its sops identity: records the public key in
-# hosts/<host>/ssh_host_ed25519_key.pub and re-encrypts the secrets for it. A
-# new host also gets secrets/<host>.yaml, with a fresh home-VPN key pair.
+# Enrolls a host's SSH host key as its sops identity
+# (hosts/<host>/ssh_host_ed25519_key.pub) and re-encrypts the secrets. New hosts also
+# get secrets/<host>.yaml with a home-VPN key pair
 
 set -euo pipefail
 
@@ -72,8 +72,7 @@ host_secrets="secrets/$hostname.yaml"
 if [[ ! -f "$host_secrets" ]]; then
   echo "Creating $host_secrets with a new home-VPN WireGuard key pair..."
   private_key="$(wg genkey)"
-  # Public key first: if anything fails, $host_secrets doesn't exist and a
-  # rerun generates a fresh, consistent pair
+  # Public key first: on failure $host_secrets is absent, so a rerun makes a new pair
   printf '"%s"' "$(wg pubkey <<<"$private_key")" |
     sops set --value-stdin secrets/common.yaml "[\"wireguard\"][\"home_vpn\"][\"$hostname\"][\"public_key\"]"
   # Only through stdin (printf is a builtin): never in process listings

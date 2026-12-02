@@ -1,8 +1,7 @@
 name: Build NixOS systems
 
 on:
-  # No `paths` filter: non-Nix files (secrets, package sources) also feed the
-  # systems, and a push whose systems are already cached finishes in seconds.
+  # No `paths` filter: secrets and sources affect systems too; cached pushes are quick
   push:
     branches:
       - main
@@ -17,14 +16,13 @@ defaults:
   run:
     shell: bash
 
-# A newer push to the same branch/PR supersedes a running build
+# A newer push to the branch/PR cancels a running build
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Discovers hosts and builds, once, every derivation that two or more hosts
-  # would otherwise build in parallel; the matrix jobs then pull it from Cachix.
+  # Discovers hosts and builds derivations shared by 2+ hosts once, for the matrix
   prepare:
     name: Discover hosts and build shared derivations
     runs-on: ubuntu-latest
@@ -47,8 +45,7 @@ jobs:
         env:
           HOSTS: ${{ steps.get-hosts.outputs.hosts }}
         run: |
-          # `--dry-run` queries the caches and lists only the .drv files that must
-          # be built (none for a cached system); keep those listed by 2+ hosts
+          # `--dry-run` lists only uncached .drv files; keep those shared by 2+ hosts
           for host in $(jq -r '.[]' <<<"$HOSTS"); do
             nix build --dry-run ".#nixosConfigurations.$host.config.system.build.toplevel" 2>&1 |
               sed -n 's|^ *\(/nix/store/.*\.drv\)$|\1|p' | sort -u
@@ -87,17 +84,15 @@ jobs:
         id: build
         run: |
           # shellcheck disable=SC2016 # `${...}` below is Nix interpolation, not shell
-          # Assigned first so an evaluation error fails the step; `--raw` prints
-          # no trailing newline, which `<<<` adds (otherwise `read` returns 1)
+          # Assigned first so eval errors fail the step; `<<<` adds the newline
+          # `--raw` omits (else `read` returns 1)
           paths=$(nix eval --raw \
             ".#nixosConfigurations.$HOST.config.system.build.toplevel" \
             --apply 'system: "${system.drvPath} ${system.outPath}"')
           read -r drv out <<<"$paths"
           echo "out=$out" >>"$GITHUB_OUTPUT"
 
-          # The store path hashes the whole configuration: if it is already in the
-          # cache, an earlier run built this exact system, so there is nothing new
-          # to verify (and no need to download its ~2000-path closure).
+          # Cached = this exact system was built: skip it and its ~2000-path closure
           if nix path-info --store https://rafaelcga.cachix.org "$out" &>/dev/null; then
             echo "::notice title=$HOST unchanged::$out is already cached; skipping build"
             exit 0
@@ -114,10 +109,9 @@ jobs:
         run: |
           md="$RUNNER_TEMP/$HOST.md"
 
-          # Build the base system from its derivation rather than its bare output
-          # path: a bare path can only be substituted, so it fails whenever that
-          # exact revision was never built (e.g. a main push skipped by CI).
-          # Anything already cached is still substituted, not rebuilt.
+          # Build the base from its derivation: a bare output path can only be
+          # substituted, failing for revisions CI never built (e.g. skipped main
+          # pushes). Cached paths are still substituted
           if ! old_drv=$(nix eval --raw "$BASE#nixosConfigurations.$HOST.config.system.build.toplevel.drvPath") ||
             ! old_out=$(nix build --no-link --print-out-paths "$old_drv^*") ||
             ! nix build --no-link "$NEW_OUT"; then

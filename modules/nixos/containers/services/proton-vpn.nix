@@ -15,23 +15,18 @@ let
   wireguardInterface = "wg-proton";
   # Port of the Proton WireGuard endpoint
   endpointPort = 51820;
-  # DNS for the VPN container and the VPN'd OCI containers. Not in `lanSubnets`,
-  # so queries go through the tunnel.
+  # DNS for the VPN and VPN'd OCI containers; outside `lanSubnets`, so tunneled
   tunnelDns = "1.1.1.1";
 
-  # Subnets reached directly instead of through the tunnel (LAN, home VPN,
-  # containers). The tunnel is IPv4-only
+  # Subnets bypassing the (IPv4-only) tunnel: LAN, home VPN, containers
   lanSubnets = lib.filter (
     subnet: !lib.hasInfix ":" subnet
   ) config.modules.nixos.containers.lanSubnets;
 
-  # The Proton WireGuard config only carries an IPv4 address (10.2.0.2/32) and
-  # no IPv6 route leaves the containers, so the OCI path is IPv4-only.
+  # IPv4-only: Proton only assigns 10.2.0.2/32 and no IPv6 route leaves the containers
   #
-  # Podman network used by VPN'd OCI containers: a macvlan on top of the
-  # container bridge, with the VPN container as its only gateway. The name
-  # embeds a hash of its definition, so changing any setting creates a fresh
-  # network instead of `--ignore` silently keeping a stale one.
+  # Podman macvlan on the bridge for VPN'd OCI containers, gatewayed by the VPN one.
+  # Named by a hash of its definition, so `--ignore` never keeps a stale network
   ociNetworkArgs = [
     "-d"
     "macvlan"
@@ -48,9 +43,8 @@ let
     builtins.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON ociNetworkArgs))
   }";
 
-  # Host-side macvlan "shim". A macvlan child cannot be reached from its own
-  # parent interface, so without this the host (browser proxy, etc.) can't talk
-  # to the OCI containers. All container `uid`s must stay below this offset (asserted).
+  # Host-side macvlan shim: a parent can't reach its macvlan children, so the host
+  # (browser proxy, etc.) needs it. `uid`s must stay below `shimOffset` (asserted)
   shimName = "vpn-shim";
   shimOffset = 250;
   shimAddress = utils.addToAddress cfg_bridge.ipv4.host shimOffset;
@@ -72,9 +66,8 @@ let
 
   anyBehindVpn = (nspawnBehindVpn != { }) || (ociBehindVpn != { });
 
-  # Host ports that must be forwarded to VPN'd OCI containers. Macvlan
-  # containers cannot use `podman -p`, so a socket proxy on the host takes over:
-  # <host>:hostPort -> <container ip>:containerPort (via the vpn-shim).
+  # Host ports for VPN'd OCI containers: macvlan can't use `podman -p`, so a host socket
+  # proxy forwards <host>:hostPort -> <container ip>:containerPort (via the vpn-shim)
   ociProxies = lib.concatLists (
     lib.mapAttrsToList (
       name: containerConfig:
@@ -113,11 +106,8 @@ lib.mkMerge [
 
       templates."${wireguardInterface}.conf".content =
         let
-          # wg-quick sends everything into the tunnel except what the main table
-          # routes more specifically than the default route, i.e. the container
-          # bridge. The LAN and the home VPN only have the default route, so
-          # look them up in the main table explicitly. (There is no kill switch
-          # in here: the host-side `vpn-killswitch` table enforces it.)
+          # wg-quick tunnels all but routes more specific than the default (the
+          # bridge): look up the LAN and home VPN explicitly. Kill switch: on the host
           mkLookupRules =
             action:
             lib.concatMapStringsSep "\n" (
@@ -147,8 +137,7 @@ lib.mkMerge [
 
     # 1. Lifecycle for both nspawn and OCI containers
     systemd.services = lib.mkMerge [
-      # Create the macvlan network as ROOT, after the bridge exists, and drop
-      # networks left over from older definitions.
+      # Create the macvlan network as root once the bridge exists; drop stale ones
       (lib.mkIf (ociBehindVpn != { }) {
         "podman-network-vpn" = {
           description = "Create Podman network for VPN routed containers";
@@ -178,8 +167,7 @@ lib.mkMerge [
 
             podman network create --ignore ${lib.escapeShellArgs ociNetworkArgs} ${ociNetwork}
 
-            # Remove networks from previous definitions (including the old
-            # unhashed one). Ones still in use are left alone.
+            # Remove old networks (incl. the unhashed one); in-use ones are kept
             for net in $(podman network ls --format '{{.Name}}' \
               | grep -E '^${ociNetworkPrefix}(-[0-9a-f]{8})?$' \
               | grep -vx '${ociNetwork}' || true); do
@@ -249,8 +237,7 @@ lib.mkMerge [
       ) ociProxies
     );
 
-    # Host-side macvlan shim so the host can reach OCI containers on the
-    # macvlan network (macvlan parent <-> child traffic is otherwise blocked).
+    # Host-side macvlan shim (see `shimName`)
     systemd.network = lib.mkIf (ociBehindVpn != { }) {
       netdevs."25-${shimName}" = {
         netdevConfig = {
@@ -318,15 +305,12 @@ lib.mkMerge [
       ];
     }) ociBehindVpn;
   })
-  # Restart the VPN container when a rotated key changes; the VPN'd containers
-  # are bound to it and restart too
+  # Restart on key rotation; the bound VPN'd containers restart too
   (lib.mkIf cfg.enable {
     sops.templates."${wireguardInterface}.conf".restartUnits = [ "container@proton-vpn.service" ];
   })
-  # The kill switch, enforced on the host. Without the tunnel (wg-quick failed
-  # or stopped), the VPN container routes through the host, whose NAT would
-  # send the traffic out with the home IP. Being outside the VPN container,
-  # neither a failed tunnel nor a compromised VPN container can bypass it.
+  # Host-side kill switch: without the tunnel, traffic would leave with the home IP.
+  # Outside the container, neither a failed tunnel nor a compromised one can bypass it
   (lib.mkIf cfg.enable {
     networking.nftables.tables.vpn-killswitch =
       let
@@ -343,8 +327,7 @@ lib.mkMerge [
           chain forward {
             type filter hook forward priority filter - 5; policy accept;
 
-            # Containers behind the VPN: only the LAN/VPN subnets, never the
-            # internet directly (their traffic must leave through the tunnel)
+            # VPN'd containers: LAN/VPN subnets only; the internet via the tunnel
             ${fromBridgeToInternet} ip saddr { ${toSet behindVpnAddresses} } ip daddr != { ${toSet lanSubnets} } counter drop
 
             # The VPN container itself: only its WireGuard traffic to the endpoint

@@ -1,9 +1,9 @@
-# Ignore build outputs from performing a nix-build or `nix build` command
+# nix-build / `nix build` outputs
 result
 result-*
 
-# Ignore automatically generated direnv output
+# direnv output
 .direnv
 
-# Ignore go module files
+# Go module files
 go.*

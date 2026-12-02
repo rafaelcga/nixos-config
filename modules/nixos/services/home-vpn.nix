@@ -96,8 +96,7 @@ in
             let
               inherit (config.modules.nixos.sops-nix) commonSopsFile;
 
-              # Public keys are shared by every host; each host only holds its
-              # own private key (in secrets/<host>.yaml)
+              # Shared public keys; private ones only in secrets/<host>.yaml
               mkPeerSecrets =
                 peer: _:
                 let
@@ -125,7 +124,7 @@ in
 
               networkIps =
                 let
-                  # Using imap1, index starts from 1
+                  # imap1: 1-based index
                   mkValuePairs = index: name: {
                     inherit name;
                     value = utils.addToLastOctet cfg.network.address index;

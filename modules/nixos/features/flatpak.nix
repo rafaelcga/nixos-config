@@ -14,8 +14,7 @@ let
   ]
   ++ cfg.packages;
 
-  # Electron apps whose Flatpak manifest lacks the Wayland socket. Without it
-  # they run on Xwayland, which is blurry on fractional scales.
+  # Electron Flatpaks lacking the Wayland socket (blurry Xwayland on fractional scales)
   electronApps = [ "com.discordapp.Discord" ];
 in
 {
@@ -51,9 +50,8 @@ in
             ]
             ++ lib.optionals fonts.enable [ "~/.local/share/fonts:ro" ];
 
-            # Flatpak equivalent of NIXOS_OZONE_WL, which only nixpkgs wrappers
-            # read: Electron < 38 picks Wayland when its socket is available
-            # (newer versions do so by default)
+            # Flatpak NIXOS_OZONE_WL (read only by nixpkgs wrappers): Electron < 38
+            # uses Wayland when its socket is available (newer ones by default)
             Environment.ELECTRON_OZONE_PLATFORM_HINT = "auto";
           };
         }
@@ -64,8 +62,7 @@ in
       };
     };
 
-    # Installing/updating needs Flathub; without this the boot-time run starts
-    # before DNS works and fails once before its restart succeeds
+    # Needs Flathub: otherwise the boot-time run starts before DNS and fails once
     systemd.services.flatpak-managed-install = {
       wants = [ "network-online.target" ];
       after = [ "network-online.target" ];

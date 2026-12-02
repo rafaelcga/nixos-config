@@ -25,9 +25,8 @@ in
     programs.${cfg.shell}.enable = true;
     environment.shells = [ pkgs.${cfg.shell} ];
 
-    # A `mkpasswd` hash. With mutable users (the default) NixOS only applies it
-    # when the account is created: on existing hosts, change it with `passwd`.
-    # Root-only: just the activation script needs it
+    # `mkpasswd` hash, root-only (read by activation). Mutable users (the default) only
+    # get it on account creation: on existing hosts, use `passwd`
     sops.secrets."passwords/user" = {
       sopsFile = config.modules.nixos.sops-nix.commonSopsFile;
       neededForUsers = true;
