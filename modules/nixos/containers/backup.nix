@@ -74,8 +74,10 @@ in
       description = "Backup ${cfg.dataDir} to Proton Drive";
       wants = [ "network-online.target" ];
       # Without `useSystemdActivation`, sops-nix installs secrets before any service
+      # multi-user.target: a boot-time catch-up run must not race the containers' start jobs
       after = [
         "network-online.target"
+        "multi-user.target"
       ]
       ++ lib.optional config.sops.useSystemdActivation "sops-install-secrets.service";
       restartIfChanged = false;
@@ -143,8 +145,9 @@ in
       description = "Periodic backup timer for NixOS containers";
       wantedBy = [ "timers.target" ];
       timerConfig = {
-        # Night-time, since containers are briefly offline while syncing
-        OnCalendar = "*-*-* 04:00:00";
+        # Night-time, since containers are briefly offline while syncing.
+        # Before the auto-upgrade reboot window (04:00-06:00)
+        OnCalendar = "*-*-* 02:00:00";
         RandomizedDelaySec = "30m";
         Persistent = true;
       };
