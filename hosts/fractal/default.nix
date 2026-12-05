@@ -54,6 +54,7 @@
       protonWayland.enable = true;
     };
     uv.enable = true;
+    firefox.enable = true;
   };
 
   # Native NixOS modules and stand-alone configurations
@@ -66,7 +67,6 @@
 
   environment.systemPackages = with pkgs; [
     google-chrome
-    firefox
     proton-vpn-cli
   ];
 
