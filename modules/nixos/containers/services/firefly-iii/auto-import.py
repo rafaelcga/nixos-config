@@ -1,5 +1,6 @@
-"""Imports every Data Importer JSON config in IMPORT_DIR. Exits non-zero when an import
-fails or an Enable Banking authorization needs renewing: the host then notifies."""
+"""Imports every Data Importer JSON config in IMPORT_DIR, then classifies the
+transactions (see classify.py). Exits non-zero when an import or the classification
+fails, or an Enable Banking authorization needs renewing: the host then notifies."""
 
 import json
 import os
@@ -12,6 +13,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import jwt  # ty: ignore[import-not-found]  # provided by the Nix python env
+
+import classify
 
 IMPORT_DIR = Path(os.environ["IMPORT_DIR"])
 ARTISAN = os.environ["ARTISAN"]
@@ -98,6 +101,11 @@ def main() -> int:
     failed = [config.name for config in configs if not run_import(config)]
 
     problems = [f"{name}: import failed" for name in failed]
+    # Also retries recent uncategorized transactions, e.g. after adding rules
+    try:
+        print(classify.run(), flush=True)
+    except Exception as error:  # noqa: BLE001
+        problems.append(f"Could not classify the transactions: {error}")
     renew = []
     try:
         token = eb_token()
