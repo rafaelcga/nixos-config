@@ -29,7 +29,7 @@ RENEW_HINT = (
     "To renew:\n"
     "1. Data Importer: new Enable Banking import (no config upload), log in to the"
     " bank, map to the existing account, download the config.\n"
-    "2. Copy it to the server and run: firefly-iii-install-config <file>"
+    "2. From nixos-config, run: scripts/renew_firefly_import.sh"
 )
 
 
