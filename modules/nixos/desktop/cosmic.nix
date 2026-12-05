@@ -16,6 +16,7 @@ in
     services = {
       displayManager.cosmic-greeter.enable = true;
       desktopManager.cosmic.enable = true;
+      system76-scheduler.enable = lib.mkIf config.modules.nixos.cachyos-settings.enable false;
     };
 
     programs.partition-manager.enable = true;
@@ -23,9 +24,11 @@ in
       cosmic.excludePackages = with pkgs; [
         cosmic-term
         cosmic-player
+        cosmic-store
       ];
       systemPackages = with pkgs; [
         ghostty
+        haruna
       ];
       sessionVariables = {
         NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
