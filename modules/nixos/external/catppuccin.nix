@@ -100,6 +100,8 @@ in
 
               config = lib.mkMerge [
                 themeConfig
+                # Its Firefox Color settings replace any existing ones
+                { catppuccin.firefox.force = true; }
                 (lib.mkIf config.modules.nixos.plasma.enable {
                   qt = {
                     enable = true;
