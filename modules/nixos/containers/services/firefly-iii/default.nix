@@ -171,8 +171,8 @@ lib.mkMerge [
             mode = "2770";
           };
 
-          # Daily import of every config in `autoImportDir`; publishes failures and
-          # Enable Banking authorizations close to expiry
+          # Imports every config in `autoImportDir`; publishes failures and Enable Banking
+          # authorizations close to expiry. Started daily by the host's timer
           systemd.services.${autoImportUnit} = {
             description = "Scheduled Firefly III bank imports";
             wants = [ "network-online.target" ];
@@ -205,17 +205,37 @@ lib.mkMerge [
               }/bin/python3 ${./auto-import.py}";
             };
           };
-
-          # After the 02:00 backup, which stops the container, and the 04:00-06:00 upgrade window
-          systemd.timers.${autoImportUnit} = lib.mkIf notify.enable {
-            wantedBy = [ "timers.target" ];
-            timerConfig = {
-              OnCalendar = "*-*-* 07:00:00";
-              RandomizedDelaySec = "30m";
-              Persistent = true;
-            };
-          };
         };
+    };
+
+    # Triggered from the host: `notify.onFailure` only covers host units, so a crash
+    # inside the container, or ntfy unreachable from it, would otherwise go unnoticed
+    modules.nixos.notify.onFailure = [ autoImportUnit ];
+
+    systemd.services.${autoImportUnit} = {
+      description = "Run the Firefly III bank imports in the container";
+      requisite = [ "container@firefly-iii.service" ];
+      after = [ "container@firefly-iii.service" ];
+      restartIfChanged = false;
+      serviceConfig.Type = "oneshot";
+      script = ''
+        run() { ${lib.getExe pkgs.nixos-container} run firefly-iii -- "$@"; }
+        if ! run systemctl start ${autoImportUnit}.service; then
+          # Logs live in the container's journal: surface them in the notification
+          run journalctl --unit ${autoImportUnit}.service --lines 30 --no-pager --output cat
+          exit 1
+        fi
+      '';
+    };
+
+    # After the 02:00 backup, which stops the container, and the 04:00-06:00 upgrade window
+    systemd.timers.${autoImportUnit} = lib.mkIf notify.enable {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "*-*-* 07:00:00";
+        RandomizedDelaySec = "30m";
+        Persistent = true;
+      };
     };
 
     modules.nixos.caddy = lib.mkIf caddy.enable {
