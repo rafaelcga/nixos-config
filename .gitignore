@@ -7,3 +7,11 @@ result-*
 
 # Go module files
 go.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
