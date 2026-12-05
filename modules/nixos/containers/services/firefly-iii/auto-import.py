@@ -94,14 +94,16 @@ def run_import(config: Path) -> str | None:
     return f"{config.name}: import failed (exit {result.returncode})\n{tail}"
 
 
-def publish(title: str, message: str, priority: str) -> None:
-    # Never fatal: the import results are still in the journal
+def publish(title: str, message: str, priority: str) -> bool:
+    # On failure the message goes to the journal, and the host notifies of the failed run
     try:
         _publish(title, message, priority)
     except OSError as error:
         print(
             f"Could not publish to ntfy: {error}\n{title}\n{message}", file=sys.stderr
         )
+        return False
+    return True
 
 
 def _publish(title: str, message: str, priority: str) -> None:
@@ -122,8 +124,9 @@ def _publish(title: str, message: str, priority: str) -> None:
 def main() -> int:
     configs = sorted(IMPORT_DIR.glob("*.json"))
     if not configs:
-        print(f"No JSON configs in {IMPORT_DIR}, nothing to do")
-        return 0
+        # The timer is pointless without one: likely a misplaced or misnamed config
+        print(f"No JSON configs in {IMPORT_DIR}", file=sys.stderr)
+        return 1
 
     reminders = []
     try:
@@ -136,8 +139,9 @@ def main() -> int:
 
     failures = [failure for config in configs if (failure := run_import(config))]
 
+    published = True
     if reminders:
-        publish(
+        published &= publish(
             "Firefly III: authenticate again",
             "\n".join(reminders)
             + "\n\nRun an Enable Banking import in the Data Importer and copy its"
@@ -145,9 +149,11 @@ def main() -> int:
             "high",
         )
     if failures:
-        publish("Firefly III: import failed", "\n\n".join(failures), "high")
+        published &= publish(
+            "Firefly III: import failed", "\n\n".join(failures), "high"
+        )
 
-    return 1 if failures else 0
+    return 0 if published and not failures else 1
 
 
 if __name__ == "__main__":
