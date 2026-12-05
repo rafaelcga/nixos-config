@@ -11,6 +11,7 @@ in
   # New packages, exposed as `pkgs.local.<name>`
   local = lib.genAttrs [
     "cachyos-settings"
+    "catppuccin-cosmic"
     "caddy-with-plugins"
     "unmanic"
   ] (name: callPackage name { });
