@@ -1,0 +1,70 @@
+name: Publish Windows bundle
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write # Create and update the release
+
+defaults:
+  run:
+    shell: bash
+
+# Queued, not cancelled: a cancelled upload would leave the release half updated
+concurrency:
+  group: ${{ github.workflow }}
+
+env:
+  TAG: windows-latest
+
+jobs:
+  publish:
+    name: Publish Zed and Firefox settings for Windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-nix
+        with:
+          github-token: ${{ secrets.GH_TOKEN }}
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      # The fingerprint hashes the provisioned files only: evaluating it builds nothing
+      - name: Compare with the published bundle
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          new=$(nix eval --raw .#windows-bundle.fingerprint)
+          old=$(gh release download "$TAG" --pattern fingerprint --output - 2>/dev/null || true)
+          if [[ "$new" == "$old" ]]; then
+            echo "::notice title=Windows bundle unchanged::$new is already published; skipping"
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and publish
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=$(nix build --no-link --print-out-paths .#windows-bundle)
+          notes="Zed and Firefox settings from $GITHUB_SHA. Install or update on Windows:
+
+          \`\`\`powershell
+          irm https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.ps1 | iex
+          \`\`\`"
+
+          if ! gh release view "$TAG" &>/dev/null; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+              --title "Windows settings bundle" --notes "$notes"
+          fi
+          gh release upload "$TAG" --clobber \
+            "$out/windows-bundle.zip" "$out/install.ps1" "$out/SHA256SUMS"
+          # Last, so a failed upload is retried by the next run
+          gh release upload "$TAG" --clobber "$out/fingerprint"
+          gh release edit "$TAG" --notes "$notes"
