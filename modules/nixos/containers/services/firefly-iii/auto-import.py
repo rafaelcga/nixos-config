@@ -7,10 +7,10 @@ import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-import jwt
+import jwt  # ty: ignore[import-not-found]  # provided by the Nix python env
 
 IMPORT_DIR = Path(os.environ["IMPORT_DIR"])
 ARTISAN = os.environ["ARTISAN"]
@@ -53,8 +53,10 @@ def check_sessions(config: Path, token: str) -> list[str]:
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 data = json.load(response)
-        except Exception as error:
-            problems.append(f"{config.name}: could not check session {session}: {error}")
+        except (OSError, ValueError) as error:
+            problems.append(
+                f"{config.name}: could not check session {session}: {error}"
+            )
             continue
 
         status = data.get("status")
@@ -67,8 +69,8 @@ def check_sessions(config: Path, token: str) -> list[str]:
             continue
         expiry = datetime.fromisoformat(valid_until)
         if expiry.tzinfo is None:
-            expiry = expiry.replace(tzinfo=timezone.utc)
-        days = (expiry - datetime.now(timezone.utc)).days
+            expiry = expiry.replace(tzinfo=UTC)
+        days = (expiry - datetime.now(UTC)).days
         if days <= 0 or days in REMIND_DAYS:
             problems.append(
                 f"{config.name}: bank authorization expires in {max(days, 0)} day(s)"
@@ -79,7 +81,10 @@ def check_sessions(config: Path, token: str) -> list[str]:
 
 def run_import(config: Path) -> str | None:
     result = subprocess.run(
-        [ARTISAN, "importer:import", str(config)], capture_output=True, text=True
+        [ARTISAN, "importer:import", str(config)],
+        check=False,
+        capture_output=True,
+        text=True,
     )
     output = (result.stdout + result.stderr).strip()
     print(f"== {config.name} (exit {result.returncode})\n{output}", flush=True)
@@ -93,8 +98,10 @@ def publish(title: str, message: str, priority: str) -> None:
     # Never fatal: the import results are still in the journal
     try:
         _publish(title, message, priority)
-    except Exception as error:
-        print(f"Could not publish to ntfy: {error}\n{title}\n{message}", file=sys.stderr)
+    except OSError as error:
+        print(
+            f"Could not publish to ntfy: {error}\n{title}\n{message}", file=sys.stderr
+        )
 
 
 def _publish(title: str, message: str, priority: str) -> None:
@@ -123,7 +130,8 @@ def main() -> int:
         token = eb_token()
         for config in configs:
             reminders += check_sessions(config, token)
-    except Exception as error:
+    # Anything (bad key, unreadable config...) must not prevent the imports
+    except Exception as error:  # noqa: BLE001
         reminders.append(f"Could not check the Enable Banking authorizations: {error}")
 
     failures = [failure for config in configs if (failure := run_import(config))]

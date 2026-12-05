@@ -206,7 +206,7 @@ lib.mkMerge [
             };
           };
 
-          # After the 04:00 backup, which stops the container
+          # After the 02:00 backup, which stops the container, and the 04:00-06:00 upgrade window
           systemd.timers.${autoImportUnit} = lib.mkIf notify.enable {
             wantedBy = [ "timers.target" ];
             timerConfig = {
