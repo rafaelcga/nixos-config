@@ -155,6 +155,7 @@ in
         "latex"
         "caddyfile"
         "git-firefly"
+        "powershell"
       ];
     };
 
