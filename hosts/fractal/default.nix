@@ -54,7 +54,6 @@
       protonWayland.enable = true;
     };
     uv.enable = true;
-    firefox.enable = true;
   };
 
   # Native NixOS modules and stand-alone configurations
