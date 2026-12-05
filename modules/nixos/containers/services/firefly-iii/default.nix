@@ -28,6 +28,24 @@ let
   # Data Importer JSON configs imported daily; group-writable to drop new ones in
   autoImportDir = "${cfg.dataDir}/auto-import";
   autoImportUnit = "firefly-iii-auto-import";
+
+  scripts = lib.fileset.toSource {
+    root = ./.;
+    fileset = lib.fileset.unions [
+      ./auto-import.py
+      ./classify.py
+      ./classify-rules.toml
+    ];
+  };
+  python = pkgs.python3.withPackages (p: [
+    p.pyjwt
+    p.cryptography
+  ]);
+  # Firefly III API access, for classify.py
+  classifyEnv = {
+    FIREFLY_URL = "http://localhost";
+    FIREFLY_TOKEN_FILE = importerSecret "firefly-iii/importer_token";
+  };
 in
 lib.mkMerge [
   {
@@ -164,6 +182,15 @@ lib.mkMerge [
                 "[::]"
               ];
 
+          # Manual runs: previews (--dry-run) and backfills (--since)
+          environment.systemPackages = [
+            (pkgs.writeShellScriptBin "firefly-iii-classify" ''
+              ${lib.toShellVars classifyEnv}
+              export ${lib.concatStringsSep " " (lib.attrNames classifyEnv)}
+              exec ${python.interpreter} ${scripts}/classify.py "$@"
+            '')
+          ];
+
           systemd.tmpfiles.settings."10-${autoImportUnit}".${autoImportDir}.d = {
             user = user.name;
             inherit (user) group;
@@ -183,7 +210,7 @@ lib.mkMerge [
               "nginx.service"
             ];
             restartIfChanged = false;
-            environment = {
+            environment = classifyEnv // {
               IMPORT_DIR = autoImportDir;
               ARTISAN = "${config.services.firefly-iii-data-importer.package}/artisan";
               EB_APP_ID_FILE = importerSecret "enable_banking/app_id";
@@ -196,12 +223,7 @@ lib.mkMerge [
               WorkingDirectory = config.services.firefly-iii-data-importer.package;
               # Lets the host pick the script's output out of the systemd noise
               SyslogIdentifier = autoImportUnit;
-              ExecStart = "${
-                pkgs.python3.withPackages (p: [
-                  p.pyjwt
-                  p.cryptography
-                ])
-              }/bin/python3 ${./auto-import.py}";
+              ExecStart = "${python.interpreter} ${scripts}/auto-import.py";
             };
           };
         };

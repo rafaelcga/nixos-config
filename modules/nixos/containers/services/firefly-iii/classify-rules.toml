@@ -1,0 +1,83 @@
+# Rules for classify.py. Patterns are case-insensitive Python regexes.
+# Preview changes and list what's still uncategorized with, on the server:
+#   nixos-container run firefly-iii -- firefly-iii-classify --dry-run [--since 2026-01-01]
+
+# Parsers clean up raw bank descriptions; the first match wins. Named groups:
+# - `payee`: counterparty, used when the bank gave none; also the default `desc`
+# - `desc`: new description
+# The raw description is kept in the notes.
+# TODO: unverified guesses at BBVA's formats: check them against --dry-run.
+
+# "PAGO CON TARJETA EN MERCADONA MADRID", "COMPRA EN AMAZON.ES, CON LA TARJETA : 4940..."
+[[parser]]
+pattern = '^(?:pago con tarjeta|compra|pago) (?:en|a) (?P<payee>.+?)(?:,? con la tarjeta.*| el \d{4}-\d\d-\d\d.*)?$'
+
+# "BIZUM ENVIADO A JUAN PEREZ CONCEPTO cena", "Bizum de Juan Perez"
+[[parser]]
+pattern = '^bizum (?:enviado a|recibido de|de|a) (?P<payee>.+?)(?: concepto .*)?$'
+
+# "TRANSFERENCIA RECIBIDA DE JUAN PEREZ", "Transferencia realizada a ..."
+[[parser]]
+pattern = '^transferencia (?:recibida |realizada |inmediata )?(?:de|a) (?P<payee>.+)$'
+
+# "ADEUDO DE ENDESA ENERGIA", "RECIBO IBERDROLA CLIENTES"
+[[parser]]
+pattern = '^(?:adeudo|recibo)(?: de)? (?P<payee>.+)$'
+
+# Classifiers set the category and add tags; the first match wins. `match` is searched
+# in the (parsed) description, the counterparty and the raw description.
+# Optional `type` limits a rule to "withdrawal", "deposit" or "transfer".
+
+[[rule]]
+match = 'n[oó]mina'
+type = "deposit"
+category = "Salary"
+
+[[rule]]
+match = 'mercadona|carrefour|\blidl\b|\baldi\b|\bdia\b|eroski|alcampo|\bconsum\b|hipercor'
+category = "Groceries"
+
+[[rule]]
+match = 'restaurante|\bbar\b|cafeter[ií]a|glovo|just ?eat|uber ?eats|deliveroo|mcdonald|burger king|telepizza'
+category = "Eating out"
+
+[[rule]]
+match = 'repsol|cepsa|galp|\bbp\b|shell|gasolinera|petronor'
+category = "Fuel"
+
+[[rule]]
+match = 'renfe|\bmetro\b|\bemt\b|cabify|\buber\b|bolt|blablacar|\bvueling|ryanair|iberia'
+category = "Transport"
+
+[[rule]]
+match = 'endesa|iberdrola|naturgy|\btotal ?energies|canal de isabel|aguas de'
+category = "Utilities"
+
+[[rule]]
+match = 'movistar|vodafone|orange|\bdigi\b|pepephone|simyo|masmovil|\bo2\b'
+category = "Phone & internet"
+
+[[rule]]
+match = 'netflix|spotify|hbo|disney|prime video|youtube premium|apple\.com'
+category = "Subscriptions"
+tags = ["subscription"]
+
+[[rule]]
+match = 'amazon|aliexpress|\bzara\b|el corte ingl[eé]s|decathlon|ikea|leroy merlin'
+category = "Shopping"
+
+[[rule]]
+match = 'farmacia|cl[ií]nica|dentist|hospital'
+category = "Health"
+
+[[rule]]
+match = 'cajero|retirada de efectivo|reintegro'
+category = "Cash"
+
+[[rule]]
+match = 'comisi[oó]n|intereses|mantenimiento de cuenta'
+category = "Bank fees"
+
+[[rule]]
+match = '(?m)^bizum'
+tags = ["bizum"]
