@@ -189,6 +189,11 @@ name = "Car Loan"
 match = 'santander consumer'
 
 [[subscription]]
+name = "Ad free for PrimeVideo"
+match = 'ad free for primevideo'
+repeat = "monthly"
+
+[[subscription]]
 name = "Claude"
 match = 'anthropic'
 repeat = "yearly"
