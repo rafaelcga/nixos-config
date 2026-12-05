@@ -114,10 +114,10 @@ category = "Personal care"
 match = 'uniqlo|\bzara\b|moda, calzado'
 category = "Clothing"
 
-# School fees
+# Gym
 [[rule]]
 match = 'amanecer'
-category = "Education"
+category = "Sports"
 
 [[rule]]
 match = 'santander consumer'
@@ -159,3 +159,41 @@ category = "Bank fees"
 match = '(?m)^bizum'
 category = "Bizum"
 tags = ["bizum"]
+
+# Subscriptions: created in Firefly III when missing, then linked to matching
+# withdrawals that have none. `match` is searched like a rule's. Optional: `repeat`
+# ("weekly", "monthly" (default), "quarterly", "half-year", "yearly"), `skip` (periods
+# between payments, e.g. 1 for every other month), `amount_min`/`amount_max` (strings;
+# default to the range seen in matching withdrawals). Firefly III keeps later changes
+# made there; entries for new ones:
+#   nixos-container run firefly-iii -- firefly-iii-classify --suggest-subscriptions --since 2020-01-01
+
+[[subscription]]
+name = "Audible"
+match = 'audible'
+
+[[subscription]]
+name = "DAZN"
+match = '\bdazn\b'
+
+[[subscription]]
+name = "YouTube Premium"
+match = 'google youtube'
+
+[[subscription]]
+name = "Gym Amanecer"
+match = 'c\.e\. amanecer'
+
+[[subscription]]
+name = "Car Loan"
+match = 'santander consumer'
+
+[[subscription]]
+name = "Claude"
+match = 'anthropic'
+repeat = "yearly"
+
+[[subscription]]
+name = "Proton"
+match = '\bproton\b'
+repeat = "yearly"
