@@ -27,8 +27,8 @@
     };
     catppuccin.enable = true;
     # Desktop
-    # cosmic.enable = true;
-    plasma.enable = true;
+    cosmic.enable = true;
+    # plasma.enable = true;
     # Theming
     cursor.enable = true;
     papirus.enable = true;
