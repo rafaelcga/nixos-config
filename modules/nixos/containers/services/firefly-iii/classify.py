@@ -1,6 +1,6 @@
 """Parses and classifies imported transactions with the rules in CLASSIFY_RULES:
 rewrites raw bank descriptions, fills in missing counterparties, sets categories
-and tags. Only uncategorized transactions are touched, so manual edits stick."""
+and tags. Only uncategorized transactions get categories, so manual ones stick."""
 
 import argparse
 import json
@@ -21,14 +21,25 @@ RULES_FILE = Path(
 )
 # Covers late-booked transactions and rules added since
 LOOKBACK_DAYS = 60
-# Keeps the raw description once rewritten; also marks it as already parsed
+# Notes lines: the raw description once rewritten, which also marks it as parsed, and
+# the rule behind the category, which keeps it up to date until changed by hand
 ORIGINAL_PREFIX = "Original description: "
+RULE_PREFIX = "Category rule: "
 COUNTERPARTY_SIDE = {"withdrawal": "destination", "deposit": "source"}
+# Skips opening balances and reconciliations
+TYPES = {"withdrawal", "deposit", "transfer"}
 
 
 def today() -> date:
     # In the local timezone, like Firefly III's dates
     return datetime.now(UTC).astimezone().date()
+
+
+@dataclass
+class Parser:
+    pattern: re.Pattern[str]
+    # Format string over the named groups; defaults to `desc`, then `payee`
+    description: str | None
 
 
 @dataclass
@@ -39,12 +50,18 @@ class Rule:
     type: str | None
 
 
-def load_rules(path: Path) -> tuple[list[re.Pattern[str]], list[Rule]]:
+def load_rules(path: Path) -> tuple[list[Parser], list[Rule]]:
     data = tomllib.loads(path.read_text())
-    parsers = [re.compile(p["pattern"], re.IGNORECASE) for p in data.get("parser", [])]
+    parsers = [
+        Parser(re.compile(p["pattern"], re.IGNORECASE), p.get("description"))
+        for p in data.get("parser", [])
+    ]
     for parser in parsers:
-        if not {"desc", "payee"} & parser.groupindex.keys():
-            msg = f"parser needs a `desc` or `payee` group: {parser.pattern}"
+        if (
+            not parser.description
+            and not {"desc", "payee"} & parser.pattern.groupindex.keys()
+        ):
+            msg = f"parser needs a `desc` or `payee` group: {parser.pattern.pattern}"
             raise ValueError(msg)
     rules = [
         Rule(
@@ -63,40 +80,75 @@ def is_placeholder(name: str) -> bool:
     return not name or name.startswith("(")
 
 
+def get_note(notes: str, prefix: str) -> str | None:
+    for line in notes.splitlines():
+        if line.startswith(prefix):
+            return line.removeprefix(prefix)
+    return None
+
+
+def set_note(notes: str, prefix: str, value: str) -> str:
+    lines = [line for line in notes.splitlines() if not line.startswith(prefix)]
+    # Our lines go together, after a blank line
+    ours = any(line.startswith((ORIGINAL_PREFIX, RULE_PREFIX)) for line in lines)
+    return ("\n".join(lines).rstrip() + ("\n" if ours else "\n\n")).lstrip() + (
+        f"{prefix}{value}"
+    )
+
+
 def plan(
-    split: dict, parsers: list[re.Pattern[str]], rules: list[Rule]
-) -> dict[str, object]:
-    """Changes to apply to an uncategorized split."""
+    split: dict, parsers: list[Parser], rules: list[Rule], *, force: bool = False
+) -> tuple[dict[str, object], Rule | None]:
+    """Changes to apply to a split, and the rule that set its category. Categories set
+    by hand are kept, unless `force`."""
     changes: dict[str, object] = {}
     description = split["description"]
     notes = split.get("notes") or ""
     side = COUNTERPARTY_SIDE.get(split["type"])
     counterparty = (side and split.get(f"{side}_name")) or ""
 
-    if ORIGINAL_PREFIX in notes:
-        raw = notes.split(ORIGINAL_PREFIX, 1)[1].splitlines()[0]
-    else:
+    if (raw := get_note(notes, ORIGINAL_PREFIX)) is None:
         raw = description
         for parser in parsers:
-            if match := parser.search(description):
-                groups = {k: v.strip() for k, v in match.groupdict().items() if v}
+            if match := parser.pattern.search(description):
+                groups = {
+                    k: " ".join(v.split()) for k, v in match.groupdict("").items()
+                }
                 payee = groups.get("payee")
-                if (new := groups.get("desc") or payee) and new != description:
+                new = (
+                    parser.description.format_map(groups)
+                    if parser.description
+                    else groups.get("desc") or payee
+                )
+                if new and new != description:
                     description = changes["description"] = new
-                    changes["notes"] = f"{notes}\n\n{ORIGINAL_PREFIX}{raw}".strip()
+                    notes = changes["notes"] = set_note(notes, ORIGINAL_PREFIX, raw)
                 if payee and side and is_placeholder(counterparty):
                     counterparty = changes[f"{side}_name"] = payee
                 break
 
     text = f"{description}\n{counterparty}\n{raw}"
+    tags = list(split["tags"])
+    category_rule = None
     for rule in rules:
         if rule.type in (None, split["type"]) and rule.pattern.search(text):
-            if rule.category:
-                changes["category_name"] = rule.category
-            if new_tags := [t for t in rule.tags if t not in split["tags"]]:
-                changes["tags"] = [*split["tags"], *new_tags]
-            break
-    return changes
+            tags += [t for t in rule.tags if t not in tags]
+            if rule.category and not category_rule:
+                category_rule = rule
+    if tags != split["tags"]:
+        changes["tags"] = tags
+
+    category = split["category_name"]
+    previous = get_note(notes, RULE_PREFIX)
+    ours = not category or (previous or "").startswith(f"{category} (")
+    if category_rule and (ours or force):
+        if category_rule.category != category:
+            changes["category_name"] = category_rule.category
+        # Category and pattern: a rule edit updates the line, not the category
+        line = f"{category_rule.category} ({category_rule.pattern.pattern})"
+        if line != previous:
+            changes["notes"] = set_note(notes, RULE_PREFIX, line)
+    return changes, category_rule
 
 
 class Firefly:
@@ -136,7 +188,11 @@ class Firefly:
 
 
 def run(
-    start: date | None = None, *, dry_run: bool = False, verbose: bool = False
+    start: date | None = None,
+    *,
+    dry_run: bool = False,
+    force: bool = False,
+    verbose: bool = False,
 ) -> str:
     """Classifies transactions since `start`; returns a one-line summary."""
     start = start or today() - timedelta(days=LOOKBACK_DAYS)
@@ -148,16 +204,21 @@ def run(
     for group in firefly.groups(start):
         splits = group["attributes"]["transactions"]
         # Updating one split of a split transaction would delete the others
-        if len(splits) != 1 or splits[0]["category_name"]:
+        if len(splits) != 1 or splits[0]["type"] not in TYPES:
             continue
         split = splits[0]
-        changes = plan(split, parsers, rules)
-        if "category_name" not in changes:
+        changes, rule = plan(split, parsers, rules, force=force)
+        if not rule and not split["category_name"]:
             unmatched[changes.get("description", split["description"])] += 1
         if not changes:
             continue
         if verbose or dry_run:
             print(f"{split['date'][:10]} {split['description']!r}: {changes}")
+            if rule and "category_name" in changes:
+                old = split["category_name"] or "none"
+                print(
+                    f"    {old} -> {rule.category}, matching {rule.pattern.pattern!r}"
+                )
         if not dry_run:
             firefly.update(group["id"], split["transaction_journal_id"], changes)
         updated += 1
@@ -180,8 +241,13 @@ def main() -> int:
     parser.add_argument(
         "-n", "--dry-run", action="store_true", help="only print the changes"
     )
+    parser.add_argument(
+        "--recategorize",
+        action="store_true",
+        help="also override categories set by hand, or before rules were recorded",
+    )
     args = parser.parse_args()
-    print(run(args.since, dry_run=args.dry_run, verbose=True))
+    print(run(args.since, dry_run=args.dry_run, force=args.recategorize, verbose=True))
     return 0
 
 
