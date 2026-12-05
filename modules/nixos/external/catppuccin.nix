@@ -122,6 +122,16 @@ in
           (lib.mkIf config.modules.nixos.cosmic.enable {
             qt.style = "kvantum"; # qt5ct (COSMIC default) + Kvantum, themed below
 
+            # KDE/Kirigami apps (e.g. EasyEffects) take colours from KColorScheme, which
+            # outside Plasma falls back to Breeze unless [UiSettings] names a scheme
+            environment = {
+              systemPackages = [ pkgs.catppuccin-kde ];
+              etc."xdg/kdeglobals".source = pkgs.runCommand "kdeglobals-${cfg.colorScheme}" { } ''
+                cat ${pkgs.catppuccin-kde}/share/color-schemes/${cfg.colorScheme}.colors > $out
+                printf '\n[UiSettings]\nColorScheme=%s\n' ${cfg.colorScheme} >> $out
+              '';
+            };
+
             home-manager.users.${userName} =
               { config, lib, ... }:
               let
