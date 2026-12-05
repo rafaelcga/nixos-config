@@ -1,19 +1,23 @@
 """Parses and classifies imported transactions with the rules in CLASSIFY_RULES:
 rewrites raw bank descriptions, fills in missing counterparties, sets categories
-and tags. Only uncategorized transactions get categories, so manual ones stick."""
+and tags, and links subscriptions, creating missing ones. Categories set by hand
+stick; --suggest-subscriptions lists recurring payments to declare."""
 
 import argparse
+import itertools
 import json
 import os
 import re
 import sys
 import tomllib
 import urllib.request
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from statistics import median
 
 FIREFLY_URL = os.environ.get("FIREFLY_URL", "http://localhost")
 RULES_FILE = Path(
@@ -48,6 +52,42 @@ class Rule:
     category: str | None
     tags: list[str]
     type: str | None
+
+
+@dataclass
+class Subscription:
+    name: str
+    pattern: re.Pattern[str]
+    repeat: str
+    skip: int
+    # Default to the range seen in matching withdrawals
+    amount_min: str | None
+    amount_max: str | None
+
+
+@dataclass
+class Plan:
+    changes: dict[str, object]
+    # Behind the category
+    rule: Rule | None
+    # Searched by rules and subscriptions: description, counterparty, raw description
+    text: str
+    description: str
+    counterparty: str
+
+
+def load_subscriptions(path: Path) -> list[Subscription]:
+    return [
+        Subscription(
+            name=s["name"],
+            pattern=re.compile(s["match"], re.IGNORECASE),
+            repeat=s.get("repeat", "monthly"),
+            skip=s.get("skip", 0),
+            amount_min=s.get("amount_min"),
+            amount_max=s.get("amount_max"),
+        )
+        for s in tomllib.loads(path.read_text()).get("subscription", [])
+    ]
 
 
 def load_rules(path: Path) -> tuple[list[Parser], list[Rule]]:
@@ -98,9 +138,8 @@ def set_note(notes: str, prefix: str, value: str) -> str:
 
 def plan(
     split: dict, parsers: list[Parser], rules: list[Rule], *, force: bool = False
-) -> tuple[dict[str, object], Rule | None]:
-    """Changes to apply to a split, and the rule that set its category. Categories set
-    by hand are kept, unless `force`."""
+) -> Plan:
+    """Changes to apply to a split. Categories set by hand are kept, unless `force`."""
     changes: dict[str, object] = {}
     description = split["description"]
     notes = split.get("notes") or ""
@@ -148,7 +187,7 @@ def plan(
         line = f"{category_rule.category} ({category_rule.pattern.pattern})"
         if line != previous:
             changes["notes"] = set_note(notes, RULE_PREFIX, line)
-    return changes, category_rule
+    return Plan(changes, category_rule, text, description, counterparty)
 
 
 class Firefly:
@@ -186,6 +225,73 @@ class Firefly:
         split = {"transaction_journal_id": journal_id, **changes}
         self.request("PUT", f"transactions/{group_id}", {"transactions": [split]})
 
+    def bills(self) -> dict[str, str]:
+        """Subscription IDs by name."""
+        bills, page, pages = {}, 1, 1
+        while page <= pages:
+            data = self.request("GET", f"bills?limit=100&page={page}")
+            pages = data["meta"]["pagination"]["total_pages"]
+            bills |= {b["attributes"]["name"]: b["id"] for b in data["data"]}
+            page += 1
+        return bills
+
+    def create_bill(self, bill: dict) -> str:
+        return self.request("POST", "bills", bill)["data"]["id"]
+
+
+def frequency(days: float) -> tuple[str, int] | None:
+    """Firefly III's repeat frequency and skip closest to an interval in days."""
+    if days < 25:
+        weeks = round(days / 7)
+        return ("weekly", weeks - 1) if 1 <= weeks <= 4 else None
+    months = round(days / 30.44)
+    named = {3: "quarterly", 6: "half-year", 12: "yearly"}
+    if months in named:
+        return named[months], 0
+    return ("monthly", months - 1) if 1 <= months <= 11 else None
+
+
+def suggest(plans: list[tuple[dict, Plan]], subscriptions: list[Subscription]) -> str:
+    """TOML entries for recurring withdrawals no subscription covers yet."""
+    payees = defaultdict(list)
+    for split, result in plans:
+        covered = split.get("bill_id") or any(
+            s.pattern.search(result.text) for s in subscriptions
+        )
+        if split["type"] == "withdrawal" and not covered:
+            key = result.counterparty
+            if is_placeholder(key):
+                key = result.description
+            payees[" ".join(key.split())].append(split)
+
+    entries = []
+    for payee, splits in sorted(payees.items()):
+        dates = sorted(date.fromisoformat(s["date"][:10]) for s in splits)
+        intervals = [(b - a).days for a, b in itertools.pairwise(dates)]
+        amounts = [abs(Decimal(s["amount"])) for s in splits]
+        # Three occurrences, or two far apart: one interval could be a coincidence
+        if not intervals or (len(dates) < 3 and median(intervals) < 80):
+            continue
+        typical = median(intervals)
+        tolerance = max(3, typical * 0.15)
+        regular = all(abs(i - typical) <= tolerance for i in intervals)
+        # Roughly fixed amounts: excludes e.g. a supermarket visited monthly
+        if not regular or max(amounts) > min(amounts) * Decimal("1.5"):
+            continue
+        if not (freq := frequency(typical)):
+            continue
+        repeat, skip = freq
+        low, high = min(amounts), max(amounts)
+        price = f"{low:.2f}" if low == high else f"{low:.2f}-{high:.2f}"
+        match = re.escape(payee.lower()).replace("\\ ", " ")
+        match = f"'{match}'" if "'" not in match else json.dumps(match)
+        entries.append(
+            f"# {len(dates)}x {price} every ~{typical:.0f} days, last {dates[-1]}\n"
+            f"[[subscription]]\nname = {json.dumps(payee)}\nmatch = {match}\n"
+            f'repeat = "{repeat}"' + (f"\nskip = {skip}" if skip else "")
+        )
+    return "\n\n".join(entries) or "No new recurring payments found."
+
 
 def run(
     start: date | None = None,
@@ -193,23 +299,67 @@ def run(
     dry_run: bool = False,
     force: bool = False,
     verbose: bool = False,
+    suggest_only: bool = False,
 ) -> str:
-    """Classifies transactions since `start`; returns a one-line summary."""
+    """Classifies transactions since `start`; returns a one-line summary, or the
+    suggested subscriptions."""
     start = start or today() - timedelta(days=LOOKBACK_DAYS)
     parsers, rules = load_rules(RULES_FILE)
+    subscriptions = load_subscriptions(RULES_FILE)
     token = Path(os.environ["FIREFLY_TOKEN_FILE"]).read_text().strip()
     firefly = Firefly(FIREFLY_URL, token)
 
-    updated, unmatched = 0, Counter()
+    plans = []
     for group in firefly.groups(start):
         splits = group["attributes"]["transactions"]
         # Updating one split of a split transaction would delete the others
-        if len(splits) != 1 or splits[0]["type"] not in TYPES:
+        if len(splits) == 1 and splits[0]["type"] in TYPES:
+            plans.append(
+                (group, splits[0], plan(splits[0], parsers, rules, force=force))
+            )
+    if suggest_only:
+        return suggest([(split, result) for _, split, result in plans], subscriptions)
+
+    bills = firefly.bills()
+    created = 0
+    for sub in subscriptions:
+        if sub.name in bills:
             continue
-        split = splits[0]
-        changes, rule = plan(split, parsers, rules, force=force)
+        matches = [
+            split
+            for _, split, result in plans
+            if split["type"] == "withdrawal" and sub.pattern.search(result.text)
+        ]
+        amounts = sorted(abs(Decimal(s["amount"])) for s in matches)
+        if not matches and not (sub.amount_min and sub.amount_max):
+            # Created once a matching withdrawal shows up
+            continue
+        bill = {
+            "name": sub.name,
+            "amount_min": sub.amount_min or f"{amounts[0]:.2f}",
+            "amount_max": sub.amount_max or f"{amounts[-1]:.2f}",
+            "date": min((s["date"][:10] for s in matches), default=str(today())),
+            "repeat_freq": sub.repeat,
+            "skip": sub.skip,
+        }
+        if matches:
+            bill["currency_code"] = matches[0]["currency_code"]
+        if verbose or dry_run:
+            print(f"New subscription: {bill}")
+        bills[sub.name] = "(new)" if dry_run else firefly.create_bill(bill)
+        created += 1
+
+    updated, unmatched = 0, Counter()
+    for group, split, result in plans:
+        changes, rule = result.changes, result.rule
         if not rule and not split["category_name"]:
-            unmatched[changes.get("description", split["description"])] += 1
+            unmatched[result.description] += 1
+        # Links only: a subscription set by hand, or removed, stays that way
+        if split["type"] == "withdrawal" and not split.get("bill_id"):
+            for sub in subscriptions:
+                if sub.name in bills and sub.pattern.search(result.text):
+                    changes["bill_id"] = bills[sub.name]
+                    break
         if not changes:
             continue
         if verbose or dry_run:
@@ -228,7 +378,10 @@ def run(
         for description, count in unmatched.most_common():
             print(f"{count:4} {description}")
     verb = "would update" if dry_run else "updated"
-    return f"Classification: {verb} {updated}, {sum(unmatched.values())} uncategorized"
+    return (
+        f"Classification: {verb} {updated}, {sum(unmatched.values())} uncategorized,"
+        f" {created} new subscription(s)"
+    )
 
 
 def main() -> int:
@@ -246,8 +399,21 @@ def main() -> int:
         action="store_true",
         help="also override categories set by hand, or before rules were recorded",
     )
+    parser.add_argument(
+        "--suggest-subscriptions",
+        action="store_true",
+        help="only print entries for recurring payments; use with an early --since",
+    )
     args = parser.parse_args()
-    print(run(args.since, dry_run=args.dry_run, force=args.recategorize, verbose=True))
+    print(
+        run(
+            args.since,
+            dry_run=args.dry_run,
+            force=args.recategorize,
+            verbose=not args.suggest_subscriptions,
+            suggest_only=args.suggest_subscriptions,
+        )
+    )
     return 0
 
 
