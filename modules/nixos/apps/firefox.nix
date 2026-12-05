@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  userName,
   ...
 }:
 let
@@ -112,6 +113,18 @@ in
           Locked = true;
         };
         DisableSetDesktopBackground = true;
+      };
+    };
+
+    # Profile only: the package and policies stay system-wide (above). Lets
+    # catppuccin/nix theme it via Firefox Color; extensions come from Sync
+    home-manager.users.${userName}.programs.firefox = {
+      enable = true;
+      package = null;
+      configPath = ".mozilla/firefox"; # The nixpkgs wrapper sets MOZ_LEGACY_PROFILES
+      profiles.default = {
+        id = 0;
+        isDefault = true;
       };
     };
   };
