@@ -145,6 +145,7 @@ in
         shfmt
         nixfmt
         shellcheck
+        powershell
         cfg.font.package
       ];
       extensions = [
@@ -154,6 +155,7 @@ in
         "fish"
         "latex"
         "caddyfile"
+        "powershell"
         "git-firefly"
       ];
     };
