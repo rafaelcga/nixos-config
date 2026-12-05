@@ -229,6 +229,19 @@ lib.mkMerge [
         };
     };
 
+    environment.systemPackages = [
+      (pkgs.writeShellApplication {
+        name = "firefly-iii-install-config";
+        runtimeInputs = with pkgs; [
+          coreutils
+          jq
+        ];
+        # Host side of the container's `autoImportDir`
+        runtimeEnv.IMPORT_DIR = "${config.modules.nixos.containers.dataDir}/firefly-iii/auto-import";
+        text = builtins.readFile ./install-config.sh;
+      })
+    ];
+
     # Triggered from the host: `notify.onFailure` only covers host units, so a crash
     # inside the container, or ntfy unreachable from it, would otherwise go unnoticed
     modules.nixos.notify.onFailure = [ autoImportUnit ];

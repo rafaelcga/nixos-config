@@ -26,8 +26,10 @@ GENERAL_ERROR = 1
 # Transaction already imported: expected, as each run overlaps the previous ones
 DUPLICATE_ERROR = "a115"
 RENEW_HINT = (
-    "To renew, run an Enable Banking import in the Data Importer and copy its"
-    " configuration JSON to the auto-import directory."
+    "To renew:\n"
+    "1. Data Importer: new Enable Banking import (no config upload), log in to the"
+    " bank, map to the existing account, download the config.\n"
+    "2. Copy it to the server and run: firefly-iii-install-config <file>"
 )
 
 
