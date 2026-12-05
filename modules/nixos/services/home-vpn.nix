@@ -2,7 +2,6 @@
   inputs,
   config,
   lib,
-  pkgs,
   flakeMeta,
   ...
 }:
@@ -11,6 +10,23 @@ let
   cfg = config.modules.nixos.home-vpn;
 
   utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
+
+  inherit (config.networking) hostName;
+  sortedPeers = lib.sort lib.lessThan (lib.attrNames flakeMeta.hosts);
+  clientPeers = lib.remove cfg.serverHostName sortedPeers;
+  peers = [ cfg.serverHostName ] ++ clientPeers;
+
+  networkIps =
+    let
+      # imap1: 1-based index
+      mkValuePairs = index: name: {
+        inherit name;
+        value = utils.addToLastOctet cfg.network.address index;
+      };
+    in
+    lib.listToAttrs (lib.imap1 mkValuePairs peers);
+
+  placeholderKey = host: kind: config.sops.placeholder."wireguard/home_vpn/${host}/${kind}_key";
 
   networkOpts =
     { config, ... }:
@@ -113,64 +129,29 @@ in
               (lib.concatMapAttrs mkPeerSecrets flakeMeta.hosts)
               { "web_domain".sopsFile = commonSopsFile; }
             ];
-
-          templates."wireguard/${cfg.interfaceName}.conf".content =
-            let
-              inherit (config.networking) hostName;
-
-              sortedPeers = lib.sort lib.lessThan (lib.attrNames flakeMeta.hosts);
-              clientPeers = lib.remove cfg.serverHostName sortedPeers;
-              peers = [ cfg.serverHostName ] ++ clientPeers;
-
-              networkIps =
-                let
-                  # imap1: 1-based index
-                  mkValuePairs = index: name: {
-                    inherit name;
-                    value = utils.addToLastOctet cfg.network.address index;
-                  };
-                in
-                lib.listToAttrs (lib.imap1 mkValuePairs peers);
-            in
-            ''
-              [Interface]
-              PrivateKey = ${config.sops.placeholder."wireguard/home_vpn/${hostName}/private_key"}
-              Address = ${networkIps.${hostName}}/${if cfg.isVpnServer then cfg.network.mask else "32"}
-              ${
-                if cfg.isVpnServer then
-                  "ListenPort = ${toString cfg.listenPort}"
-                else
-                  "DNS = ${networkIps.${cfg.serverHostName}}"
-              }
-            ''
-            + (
-              if cfg.isVpnServer then
-                let
-                  clientIps = lib.filterAttrs (hostName: _: lib.elem hostName clientPeers) networkIps;
-                  mkClientPeer = hostName: peerIp: ''
-                    [Peer]
-                    PublicKey = ${config.sops.placeholder."wireguard/home_vpn/${hostName}/public_key"}
-                    AllowedIPs = ${peerIp}/32
-                  '';
-                  clientConfigs = lib.mapAttrsToList mkClientPeer clientIps;
-                in
-                lib.concatStringsSep "\n" clientConfigs
-              else
-                ''
-                  [Peer]
-                  PublicKey = ${config.sops.placeholder."wireguard/home_vpn/${cfg.serverHostName}/public_key"}
-                  Endpoint = vpn.${config.sops.placeholder."web_domain"}:${toString cfg.listenPort}
-                  AllowedIPs = 0.0.0.0/0, ::/0
-                  PersistentKeepalive = 25
-                ''
-            );
         };
       }
       (lib.mkIf cfg.isVpnServer {
-        # Reload the interface when a rotated key changes
-        sops.templates."wireguard/${cfg.interfaceName}.conf".restartUnits = [
-          "wg-quick-${cfg.interfaceName}.service"
-        ];
+        sops.templates."wireguard/${cfg.interfaceName}.conf" = {
+          content =
+            let
+              clientIps = lib.filterAttrs (hostName: _: lib.elem hostName clientPeers) networkIps;
+              mkClientPeer = hostName: peerIp: ''
+                [Peer]
+                PublicKey = ${placeholderKey hostName "public"}
+                AllowedIPs = ${peerIp}/32
+              '';
+            in
+            ''
+              [Interface]
+              PrivateKey = ${placeholderKey hostName "private"}
+              Address = ${networkIps.${hostName}}/${cfg.network.mask}
+              ListenPort = ${toString cfg.listenPort}
+            ''
+            + lib.concatStringsSep "\n" (lib.mapAttrsToList mkClientPeer clientIps);
+          # Reload the interface when a rotated key changes
+          restartUnits = [ "wg-quick-${cfg.interfaceName}.service" ];
+        };
 
         networking = {
           nat = {
@@ -189,43 +170,44 @@ in
         };
       })
       (lib.mkIf (!cfg.isVpnServer) {
-        # Re-import the connection when a rotated key changes
-        sops.templates."wireguard/${cfg.interfaceName}.conf".restartUnits = [
-          "nmcli-import-wg-home.service"
-        ];
+        # Secrets for the profile below, substituted by envsubst
+        sops.templates."wireguard/${cfg.interfaceName}.env" = {
+          content = ''
+            WG_PRIVATE_KEY=${placeholderKey hostName "private"}
+            WG_SERVER_PUBLIC_KEY=${placeholderKey cfg.serverHostName "public"}
+            WG_ENDPOINT=vpn.${config.sops.placeholder."web_domain"}:${toString cfg.listenPort}
+          '';
+          # Rewrite the profile when a rotated key changes
+          restartUnits = [ "NetworkManager-ensure-profiles.service" ];
+        };
 
-        networking.firewall.checkReversePath = "loose";
+        networking = {
+          firewall.checkReversePath = "loose";
 
-        systemd.services.nmcli-import-wg-home = rec {
-          description = "Import WireGuard config into NetworkManager";
-          wantedBy = [ "multi-user.target" ];
-          after = [ "NetworkManager.service" ];
-          requires = after;
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = lib.getExe (
-              pkgs.writeShellApplication {
-                name = "nmcli-import-wg-home";
-                runtimeInputs = with pkgs; [
-                  coreutils
-                  networkmanager
-                ];
-                text = ''
-                  if nmcli connection show ${cfg.interfaceName} >/dev/null 2>&1; then
-                    echo "Interface found already, deleting..."
-                    nmcli connection delete ${cfg.interfaceName}
-                  fi
-
-                  echo "Importing WireGuard configuration..."
-                  nmcli connection import \
-                    type wireguard \
-                    file "${config.sops.templates."wireguard/${cfg.interfaceName}.conf".path}"
-                  nmcli connection down ${cfg.interfaceName}
-                  nmcli connection modify \
-                    ${cfg.interfaceName} connection.autoconnect no
-                '';
-              }
-            );
+          # Full tunnel to the server, only brought up by hand
+          networkmanager.ensureProfiles = {
+            environmentFiles = [ config.sops.templates."wireguard/${cfg.interfaceName}.env".path ];
+            profiles.${cfg.interfaceName} = {
+              connection = {
+                id = cfg.interfaceName;
+                type = "wireguard";
+                interface-name = cfg.interfaceName;
+                autoconnect = false;
+              };
+              wireguard.private-key = "$WG_PRIVATE_KEY";
+              "wireguard-peer.$WG_SERVER_PUBLIC_KEY" = {
+                endpoint = "$WG_ENDPOINT";
+                allowed-ips = "0.0.0.0/0;::/0;";
+                persistent-keepalive = 25;
+              };
+              ipv4 = {
+                method = "manual";
+                address1 = "${networkIps.${hostName}}/32";
+                dns = "${networkIps.${cfg.serverHostName}};";
+                dns-search = "~;"; # Route all DNS queries through the tunnel
+              };
+              ipv6.method = "disabled";
+            };
           };
         };
       })
