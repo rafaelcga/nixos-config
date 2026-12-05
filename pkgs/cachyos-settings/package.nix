@@ -8,13 +8,13 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "cachyos-settings";
-  version = "1.4.5";
+  version = "1.4.8";
 
   src = fetchFromGitHub {
     owner = "CachyOS";
     repo = "CachyOS-Settings";
     tag = finalAttrs.version;
-    hash = "sha256-TdDGHNHqvXlHvmVZtVrnKVuR0c7pPBrO2vr342EQ7Hk=";
+    hash = "sha256-lOV6zpTn+RcXyVewCWPrBK4WL6X9Hp7ec75IgQJo2Ig=";
   };
 
   dontConfigure = true;
