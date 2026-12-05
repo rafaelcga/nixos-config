@@ -3,6 +3,7 @@ import fails or an Enable Banking authorization is about to expire."""
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -19,6 +20,9 @@ EB_API = "https://api.enablebanking.com"
 REMIND_DAYS = {14, 7, 3, 1}
 # 73/76: nothing new to import
 OK_EXIT_CODES = {0, 73, 76}
+GENERAL_ERROR = 1
+# Transaction already imported: expected, as each run overlaps the previous ones
+DUPLICATE_ERROR = "a115"
 
 
 def read(env: str) -> str:
@@ -88,10 +92,19 @@ def run_import(config: Path) -> str | None:
     )
     output = (result.stdout + result.stderr).strip()
     print(f"== {config.name} (exit {result.returncode})\n{output}", flush=True)
-    if result.returncode in OK_EXIT_CODES:
+    if result.returncode in OK_EXIT_CODES or (
+        result.returncode == GENERAL_ERROR and only_duplicates(output)
+    ):
         return None
     tail = "\n".join(output.splitlines()[-15:])
     return f"{config.name}: import failed (exit {result.returncode})\n{tail}"
+
+
+def only_duplicates(output: str) -> bool:
+    # Duplicates are reported as errors: fine as long as every error is one
+    total = sum(int(n) for n in re.findall(r"There are (\d+) error\(s\)", output))
+    codes = re.findall(r"^Import index \d+: \[(\w+)\]", output, re.MULTILINE)
+    return total > 0 and len(codes) == total and set(codes) == {DUPLICATE_ERROR}
 
 
 def publish(title: str, message: str, priority: str) -> bool:
