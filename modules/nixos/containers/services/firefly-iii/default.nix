@@ -67,7 +67,6 @@ lib.mkMerge [
           name: lib.nameValuePair (importerSecret name) { isReadOnly = true; }
         ))
         (lib.mkIf caddy.enable { ${appUrlFile}.isReadOnly = true; })
-        (lib.mkIf notify.enable { ${notify.tokenFile}.isReadOnly = true; })
       ];
 
       config =
@@ -171,8 +170,8 @@ lib.mkMerge [
             mode = "2770";
           };
 
-          # Imports every config in `autoImportDir`; publishes failures and Enable Banking
-          # authorizations close to expiry. Started daily by the host's timer
+          # Imports every config in `autoImportDir`; fails on import errors and Enable Banking
+          # authorizations close to expiry. Started daily by the host, which notifies
           systemd.services.${autoImportUnit} = {
             description = "Scheduled Firefly III bank imports";
             wants = [ "network-online.target" ];
@@ -189,14 +188,14 @@ lib.mkMerge [
               ARTISAN = "${config.services.firefly-iii-data-importer.package}/artisan";
               EB_APP_ID_FILE = importerSecret "enable_banking/app_id";
               EB_PRIVATE_KEY_FILE = importerSecret "enable_banking/private_key";
-              NTFY_URL = "${notify.url}/${notify.topic}";
-              NTFY_TOKEN_FILE = notify.tokenFile;
             };
             serviceConfig = {
               Type = "oneshot";
               User = user.name;
               Group = user.group;
               WorkingDirectory = config.services.firefly-iii-data-importer.package;
+              # Lets the host pick the script's output out of the systemd noise
+              SyslogIdentifier = autoImportUnit;
               ExecStart = "${
                 pkgs.python3.withPackages (p: [
                   p.pyjwt
@@ -220,9 +219,14 @@ lib.mkMerge [
       serviceConfig.Type = "oneshot";
       script = ''
         run() { ${lib.getExe pkgs.nixos-container} run firefly-iii -- "$@"; }
+        # A catch-up run right after (re)starting the container would race its boot,
+        # e.g. DNS not resolving yet. Non-zero when "degraded": irrelevant here
+        run systemctl is-system-running --wait >/dev/null || true
         if ! run systemctl start ${autoImportUnit}.service; then
           # Logs live in the container's journal: surface them in the notification
-          run journalctl --unit ${autoImportUnit}.service --lines 30 --no-pager --output cat
+          id="$(run systemctl show --property InvocationID --value ${autoImportUnit}.service)"
+          run journalctl --identifier ${autoImportUnit} "_SYSTEMD_INVOCATION_ID=$id" \
+            --lines 30 --no-pager --output cat
           exit 1
         fi
       '';
