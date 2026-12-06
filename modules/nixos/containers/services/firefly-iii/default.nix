@@ -257,13 +257,20 @@ lib.mkMerge [
         # A catch-up run right after (re)starting the container would race its boot,
         # e.g. DNS not resolving yet. Non-zero when "degraded": irrelevant here
         run systemctl is-system-running --wait >/dev/null || true
-        if ! run systemctl start ${autoImportUnit}.service; then
-          # Logs live in the container's journal: surface them in the notification
-          id="$(run systemctl show --property InvocationID --value ${autoImportUnit}.service)"
-          run journalctl --identifier ${autoImportUnit} "_SYSTEMD_INVOCATION_ID=$id" \
-            --lines 30 --no-pager --output cat
-          exit 1
-        fi
+        # Retries ride out network blips lasting a few minutes; only the last one notifies
+        attempts=3
+        for attempt in $(seq "$attempts"); do
+          run systemctl start ${autoImportUnit}.service && exit 0
+          if ((attempt < attempts)); then
+            echo "Attempt $attempt/$attempts failed, retrying in 5 min"
+            sleep 300
+          fi
+        done
+        # Logs live in the container's journal: surface the last attempt's in the notification
+        id="$(run systemctl show --property InvocationID --value ${autoImportUnit}.service)"
+        run journalctl --identifier ${autoImportUnit} "_SYSTEMD_INVOCATION_ID=$id" \
+          --lines 30 --no-pager --output cat
+        exit 1
       '';
     };
 
