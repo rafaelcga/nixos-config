@@ -23,8 +23,14 @@ function update_pkg() {
     return
   fi
 
+  # Unstable (commit-pinned) packages track the default branch, not releases
+  local args=(--flake)
+  if grep -q 'version = ".*-unstable-' "pkgs/$pkg/package.nix"; then
+    args+=(--version=branch)
+  fi
+
   local output change
-  if ! output="$(nix-update "$pkg" --flake 2>&1)"; then
+  if ! output="$(nix-update "$pkg" "${args[@]}" 2>&1)"; then
     echo "  ${output//$'\n'/$'\n'  }"
     return 1
   fi
