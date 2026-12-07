@@ -21,17 +21,6 @@ let
     lib.recursiveUpdate defaultData data;
 in
 lib.mapAttrs mkServiceData {
-  lidarr = {
-    description = "Music collection manager";
-    container = "servarr";
-    apiAuth = "key";
-    widgetFields = [
-      "wanted"
-      "queued"
-      "artists"
-    ];
-  };
-
   radarr = {
     description = "Movie collection manager";
     container = "servarr";
@@ -89,6 +78,31 @@ lib.mapAttrs mkServiceData {
 
   jellyfin = {
     description = "Media streaming server";
+  };
+
+  navidrome = {
+    description = "Music streaming server";
+  };
+
+  aurral = {
+    icon = "mdi-music-circle";
+    description = "Music discovery and library manager";
+  };
+
+  tidarr = {
+    icon = "mdi-music-box-multiple";
+    description = "Tidal downloader";
+  };
+
+  slskd = {
+    description = "Soulseek client";
+    apiAuth = "key";
+    widgetFields = [
+      "slskStatus"
+      "downloads"
+      "uploads"
+      "sharedFiles"
+    ];
   };
 
   ddns-updater = {

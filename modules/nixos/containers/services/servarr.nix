@@ -5,7 +5,6 @@ let
   inherit (config.modules.nixos.containers) user dataDir;
 
   servarrServices = [
-    "lidarr"
     "radarr"
     "sonarr"
     "prowlarr"
@@ -16,7 +15,6 @@ lib.mkMerge [
     modules.nixos.containers.services.servarr = {
       uid = 7;
       containerPorts = {
-        lidarr = 8686;
         radarr = 7878;
         sonarr = 8989;
         prowlarr = 9696;
