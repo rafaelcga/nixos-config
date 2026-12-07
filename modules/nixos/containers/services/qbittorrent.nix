@@ -29,7 +29,7 @@ lib.mkMerge [
   (lib.mkIf cfg.enable {
     sops.secrets."qbittorrent/password_hash" = {
       owner = user.name;
-      restartUnits = [ "container@qbittorrent.service" ];
+      restartUnits = [ cfg.unitName ];
     };
 
     containers.qbittorrent = {

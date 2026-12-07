@@ -1,7 +1,6 @@
 { config, lib, ... }:
 let
   cfg = config.modules.nixos.containers.services.trilium;
-  inherit (config.modules.nixos) caddy;
 in
 lib.mkMerge [
   {
@@ -12,17 +11,7 @@ lib.mkMerge [
       containerPort = 8080;
       dataDir = "/home/node/trilium-data";
       environment.TRILIUM_NETWORK_TRUSTEDREVERSEPROXY = "1";
-    };
-  }
-  (lib.mkIf cfg.enable {
-    # Runs as the host's container user, so its files are owned by it. USER_UID can't
-    # do that rootless: uid 2000 inside maps to a sub-uid, and `usermod -u 0` fails
-    virtualisation.oci-containers.containers.trilium.extraOptions = [ "--userns=keep-id" ];
-
-    modules.nixos.caddy = lib.mkIf caddy.enable {
-      virtualHosts.trilium = {
-        originHost = cfg.address;
-        originPort = cfg.hostPort;
+      caddy.trilium = {
         # Web form, desktop sync, token/web clipper and ETAPI logins
         loginPaths = [
           "/login"
@@ -37,5 +26,10 @@ lib.mkMerge [
         '';
       };
     };
+  }
+  (lib.mkIf cfg.enable {
+    # Runs as the host's container user, so its files are owned by it. USER_UID can't
+    # do that rootless: uid 2000 inside maps to a sub-uid, and `usermod -u 0` fails
+    virtualisation.oci-containers.containers.trilium.extraOptions = [ "--userns=keep-id" ];
   })
 ]

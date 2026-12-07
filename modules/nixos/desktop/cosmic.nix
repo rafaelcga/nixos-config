@@ -20,22 +20,11 @@ in
       system76-scheduler.enable = lib.mkIf config.modules.nixos.cachyos-settings.enable false;
     };
 
-    programs.partition-manager.enable = true;
-    environment = {
-      cosmic.excludePackages = with pkgs; [
-        cosmic-term
-        cosmic-player
-        cosmic-store
-      ];
-      systemPackages = with pkgs; [
-        ghostty
-        haruna
-      ];
-      sessionVariables = {
-        NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
-        GSK_RENDERER = "gl"; # Fix GTK not rendering when using Vulkan
-      };
-    };
+    environment.cosmic.excludePackages = with pkgs; [
+      cosmic-term
+      cosmic-player
+      cosmic-store
+    ];
 
     # cosmic-settings-daemon only selects adw-gtk3 (which its GTK 3 colour exports
     # target) when it is under /usr/share/themes. GTK 4 is left unmanaged: the

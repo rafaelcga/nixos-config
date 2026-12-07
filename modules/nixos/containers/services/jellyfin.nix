@@ -2,7 +2,7 @@
 let
   cfg = config.modules.nixos.containers.services.jellyfin;
   inherit (config.modules.nixos.containers) user mediaDir;
-  inherit (config.modules.nixos) caddy catppuccin;
+  inherit (config.modules.nixos) catppuccin;
 in
 lib.mkMerge [
   {
@@ -20,6 +20,16 @@ lib.mkMerge [
         "cache/**"
         "log/**"
       ];
+      caddy.jellyfin = {
+        loginPaths = [
+          "/Users/AuthenticateByName"
+          "/Users/AuthenticateWithQuickConnect"
+        ];
+        extraConfig = ''
+          header Content-Security-Policy "default-src https: data: blob: http://image.tmdb.org; style-src 'self' 'unsafe-inline' https://jellyfin.catppuccin.com; script-src 'self' 'unsafe-inline' https://www.gstatic.com/cv/js/sender/v1/cast_sender.js https://www.youtube.com blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'"
+          header -X-Frame-Options
+        '';
+      };
     };
   }
   (lib.mkIf cfg.enable {
@@ -79,19 +89,5 @@ lib.mkMerge [
         };
     };
 
-    modules.nixos.caddy = lib.mkIf caddy.enable {
-      virtualHosts.jellyfin = {
-        originHost = cfg.address;
-        originPort = cfg.containerPort;
-        loginPaths = [
-          "/Users/AuthenticateByName"
-          "/Users/AuthenticateWithQuickConnect"
-        ];
-        extraConfig = ''
-          header Content-Security-Policy "default-src https: data: blob: http://image.tmdb.org; style-src 'self' 'unsafe-inline' https://jellyfin.catppuccin.com; script-src 'self' 'unsafe-inline' https://www.gstatic.com/cv/js/sender/v1/cast_sender.js https://www.youtube.com blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'"
-          header -X-Frame-Options
-        '';
-      };
-    };
   })
 ]

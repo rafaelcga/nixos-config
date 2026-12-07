@@ -15,7 +15,7 @@ lib.mkMerge [
   (lib.mkIf cfg.enable {
     sops = {
       # Restart the consumer when a rotated secret changes
-      templates."ddns-updater/config.json".restartUnits = [ "container@ddns-updater.service" ];
+      templates."ddns-updater/config.json".restartUnits = [ cfg.unitName ];
       secrets = {
         "porkbun/api_key" = { };
         "porkbun/api_secret_key" = { };

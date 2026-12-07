@@ -6,7 +6,7 @@
 #   passwords/services          plain text (Homepage widgets; Firefly III's APP_KEY,
 #                               so rotating logs it out and breaks its encrypted data)
 #   qbittorrent/password_hash   PBKDF2-SHA512, qBittorrent's @ByteArray format
-#   adguard/password_hash       bcrypt (also the ntfy login)
+#   passwords/services_bcrypt   bcrypt (AdGuard and ntfy logins)
 # Read once from the terminal and only passed through stdin.
 
 set -euo pipefail
@@ -37,12 +37,12 @@ digest = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, 100_000)
 qbittorrent = "@ByteArray({}:{})".format(
     base64.b64encode(salt).decode(), base64.b64encode(digest).decode()
 )
-adguard = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=10)).decode()
+bcrypt_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=10)).decode()
 
 for path, value in [
     ('["passwords"]["services"]', password),
     ('["qbittorrent"]["password_hash"]', qbittorrent),
-    ('["adguard"]["password_hash"]', adguard),
+    ('["passwords"]["services_bcrypt"]', bcrypt_hash),
 ]:
     subprocess.run(
         ["sops", "set", "--value-stdin", secrets_file, path],
