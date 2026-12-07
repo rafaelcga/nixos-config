@@ -23,7 +23,8 @@ let
     subnet: !lib.hasInfix ":" subnet
   ) config.modules.nixos.containers.lanSubnets;
 
-  # IPv4-only: Proton only assigns 10.2.0.2/32 and no IPv6 route leaves the containers
+  # IPv4-only: Proton only assigns 10.2.0.2/32. VPN'd containers get no IPv6 route,
+  # and the kill switch drops their IPv6 anyway
   #
   # Podman macvlan on the bridge for VPN'd OCI containers, gatewayed by the VPN one.
   # Named by a hash of its definition, so `--ignore` never keeps a stale network
@@ -273,6 +274,8 @@ lib.mkMerge [
             bindMounts = {
               "${config.sops.templates."${wireguardInterface}.conf".path}".isReadOnly = true;
             };
+            # IPv6 would bypass the tunnel: no route out (see the kill switch)
+            config.systemd.network.networks."10-bridge".routes = lib.mkForce [ ];
             config.networking = {
               nat = {
                 enable = true;
@@ -286,7 +289,10 @@ lib.mkMerge [
         };
 
         modifiedConfigs = lib.mapAttrs (name: _: {
-          config.systemd.network.networks."10-bridge".networkConfig.Gateway = lib.mkForce cfg.address;
+          config.systemd.network.networks."10-bridge" = {
+            networkConfig.Gateway = lib.mkForce cfg.address;
+            routes = lib.mkForce [ ];
+          };
         }) nspawnBehindVpn;
       in
       lib.mkMerge [
@@ -318,6 +324,16 @@ lib.mkMerge [
         behindVpnAddresses = lib.mapAttrsToList (_: containerConfig: containerConfig.address) (
           nspawnBehindVpn // ociBehindVpn
         );
+        # Allowlist rather than denylist: any other source (VPN'd or new) is dropped
+        directIpv6Addresses = lib.mapAttrsToList (_: containerConfig: containerConfig.address6) (
+          lib.filterAttrs (
+            name: containerConfig:
+            name != cfg.name
+            && containerConfig.enable
+            && !containerConfig.behindVpn
+            && containerConfig.engine == "nspawn"
+          ) cfg_containers
+        );
         toSet = lib.concatStringsSep ", ";
         fromBridgeToInternet = ''iifname "${cfg_bridge.name}" oifname "${defaultInterface}"'';
       in
@@ -333,6 +349,11 @@ lib.mkMerge [
             # The VPN container itself: only its WireGuard traffic to the endpoint
             ${fromBridgeToInternet} ip saddr ${cfg.address} meta l4proto != udp counter drop
             ${fromBridgeToInternet} ip saddr ${cfg.address} udp dport != ${toString endpointPort} counter drop
+
+            # IPv6 has no tunnel: only containers routed directly may use it
+            ${fromBridgeToInternet} meta nfproto ipv6 ${
+              lib.optionalString (directIpv6Addresses != [ ]) "ip6 saddr != { ${toSet directIpv6Addresses} }"
+            } counter drop
           }
         '';
       };
