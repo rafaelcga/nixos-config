@@ -16,7 +16,10 @@ lib.mkMerge [
       containerPort = 8888;
       dataDir = "/var/lib/unmanic";
       gpuPassthrough = lib.mkDefault true;
-      excludeFromBackup = [ "cache/**" ];
+      excludeFromBackup = [
+        "cache/**"
+        ".unmanic/logs/**"
+      ];
     };
   }
   (lib.mkIf cfg.enable {
