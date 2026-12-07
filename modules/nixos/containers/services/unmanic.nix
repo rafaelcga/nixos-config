@@ -7,7 +7,7 @@
 }:
 let
   cfg = config.modules.nixos.containers.services.unmanic;
-  inherit (config.modules.nixos.containers) user;
+  inherit (config.modules.nixos.containers) user mediaDir;
 in
 lib.mkMerge [
   {
@@ -16,6 +16,10 @@ lib.mkMerge [
       containerPort = 8888;
       dataDir = "/var/lib/unmanic";
       gpuPassthrough = lib.mkDefault true;
+      userMounts."/media" = {
+        hostPath = mediaDir;
+        isReadOnly = false;
+      };
       excludeFromBackup = [
         "cache/**"
         ".unmanic/logs/**"
@@ -29,9 +33,8 @@ lib.mkMerge [
 
         modules.nixos.unmanic = {
           enable = true;
-          user = user.name;
+          inherit (user) user group;
           package = pkgs.local.unmanic;
-          inherit (user) group;
           openFirewall = true;
 
           inherit (cfg) dataDir;

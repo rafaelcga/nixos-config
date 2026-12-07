@@ -80,29 +80,39 @@ let
     };
   };
 
-  userOpts = {
-    options = {
-      name = lib.mkOption {
-        type = lib.types.str;
-        default = "container";
-        description = "User name for containers UID in host system";
-      };
+  userOpts =
+    { config, ... }:
+    {
+      options = {
+        name = lib.mkOption {
+          type = lib.types.str;
+          default = "container";
+          description = "User name for containers UID in host system";
+        };
 
-      uid = lib.mkOption {
-        type = lib.types.int;
-        default = 2000;
-        description = "Container's main user account UID";
-      };
+        user = lib.mkOption {
+          type = lib.types.str;
+          default = config.name;
+          readOnly = true;
+          internal = true;
+          description = "Alias of `name`: `inherit (user) user group;` sets a service's owner";
+        };
 
-      group = lib.mkOption {
-        type = lib.types.str;
-        default = user.group;
-        readOnly = true;
-        internal = true;
-        description = "Container's main user account group";
+        uid = lib.mkOption {
+          type = lib.types.int;
+          default = 2000;
+          description = "Container's main user account UID";
+        };
+
+        group = lib.mkOption {
+          type = lib.types.str;
+          default = user.group;
+          readOnly = true;
+          internal = true;
+          description = "Container's main user account group";
+        };
       };
     };
-  };
 in
 {
   imports = [
@@ -121,6 +131,15 @@ in
       type = lib.types.str;
       default = "/srv/containers";
       description = "Default host directory where container data will be saved";
+    };
+
+    mediaDir = lib.mkOption {
+      type = lib.types.str;
+      example = "/mnt/media";
+      description = ''
+        Host directory of the media library (Movies, Shows, Music), mounted by the
+        containers that use it. No default: it depends on the host's disks
+      '';
     };
 
     user = lib.mkOption {

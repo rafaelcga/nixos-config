@@ -24,20 +24,15 @@ lib.mkMerge [
   }
   (lib.mkIf cfg.enable {
     sops = {
-      secrets = lib.mkMerge [
-        {
-          # Publishing token (`tk_` + 29 chars), readable by publishing containers
-          "ntfy/token" = {
-            owner = user.name;
-            restartUnits = [ "container@ntfy.service" ];
-          };
-          # Bcrypt of the shared service password: the login
-          "adguard/password_hash".restartUnits = [ "container@ntfy.service" ];
-        }
-        (lib.mkIf caddy.enable {
-          "web_domain".sopsFile = config.modules.nixos.sops-nix.commonSopsFile;
-        })
-      ];
+      secrets = {
+        # Publishing token (`tk_` + 29 chars), readable by publishing containers
+        "ntfy/token" = {
+          owner = user.name;
+          restartUnits = [ "container@ntfy.service" ];
+        };
+        # Bcrypt of the shared service password: the login
+        "adguard/password_hash".restartUnits = [ "container@ntfy.service" ];
+      };
 
       # Declarative users and tokens; single quotes keep systemd from expanding the `$`s
       templates."ntfy/env" = {

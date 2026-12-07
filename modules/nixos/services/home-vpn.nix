@@ -125,10 +125,7 @@ in
                   "${basePath}/private_key" = { };
                 };
             in
-            lib.mkMerge [
-              (lib.concatMapAttrs mkPeerSecrets flakeMeta.hosts)
-              { "web_domain".sopsFile = commonSopsFile; }
-            ];
+            lib.concatMapAttrs mkPeerSecrets flakeMeta.hosts;
         };
       }
       (lib.mkIf cfg.isVpnServer {

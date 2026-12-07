@@ -32,14 +32,11 @@
     };
     crowdsec.enable = true;
     # Containers
+    containers.mediaDir = "/mnt/media";
     containers.services = {
       homepage = {
         enable = true;
         hostPort = 8000;
-        userMounts."/media" = {
-          hostPath = "/mnt/media";
-          isReadOnly = true;
-        };
       };
       adguard = {
         enable = true;
@@ -52,10 +49,6 @@
       jellyfin = {
         enable = true;
         hostPort = 8003;
-        userMounts."/media" = {
-          hostPath = "/mnt/media";
-          isReadOnly = true;
-        };
       };
       aurral = {
         enable = true;
@@ -69,10 +62,6 @@
           prowlarr = 8007;
           bazarr = 8010;
         };
-        userMounts."/media" = {
-          hostPath = "/mnt/media";
-          isReadOnly = false;
-        };
       };
       qbittorrent = {
         enable = true;
@@ -81,10 +70,6 @@
       unmanic = {
         enable = true;
         hostPort = 8009;
-        userMounts."/media" = {
-          hostPath = "/mnt/media";
-          isReadOnly = false;
-        };
       };
       trilium = {
         enable = true;

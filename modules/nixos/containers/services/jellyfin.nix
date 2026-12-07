@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
   cfg = config.modules.nixos.containers.services.jellyfin;
-  inherit (config.modules.nixos.containers) user;
-  configModules = config.modules.nixos;
+  inherit (config.modules.nixos.containers) user mediaDir;
+  inherit (config.modules.nixos) caddy catppuccin;
 in
 lib.mkMerge [
   {
@@ -11,6 +11,10 @@ lib.mkMerge [
       containerPort = 8096;
       dataDir = "/var/lib/jellyfin";
       gpuPassthrough = lib.mkDefault true;
+      userMounts."/media" = {
+        hostPath = mediaDir;
+        isReadOnly = true;
+      };
       # Rebuilt by Jellyfin
       excludeFromBackup = [
         "cache/**"
@@ -25,8 +29,7 @@ lib.mkMerge [
         {
           services.jellyfin = {
             enable = true;
-            user = user.name;
-            inherit (user) group;
+            inherit (user) user group;
             openFirewall = true;
 
             inherit (cfg) dataDir;
@@ -45,17 +48,15 @@ lib.mkMerge [
             {
               "10-generate-jellyfin-config" = {
                 "${configDir}".d = {
-                  user = user.name;
-                  inherit (user) group;
+                  inherit (user) user group;
                   mode = "750";
                 };
                 "${configDir}/branding.xml"."f+" = {
-                  user = user.name;
-                  inherit (user) group;
+                  inherit (user) user group;
                   mode = "640";
                   argument =
                     let
-                      inherit (configModules.catppuccin) flavor accent;
+                      inherit (catppuccin) flavor accent;
                       customCss = ''
                         @import url('https://jellyfin.catppuccin.com/theme.css');
                         @import url('https://jellyfin.catppuccin.com/catppuccin-${flavor}.css');
@@ -78,7 +79,7 @@ lib.mkMerge [
         };
     };
 
-    modules.nixos.caddy = lib.mkIf configModules.caddy.enable {
+    modules.nixos.caddy = lib.mkIf caddy.enable {
       virtualHosts.jellyfin = {
         originHost = cfg.address;
         originPort = cfg.containerPort;

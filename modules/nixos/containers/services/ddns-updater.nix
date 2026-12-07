@@ -17,7 +17,6 @@ lib.mkMerge [
       # Restart the consumer when a rotated secret changes
       templates."ddns-updater/config.json".restartUnits = [ "container@ddns-updater.service" ];
       secrets = {
-        "web_domain".sopsFile = config.modules.nixos.sops-nix.commonSopsFile;
         "porkbun/api_key" = { };
         "porkbun/api_secret_key" = { };
       };

@@ -1,7 +1,7 @@
 { config, lib, ... }:
 let
   cfg_containers = config.modules.nixos.containers.services;
-  inherit (config.modules.nixos.containers) dataDir;
+  inherit (config.modules.nixos.containers) dataDir mediaDir;
 
   libraryDir = "/media/Music";
 in
@@ -26,7 +26,7 @@ in
     userMounts = lib.mkMerge [
       {
         ${libraryDir} = {
-          hostPath = "/mnt/media/Music";
+          hostPath = "${mediaDir}/Music";
           isReadOnly = false;
         };
       }

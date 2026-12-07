@@ -66,6 +66,8 @@ in
       # Only the host key: never a personal key on the machine
       age.sshKeyPaths = [ cfg.hostKeyFile ];
       gnupg.sshKeyPaths = [ ];
+      # Shared by Caddy and the containers behind it (URLs, DNS records)
+      secrets."web_domain".sopsFile = cfg.commonSopsFile;
     };
 
     # For editing secrets: sops reads ~/.ssh/id_ed25519 directly
