@@ -107,7 +107,7 @@
         enable = true;
         hostPort = 8016;
       };
-      tidarr = {
+      deemix = {
         enable = true;
         hostPort = 8017;
       };

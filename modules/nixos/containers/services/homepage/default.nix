@@ -245,7 +245,7 @@ lib.mkMerge [
                   "bazarr"
                   "qbittorrent"
                   "slskd"
-                  "tidarr"
+                  "deemix"
                   "unmanic"
                   "trawl"
                 ];

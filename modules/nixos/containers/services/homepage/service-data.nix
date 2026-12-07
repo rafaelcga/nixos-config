@@ -88,9 +88,8 @@ lib.mapAttrs mkServiceData {
     description = "Music discovery and library manager";
   };
 
-  tidarr = {
-    icon = "mdi-music-box-multiple";
-    description = "Tidal downloader";
+  deemix = {
+    description = "Deezer downloader";
   };
 
   slskd = {
