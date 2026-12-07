@@ -287,16 +287,78 @@ in
         };
 
         services = lib.mkMerge [
-          # `pull = "newer"` only pulls on start: restart daily for new images (`podman
-          # auto-update` would need per-container labels and per-user rootless timers)
+          # `pull = "newer"` only pulls on start: pull daily and restart the containers whose
+          # image changed (`podman auto-update` would need per-container labels and
+          # per-user rootless timers)
           (lib.mkIf (ociContainers != { }) {
             "podman-update-images" = {
-              description = "Restart OCI containers to pull newer images";
+              description = "Pull newer OCI images and restart their containers";
+              wants = [ "network-online.target" ];
+              after = [ "network-online.target" ];
+              # newuidmap/newgidmap for rootless pulls
+              path = [ "/run/wrappers" ];
               serviceConfig = {
                 Type = "oneshot";
-                ExecStart = "${config.systemd.package}/bin/systemctl try-restart ${
-                  lib.concatMapStringsSep " " (name: "podman-${name}.service") (lib.attrNames ociContainers)
-                }";
+                ExecStart = lib.getExe (
+                  pkgs.writeShellApplication {
+                    name = "podman-update-images";
+                    runtimeInputs = [
+                      config.virtualisation.podman.package
+                      config.systemd.package
+                      pkgs.util-linux
+                    ];
+                    text = ''
+                      failed=0
+
+                      # As the container's own podman user, like its unit (rootless storage)
+                      update() {
+                        local name="$1" image="$2" user="$3" home="$4"
+                        pm() {
+                          if [[ $user == root ]]; then
+                            podman "$@"
+                          else
+                            runuser -u "$user" -- env HOME="$home" podman "$@"
+                          fi
+                        }
+
+                        local running latest
+                        running="$(pm container inspect --format '{{.Image}}' "$name" 2>/dev/null || true)"
+                        if ! pm pull --quiet "$image" >/dev/null; then
+                          echo "$name: failed to pull $image" >&2
+                          failed=1
+                          return
+                        fi
+                        latest="$(pm image inspect --format '{{.Id}}' "$image")"
+
+                        if [[ $running == "$latest" ]]; then
+                          echo "$name: up to date"
+                        else
+                          echo "$name: new image, restarting"
+                          systemctl try-restart "podman-$name.service" || failed=1
+                        fi
+                      }
+
+                    ''
+                    + lib.concatMapStringsSep "\n" (
+                      name:
+                      let
+                        inherit (config.virtualisation.oci-containers.containers.${name}.podman) user;
+                      in
+                      "update ${
+                        lib.escapeShellArgs [
+                          name
+                          ociContainers.${name}.image
+                          user
+                          config.users.users.${user}.home
+                        ]
+                      }"
+                    ) (lib.attrNames ociContainers)
+                    + ''
+
+                      exit "$failed"
+                    '';
+                  }
+                );
               };
             };
           })

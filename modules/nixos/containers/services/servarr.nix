@@ -22,6 +22,13 @@ lib.mkMerge [
       };
       dataDir = "/var/lib/servarr";
       behindVpn = true;
+      # Recreated by the apps: logs and artwork (re-downloaded on the next refresh)
+      excludeFromBackup = [
+        "*/logs/**"
+        "*/logs.db*"
+        "*/MediaCover/**"
+        "bazarr/log/**"
+      ];
 
       userMounts = lib.mkIf cfg_containers.qbittorrent.enable {
         "${cfg_containers.qbittorrent.dataDir}/downloads" = {
