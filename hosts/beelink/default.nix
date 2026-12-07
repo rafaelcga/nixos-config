@@ -57,10 +57,13 @@
           isReadOnly = true;
         };
       };
+      aurral = {
+        enable = true;
+        hostPort = 8004; # Formerly Lidarr's
+      };
       servarr = {
         enable = true;
         hostPorts = {
-          lidarr = 8004;
           radarr = 8005;
           sonarr = 8006;
           prowlarr = 8007;
@@ -99,6 +102,18 @@
       ntfy = {
         enable = true;
         hostPort = 8015;
+      };
+      slskd = {
+        enable = true;
+        hostPort = 8016;
+      };
+      tidarr = {
+        enable = true;
+        hostPort = 8017;
+      };
+      navidrome = {
+        enable = true;
+        hostPort = 8018;
       };
     };
   };

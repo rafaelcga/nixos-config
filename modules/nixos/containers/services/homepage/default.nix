@@ -238,12 +238,14 @@ lib.mkMerge [
             [
               {
                 "Media Management" = mkGroup [
-                  "lidarr"
+                  "aurral"
                   "radarr"
                   "sonarr"
                   "prowlarr"
                   "bazarr"
                   "qbittorrent"
+                  "slskd"
+                  "tidarr"
                   "unmanic"
                   "trawl"
                 ];
@@ -251,6 +253,7 @@ lib.mkMerge [
               {
                 "Media Streaming" = mkGroup [
                   "jellyfin"
+                  "navidrome"
                 ];
               }
               {
@@ -302,7 +305,6 @@ lib.mkMerge [
                             };
                           in
                           lib.map template [
-                            "lidarr"
                             "radarr"
                             "sonarr"
                           ];

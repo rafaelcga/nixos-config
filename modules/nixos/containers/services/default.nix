@@ -2,13 +2,17 @@
   imports = [
     ./homepage
     ./adguard.nix
+    ./aurral.nix
     ./ddns-updater.nix
     ./firefly-iii
     ./jellyfin.nix
+    ./navidrome.nix
     ./ntfy.nix
     ./proton-vpn.nix
     ./qbittorrent.nix
     ./servarr.nix
+    ./slskd.nix
+    ./tidarr.nix
     ./trawl.nix
     ./trilium.nix
     ./unmanic.nix
