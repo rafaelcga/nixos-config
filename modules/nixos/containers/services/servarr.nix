@@ -49,7 +49,7 @@ lib.mkMerge [
   (lib.mkIf cfg.enable {
     sops = {
       # Restart the consumer when a rotated secret changes
-      templates."servarr-env".restartUnits = [ "container@servarr.service" ];
+      templates."servarr-env".restartUnits = [ cfg.unitName ];
       secrets =
         let
           mkSecret = service: lib.nameValuePair "servarr/${service}" { };

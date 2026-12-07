@@ -1,12 +1,10 @@
-{ inputs, lib }:
+{ lib, localLib }:
 let
-  utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
-
   mkServiceData =
     name: data:
     let
       defaultData = {
-        displayName = utils.capitalizeFirst name;
+        displayName = localLib.capitalizeFirst name;
         icon = name;
         description = "";
         type = name;

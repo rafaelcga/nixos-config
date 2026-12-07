@@ -32,20 +32,11 @@ let
 
   # Stopped during the backup for consistent database copies. Only those with a dataDir:
   # stopping e.g. proton-vpn would take down every container bound to it
-  unitsToStop =
-    map
-      (
-        name:
-        if cfg.services.${name}.engine == "oci" then
-          "podman-${name}.service"
-        else
-          "container@${name}.service"
-      )
-      (
-        lib.filter (
-          name: cfg.services.${name}.dataDir != null && cfg.services.${name}.stopDuringBackup
-        ) backedUp
-      );
+  unitsToStop = map (name: cfg.services.${name}.unitName) (
+    lib.filter (
+      name: cfg.services.${name}.dataDir != null && cfg.services.${name}.stopDuringBackup
+    ) backedUp
+  );
 
   unit = "containers-backup";
   # rclone saves refreshed Proton tokens: it needs a mutable copy of the secret

@@ -8,5 +8,9 @@ final: prev: {
       mkdir -p $out/share/homepage/public/icons
       cp ${nixLogoPath} $out/share/homepage/public${homepageLogoPath}
     '';
+    # Web path of the logo, for the dashboard's settings
+    passthru = (oldAttrs.passthru or { }) // {
+      logoPath = homepageLogoPath;
+    };
   });
 }
