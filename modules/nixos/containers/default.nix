@@ -332,9 +332,9 @@ in
         };
 
         services = lib.mkMerge [
-          # `pull = "newer"` only pulls on start: pull daily and restart the containers whose
-          # image changed (`podman auto-update` would need per-container labels and
-          # per-user rootless timers)
+          # The only image updates (containers start with `pull = "missing"`): pull daily and
+          # restart the containers whose image changed (`podman auto-update` would need
+          # per-container labels and per-user rootless timers)
           (lib.mkIf (ociContainers != { }) {
             "podman-update-images" = {
               description = "Pull newer OCI images and restart their containers";
@@ -575,6 +575,8 @@ in
 
               _module.args.userName = cfg.user.name;
               modules.nixos.graphics = config.modules.nixos.graphics;
+              # Unfree GPU packages (Intel); the host allows them in hosts/default.nix
+              nixpkgs.config.allowUnfree = true;
             })
           ];
         };
@@ -587,7 +589,8 @@ in
           inherit (containerConfig) image environment;
 
           podman.user = cfg.user.name;
-          pull = "newer";
+          # Updated by `podman-update-images`: no registry check on every (re)start
+          pull = "missing";
 
           ports = map (
             mapping: "0.0.0.0:${toString mapping.hostPort}:${toString mapping.containerPort}"

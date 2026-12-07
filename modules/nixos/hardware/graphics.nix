@@ -61,7 +61,6 @@ in
             inherit extraPackages;
           };
         };
-        nixpkgs.config.allowUnfree = lib.mkForce true; # Required for firmware
 
         users.users.${userName}.extraGroups = [
           "video"

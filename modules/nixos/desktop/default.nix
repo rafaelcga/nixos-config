@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  userName,
   ...
 }:
 let
@@ -17,11 +18,11 @@ in
   config = lib.mkIf (cosmic.enable || plasma.enable) {
     programs.partition-manager.enable = true;
 
+    # The desktops' terminal (Plasma's kdeglobals names it), installed by Home Manager
+    home-manager.users.${userName}.modules.home-manager.ghostty.enable = lib.mkDefault true;
+
     environment = {
-      systemPackages = with pkgs; [
-        ghostty
-        haruna
-      ];
+      systemPackages = [ pkgs.haruna ];
 
       sessionVariables = {
         NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
