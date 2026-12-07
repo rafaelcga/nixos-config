@@ -97,6 +97,16 @@ let
       [role="tab"][aria-selected="true"] {
         color: rgb(${rgb accent});
       }
+
+      /* Center the header widgets; the right-aligned slot is empty unless
+         search, weather or datetime widgets are added */
+      #widgets-wrap {
+        justify-content: center;
+      }
+
+      #information-widgets-right:empty {
+        display: none;
+      }
     '';
   };
 in
@@ -284,7 +294,7 @@ lib.mkMerge [
                   "radarr"
                   "sonarr"
                   "bazarr"
-                  "aurral"
+                  "unmanic"
                 ];
               }
               {
@@ -299,7 +309,7 @@ lib.mkMerge [
                 "Streaming" = mkGroup [
                   "jellyfin"
                   "navidrome"
-                  "unmanic"
+                  "aurral"
                 ];
               }
               {
