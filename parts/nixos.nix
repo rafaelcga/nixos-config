@@ -23,6 +23,7 @@ let
           hostName
           userName
           ;
+        localLib = import "${inputs.self}/lib/utils.nix" { inherit lib; };
       };
     };
 in

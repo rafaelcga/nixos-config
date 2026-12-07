@@ -1,6 +1,6 @@
 {
-  inputs,
   hostConfig,
+  localLib,
   config,
   lib,
   name,
@@ -8,8 +8,6 @@
 }:
 let
   cfg = hostConfig.modules.nixos.containers;
-
-  utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
 
   mountOpts =
     { name, ... }:
@@ -56,6 +54,22 @@ in
       description = "The container engine to use for this service.";
     };
 
+    serviceName = lib.mkOption {
+      type = lib.types.str;
+      default = if config.engine == "oci" then "podman-${name}" else "container@${name}";
+      readOnly = true;
+      internal = true;
+      description = "Name of the container's systemd service (`systemd.services.<name>`)";
+    };
+
+    unitName = lib.mkOption {
+      type = lib.types.str;
+      default = "${config.serviceName}.service";
+      readOnly = true;
+      internal = true;
+      description = "The container's systemd unit, e.g. for `restartUnits` or dependencies";
+    };
+
     image = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -68,7 +82,7 @@ in
         if config.engine == "oci" && !config.behindVpn then
           cfg.bridge.ipv4.host
         else
-          utils.addToAddress cfg.bridge.ipv4.host config.uid;
+          localLib.addToAddress cfg.bridge.ipv4.host config.uid;
       readOnly = true;
       internal = true;
       description = "IPv4 of the container (bridge host for plain OCI, unique bridge IP otherwise)";
@@ -80,7 +94,7 @@ in
         if config.engine == "oci" then
           cfg.bridge.ipv6.host
         else
-          utils.addToAddress cfg.bridge.ipv6.host config.uid;
+          localLib.addToAddress cfg.bridge.ipv6.host config.uid;
       readOnly = true;
       internal = true;
       description = "IPv6 of the container (bridge host for plain OCI, unique bridge IP otherwise)";
@@ -190,6 +204,35 @@ in
       description = ''
         Directories relative to the container's dataDir whose contents are deleted
         once unused for `cleanAge` (systemd-tmpfiles `e` rules, run daily)
+      '';
+    };
+
+    sharedUserServices = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "ntfy-sh" ];
+      description = ''
+        `DynamicUser` services inside the (nspawn) container to run as the shared
+        container user instead: a dynamic user can't own the bind-mounted dataDir
+      '';
+    };
+
+    caddy = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          # Any other `modules.nixos.caddy.virtualHosts` option (loginPaths, extraConfig...)
+          freeformType = lib.types.attrsOf lib.types.anything;
+          options.service = lib.mkOption {
+            type = lib.types.str;
+            default = name;
+            description = "Service of `containerPorts` to proxy to";
+          };
+        }
+      );
+      default = { };
+      description = ''
+        Caddy virtual hosts (by subdomain) proxying to this container. The origin is
+        derived from the engine: published host port for plain OCI, else the container's
       '';
     };
 

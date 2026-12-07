@@ -1,9 +1,9 @@
 {
-  inputs,
   config,
   lib,
   pkgs,
   userName,
+  localLib,
   ...
 }:
 let
@@ -12,10 +12,8 @@ let
   inherit (config.modules.nixos) caddy home-vpn;
   inherit (config.modules.nixos.containers) bridge mediaDir;
 
-  utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
-
   hostLocalIp = config.modules.nixos.networking.staticIp;
-  serviceData = import ./service-data.nix { inherit inputs lib; };
+  serviceData = import ./service-data.nix { inherit lib localLib; };
 
   needsSecret =
     data:
@@ -46,8 +44,6 @@ let
       };
     in
     "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
-
-  homepageLogoPath = "/icons/nix-pastel.svg";
 in
 lib.mkMerge [
   {
@@ -65,7 +61,7 @@ lib.mkMerge [
   (lib.mkIf cfg.enable {
     sops = {
       # Restart the consumer when a rotated secret changes
-      templates."homepage-env".restartUnits = [ "container@homepage.service" ];
+      templates."homepage-env".restartUnits = [ cfg.unitName ];
       secrets =
         let
           mkSecret =
@@ -87,7 +83,7 @@ lib.mkMerge [
             hostLocalIp
           ]
           ++ lib.optionals home-vpn.enable [
-            (utils.addToLastOctet home-vpn.network.address 1) # Wireguard VPN server IP
+            (localLib.addToLastOctet home-vpn.network.address 1) # Wireguard VPN server IP
           ];
         in
         lib.concatStringsSep "\n" (
@@ -300,7 +296,7 @@ lib.mkMerge [
                             template = service: {
                               type = service;
                               service_group = "Media Management";
-                              service_name = utils.capitalizeFirst service;
+                              service_name = localLib.capitalizeFirst service;
                               params = {
                                 unmonitored = false;
                               };
@@ -320,7 +316,7 @@ lib.mkMerge [
           widgets = [
             {
               logo = {
-                icon = homepageLogoPath;
+                icon = pkgs.homepage-dashboard.logoPath;
               };
             }
             {

@@ -44,12 +44,13 @@ lib.mkMerge [
       dataDir = "/var/lib/AdGuardHome";
       # Stopping it would take down DNS for the whole network during backups
       stopDuringBackup = false;
+      sharedUserServices = [ "adguardhome" ];
     };
   }
   (lib.mkIf cfg.enable {
     sops.secrets."adguard/password_hash" = {
       owner = user.name;
-      restartUnits = [ "container@adguard.service" ];
+      restartUnits = [ cfg.unitName ];
     };
 
     networking.nameservers = dnsServers;
@@ -86,11 +87,6 @@ lib.mkMerge [
         };
 
         systemd.services.adguardhome = {
-          serviceConfig = {
-            DynamicUser = lib.mkForce false;
-            User = user.name;
-            Group = user.group;
-          };
           # Runs after the module writes AdGuardHome.yaml. Never fatal: DNS must work
           # without the web UI login. No `sed -i`: its fchown() is killed by the seccomp
           # filter (~@privileged); write and rename instead

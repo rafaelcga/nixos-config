@@ -4,13 +4,12 @@
   lib,
   pkgs,
   userName,
+  localLib,
   ...
 }:
 let
   cfg = config.modules.nixos.containers;
   user = config.users.users.${userName};
-
-  utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
 
   enabledContainers = lib.filterAttrs (_: containerConfig: containerConfig.enable) cfg.services;
   withEngine =
@@ -43,7 +42,7 @@ let
 
         host = lib.mkOption {
           type = lib.types.str;
-          default = utils.addToAddress config.address 1;
+          default = localLib.addToAddress config.address 1;
           readOnly = true;
           internal = true;
           description = "Address of the host machine within the container bridge";
@@ -159,7 +158,7 @@ in
         lib.types.submoduleWith {
           modules = [ ./container-options.nix ];
           specialArgs = {
-            inherit inputs;
+            inherit inputs localLib;
             hostConfig = config;
           };
         }
@@ -221,10 +220,29 @@ in
       ];
 
     modules.nixos.notify.onFailure =
-      lib.mapAttrsToList (name: _: "container@${name}") nspawnContainers
-      ++ lib.mapAttrsToList (name: _: "podman-${name}") ociContainers
+      lib.mapAttrsToList (_: containerConfig: containerConfig.serviceName) enabledContainers
       ++ lib.optional (ociContainers != { }) "podman-update-images"
       ++ lib.optional (userMountPaths != [ ]) "setfacl-user-mounts";
+
+    # Plain OCI containers are reached through their published host port on the bridge
+    # host; the others at their own address
+    modules.nixos.caddy.virtualHosts = lib.mkIf config.modules.nixos.caddy.enable (
+      lib.concatMapAttrs (
+        _: containerConfig:
+        lib.mapAttrs (
+          _: vhost:
+          removeAttrs vhost [ "service" ]
+          // {
+            originHost = containerConfig.address;
+            originPort =
+              if containerConfig.engine == "oci" && !containerConfig.behindVpn then
+                containerConfig.hostPorts.${vhost.service}
+              else
+                containerConfig.containerPorts.${vhost.service};
+          }
+        ) containerConfig.caddy
+      ) enabledContainers
+    );
 
     boot.enableContainers = true;
     virtualisation = {
@@ -339,7 +357,7 @@ in
 
                       # As the container's own podman user, like its unit (rootless storage)
                       update() {
-                        local name="$1" image="$2" user="$3" group="$4" home="$5"
+                        local name="$1" image="$2" user="$3" group="$4" home="$5" unit="$6"
                         pm() {
                           if [[ $user == root ]]; then
                             podman "$@"
@@ -363,7 +381,7 @@ in
                           echo "$name: up to date"
                         else
                           echo "$name: new image, restarting"
-                          systemctl try-restart "podman-$name.service" || failed=1
+                          systemctl try-restart "$unit" || failed=1
                         fi
                       }
 
@@ -380,6 +398,7 @@ in
                           user
                           config.users.users.${user}.group
                           config.users.users.${user}.home
+                          ociContainers.${name}.unitName
                         ]
                       }"
                     ) (lib.attrNames ociContainers)
@@ -395,13 +414,7 @@ in
           (lib.mkIf (withUserMounts != { }) {
             "setfacl-user-mounts" = rec {
               description = "Set the current and default ACL to rwX for user mounts";
-              before =
-                let
-                  getServiceName =
-                    name: containerConfig:
-                    if containerConfig.engine == "oci" then "podman-${name}.service" else "container@${name}.service";
-                in
-                lib.mapAttrsToList getServiceName withUserMounts;
+              before = lib.mapAttrsToList (_: containerConfig: containerConfig.unitName) withUserMounts;
               wantedBy = before;
               serviceConfig = {
                 Type = "oneshot";
@@ -524,6 +537,14 @@ in
                 inherit (cfg.user) uid group;
                 isSystemUser = true;
               };
+
+              systemd.services = lib.genAttrs containerConfig.sharedUserServices (_: {
+                serviceConfig = {
+                  DynamicUser = lib.mkForce false;
+                  User = cfg.user.name;
+                  Group = cfg.user.group;
+                };
+              });
 
               system.stateVersion = config.system.stateVersion;
 

@@ -53,22 +53,40 @@ lib.mkMerge [
       containerPort = 80;
       containerPorts.firefly-iii-importer = 8080;
       dataDir = "/var/lib/firefly-iii";
+      caddy = {
+        firefly = {
+          loginPaths = [ "/login" ];
+          # Firefly III sends its own nonce-based CSP; this one only has to not block it
+          extraConfig = ''
+            header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self';"
+          '';
+        };
+
+        # No login: LAN and home VPN only
+        firefly-importer = {
+          service = "firefly-iii-importer";
+          isLocal = true;
+          extraConfig = ''
+            header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https:; base-uri 'self';"
+          '';
+        };
+      };
     };
   }
   (lib.mkIf cfg.enable {
     sops = {
       secrets = lib.mkMerge [
         # Shared service password, from which the APP_KEY is derived
-        { "passwords/services".restartUnits = [ "container@firefly-iii.service" ]; }
+        { "passwords/services".restartUnits = [ cfg.unitName ]; }
         (lib.genAttrs importerSecrets (_: {
           owner = user.name;
-          restartUnits = [ "container@firefly-iii.service" ];
+          restartUnits = [ cfg.unitName ];
         }))
       ];
 
       templates."firefly-iii/app_url" = lib.mkIf caddy.enable {
         owner = user.name;
-        restartUnits = [ "container@firefly-iii.service" ];
+        restartUnits = [ cfg.unitName ];
         content = "https://firefly.${config.sops.placeholder."web_domain"}${caddy.externalPortSuffix}";
       };
     };
@@ -240,8 +258,8 @@ lib.mkMerge [
 
     systemd.services.${autoImportUnit} = {
       description = "Run the Firefly III bank imports in the container";
-      requisite = [ "container@firefly-iii.service" ];
-      after = [ "container@firefly-iii.service" ];
+      requisite = [ cfg.unitName ];
+      after = [ cfg.unitName ];
       restartIfChanged = false;
       serviceConfig.Type = "oneshot";
       script = ''
@@ -273,30 +291,6 @@ lib.mkMerge [
         OnCalendar = "*-*-* 07:00:00";
         RandomizedDelaySec = "30m";
         Persistent = true;
-      };
-    };
-
-    modules.nixos.caddy = lib.mkIf caddy.enable {
-      virtualHosts = {
-        firefly = {
-          originHost = cfg.address;
-          originPort = cfg.containerPort;
-          loginPaths = [ "/login" ];
-          # Firefly III sends its own nonce-based CSP; this one only has to not block it
-          extraConfig = ''
-            header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self';"
-          '';
-        };
-
-        # No login: LAN and home VPN only
-        firefly-importer = {
-          originHost = cfg.address;
-          originPort = cfg.containerPorts.firefly-iii-importer;
-          isLocal = true;
-          extraConfig = ''
-            header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https:; base-uri 'self';"
-          '';
-        };
       };
     };
   })

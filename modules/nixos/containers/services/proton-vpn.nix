@@ -1,16 +1,14 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
+  localLib,
   ...
 }:
 let
   cfg_containers = config.modules.nixos.containers.services;
   cfg = cfg_containers.proton-vpn;
   cfg_bridge = config.modules.nixos.containers.bridge;
-
-  utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
 
   wireguardInterface = "wg-proton";
   # Port of the Proton WireGuard endpoint
@@ -48,7 +46,7 @@ let
   # (browser proxy, etc.) needs it. `uid`s must stay below `shimOffset` (asserted)
   shimName = "vpn-shim";
   shimOffset = 250;
-  shimAddress = utils.addToAddress cfg_bridge.ipv4.host shimOffset;
+  shimAddress = localLib.addToAddress cfg_bridge.ipv4.host shimOffset;
 
   mkBehindVpn =
     engine:
@@ -77,6 +75,7 @@ let
         inherit (mapping) hostPort containerPort;
         inherit (containerConfig) address;
         unit = "vpn-proxy-${name}-${mapping.service}";
+        containerUnit = containerConfig.unitName;
       }) containerConfig.portMappings
     ) ociBehindVpn
   );
@@ -144,9 +143,9 @@ lib.mkMerge [
           description = "Create Podman network for VPN routed containers";
           after = [
             "systemd-networkd.service"
-            "container@proton-vpn.service"
+            cfg.unitName
           ];
-          requires = [ "container@proton-vpn.service" ];
+          requires = [ cfg.unitName ];
           wantedBy = [ "multi-user.target" ];
           path = [
             pkgs.podman
@@ -183,9 +182,9 @@ lib.mkMerge [
           proxy:
           lib.nameValuePair proxy.unit {
             description = "Forward :${toString proxy.hostPort} to ${proxy.name} behind the VPN";
-            requires = [ "podman-${proxy.name}.service" ];
+            requires = [ proxy.containerUnit ];
             after = [
-              "podman-${proxy.name}.service"
+              proxy.containerUnit
               "${proxy.unit}.socket"
             ];
             serviceConfig = {
@@ -198,38 +197,26 @@ lib.mkMerge [
       ))
       (
         let
-          vpnContainer = "container@proton-vpn.service";
-
-          mkNspawnDep =
-            name: _:
-            lib.nameValuePair "container@${name}" {
-              after = [ vpnContainer ];
-              requires = [ vpnContainer ];
-              bindsTo = [ vpnContainer ];
-            };
-
-          mkOciDep =
-            name: _:
-            lib.nameValuePair "podman-${name}" {
-              after = [
-                vpnContainer
-                "podman-network-vpn.service"
-              ];
-              requires = [
-                vpnContainer
-                "podman-network-vpn.service"
-              ];
-              bindsTo = [ vpnContainer ];
+          mkDep =
+            _: containerConfig:
+            let
+              deps = [
+                cfg.unitName
+              ]
+              ++ lib.optional (containerConfig.engine == "oci") "podman-network-vpn.service";
+            in
+            lib.nameValuePair containerConfig.serviceName {
+              after = deps;
+              requires = deps;
+              bindsTo = [ cfg.unitName ];
             };
         in
-        lib.listToAttrs (
-          (lib.mapAttrsToList mkNspawnDep nspawnBehindVpn) ++ (lib.mapAttrsToList mkOciDep ociBehindVpn)
-        )
+        lib.mapAttrs' mkDep (nspawnBehindVpn // ociBehindVpn)
       )
       # A handshake sent before the host's masquerade applies is tracked un-NATed, and
       # WireGuard's retries keep that entry alive: the tunnel never comes up
       {
-        "container@proton-vpn" = {
+        ${cfg.serviceName} = {
           after = [
             "nftables.service"
             "network-online.target"
@@ -241,7 +228,7 @@ lib.mkMerge [
         vpn-conntrack-watchdog = {
           description = "Drop un-NATed WireGuard conntrack entries of the VPN container";
           wantedBy = [ "multi-user.target" ];
-          after = [ "container@proton-vpn.service" ];
+          after = [ cfg.unitName ];
           path = [ pkgs.conntrack-tools ];
           script = ''
             filter=(-p udp --orig-src ${cfg.address} --reply-dst ${cfg.address} --orig-port-dst ${toString endpointPort})
@@ -346,7 +333,7 @@ lib.mkMerge [
   })
   # Restart on key rotation; the bound VPN'd containers restart too
   (lib.mkIf cfg.enable {
-    sops.templates."${wireguardInterface}.conf".restartUnits = [ "container@proton-vpn.service" ];
+    sops.templates."${wireguardInterface}.conf".restartUnits = [ cfg.unitName ];
   })
   # Host-side kill switch: without the tunnel, traffic would leave with the home IP.
   # Outside the container, neither a failed tunnel nor a compromised one can bypass it
