@@ -42,10 +42,9 @@ in
           isReadOnly = false;
         };
       })
-      # Tidarr saves to `/shared/nzb_downloads` but reports `/downloads`
-      (lib.mkIf cfg_containers.tidarr.enable {
+      (lib.mkIf cfg_containers.deemix.enable {
         "/downloads" = {
-          hostPath = "${dataDir}/tidarr/nzb_downloads";
+          hostPath = "${dataDir}/deemix/downloads";
           isReadOnly = false;
         };
       })
