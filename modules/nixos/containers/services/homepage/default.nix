@@ -121,6 +121,11 @@ let
         #widgets-wrap > .widget-container > .ml-6 {
           margin-left: 0;
         }
+
+        /* Logo sits alone on its line; drop the spacing meant for the stats */
+        .information-widget-logo > .mr-3 {
+          margin-right: 0;
+        }
       }
 
       /* Wrap widget fields onto a new line instead of clipping them */
