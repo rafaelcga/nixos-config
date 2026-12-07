@@ -32,9 +32,6 @@
     };
     crowdsec.enable = true;
     # Containers
-    # Files in the old `backups/containers` can be read but not updated by rclone
-    # ("unable to decrypt session key"), so start a fresh copy
-    containers.backup.remotePath = "proton:backups/containers-v2";
     containers.services = {
       homepage = {
         enable = true;
