@@ -24,6 +24,7 @@ lib.mkMerge [
       excludeFromBackup = [
         "downloads/**"
         "incomplete/**"
+        "logs/**"
       ];
       # Shared with the network
       userMounts.${musicDir} = {

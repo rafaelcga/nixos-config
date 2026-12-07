@@ -20,7 +20,10 @@ lib.mkMerge [
       containerPort = 8080;
       dataDir = "/var/lib/qBittorrent";
       behindVpn = true;
-      excludeFromBackup = [ "downloads/**" ];
+      excludeFromBackup = [
+        "downloads/**"
+        "qBittorrent/data/logs/**"
+      ];
     };
   }
   (lib.mkIf cfg.enable {

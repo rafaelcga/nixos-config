@@ -12,7 +12,10 @@ lib.mkMerge [
       dataDir = "/var/lib/jellyfin";
       gpuPassthrough = lib.mkDefault true;
       # Rebuilt by Jellyfin
-      excludeFromBackup = [ "cache/**" ];
+      excludeFromBackup = [
+        "cache/**"
+        "log/**"
+      ];
     };
   }
   (lib.mkIf cfg.enable {
