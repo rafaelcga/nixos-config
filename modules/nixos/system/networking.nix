@@ -118,12 +118,17 @@ in
 
       systemd.network = {
         enable = true;
-        wait-online.enable = !config.networking.networkmanager.enable;
+        # NetworkManager-wait-online ignores links it doesn't manage (the static one)
+        wait-online.enable = !config.networking.networkmanager.enable || cfg.staticIp != null;
       };
 
       users.users.${userName}.extraGroups = [ "networkmanager" ];
     }
     (lib.mkIf (cfg.staticIp != null) {
+      # networkd only: both managing it left NetworkManager holding stale IPv6
+      # addresses and routes, duplicating networkd's
+      networking.networkmanager.unmanaged = [ "interface-name:${cfg.defaultInterface}" ];
+
       systemd.network.networks."10-lan" = {
         matchConfig.Name = cfg.defaultInterface;
         networkConfig = {
