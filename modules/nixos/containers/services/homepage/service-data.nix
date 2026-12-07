@@ -85,7 +85,6 @@ lib.mapAttrs mkServiceData {
   };
 
   aurral = {
-    icon = "mdi-music-circle";
     description = "Music discovery and library manager";
   };
 
