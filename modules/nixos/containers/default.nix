@@ -314,12 +314,14 @@ in
 
                       # As the container's own podman user, like its unit (rootless storage)
                       update() {
-                        local name="$1" image="$2" user="$3" home="$4"
+                        local name="$1" image="$2" user="$3" group="$4" home="$5"
                         pm() {
                           if [[ $user == root ]]; then
                             podman "$@"
                           else
-                            runuser -u "$user" -- env HOME="$home" podman "$@"
+                            # No PAM session (unlike runuser), so no login lines in the journal
+                            setpriv --reuid "$user" --regid "$group" --init-groups -- \
+                              env HOME="$home" podman "$@"
                           fi
                         }
 
@@ -351,6 +353,7 @@ in
                           name
                           ociContainers.${name}.image
                           user
+                          config.users.users.${user}.group
                           config.users.users.${user}.home
                         ]
                       }"
