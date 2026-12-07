@@ -97,7 +97,7 @@ CHECKS = [  # (path regex, value regex or callable, description)
     (r"wireguard/proton/endpoint", r"[0-9.]+|[0-9a-fA-F:]+", "IP, no port"),
     (r"passwords/user", r"\$(y|gy|7|6|5|2[aby])\$.+", "crypt hash (mkpasswd)"),
     (r"qbittorrent/password_hash", r"@ByteArray\([A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+\)", "@ByteArray(salt:hash)"),
-    (r"adguard/password_hash", r"\$2[aby]\$\d\d\$.{53}", "bcrypt"),
+    (r"passwords/services_bcrypt", r"\$2[aby]\$\d\d\$.{53}", "bcrypt"),
     (r"rclone_proton_config", lambda v: "[proton]" in v and "type = protondrive" in v, "[proton] protondrive remote"),
 ]
 

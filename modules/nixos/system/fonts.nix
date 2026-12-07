@@ -46,16 +46,31 @@ in
           lib.getExe (
             pkgs.writeShellApplication {
               name = "copy-link-fonts-script";
-              runtimeInputs = with pkgs; [ coreutils ];
+              runtimeInputs = with pkgs; [
+                coreutils
+                findutils
+              ];
               text = ''
-                rm -rf "${localFontDir}"
-                rm -rf "${pastLocalFontDir}"
+                src=/run/current-system/sw/share/X11/fonts
+                stamp="${localFontDir}/.nix-fonts-stamp"
 
-                mkdir -p "${localFontDir}"
-                cp -rL "/run/current-system/sw/share/X11/fonts/." "${localFontDir}"
-                chmod -R 755 "${localFontDir}"
+                # Every entry links into the store: the link targets identify the fonts
+                current="$(find -H "$src" -mindepth 1 -maxdepth 1 -printf '%f %l\n' | sort | sha256sum | cut -d' ' -f1)"
 
-                ln -s "${localFontDir}" "${pastLocalFontDir}"
+                if [[ -f $stamp && "$(<"$stamp")" == "$current" ]]; then
+                  echo "Fonts unchanged, nothing to copy"
+                else
+                  rm -rf "${localFontDir}"
+                  mkdir -p "${localFontDir}"
+                  cp -rL "$src/." "${localFontDir}"
+                  chmod -R 755 "${localFontDir}"
+                  echo "$current" >"$stamp"
+                fi
+
+                if [[ ! -L "${pastLocalFontDir}" ]]; then
+                  rm -rf "${pastLocalFontDir}"
+                  ln -s "${localFontDir}" "${pastLocalFontDir}"
+                fi
               '';
             }
           );

@@ -33,7 +33,7 @@ let
     ) cfg_containers;
 
   # Replaced at service start with the bcrypt hash from sops
-  passwordSecret = config.sops.secrets."adguard/password_hash".path;
+  passwordSecret = config.sops.secrets."passwords/services_bcrypt".path;
   passwordPlaceholder = "@ADGUARD_PASSWORD_HASH@";
 in
 lib.mkMerge [
@@ -48,7 +48,7 @@ lib.mkMerge [
     };
   }
   (lib.mkIf cfg.enable {
-    sops.secrets."adguard/password_hash" = {
+    sops.secrets."passwords/services_bcrypt" = {
       owner = user.name;
       restartUnits = [ cfg.unitName ];
     };

@@ -38,8 +38,8 @@ lib.mkMerge [
           owner = user.name;
           restartUnits = [ cfg.unitName ];
         };
-        # Bcrypt of the shared service password: the login
-        "adguard/password_hash".restartUnits = [ cfg.unitName ];
+        # Bcrypt of the shared service password (also AdGuard's): the login
+        "passwords/services_bcrypt".restartUnits = [ cfg.unitName ];
       };
 
       # Declarative users and tokens; single quotes keep systemd from expanding the `$`s
@@ -47,7 +47,7 @@ lib.mkMerge [
         owner = user.name;
         restartUnits = [ cfg.unitName ];
         content = ''
-          NTFY_AUTH_USERS='${userName}:${placeholder."adguard/password_hash"}:admin'
+          NTFY_AUTH_USERS='${userName}:${placeholder."passwords/services_bcrypt"}:admin'
           NTFY_AUTH_TOKENS='${userName}:${placeholder."ntfy/token"}:server'
         ''
         + lib.optionalString caddy.enable ''
