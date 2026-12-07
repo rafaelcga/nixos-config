@@ -1,7 +1,6 @@
 { config, lib, ... }:
 let
   cfg = config.modules.nixos.containers.services.trilium;
-  inherit (config.modules.nixos.containers) user;
   configModules = config.modules.nixos;
 in
 lib.mkMerge [
@@ -12,14 +11,14 @@ lib.mkMerge [
       image = "docker.io/triliumnext/trilium:latest";
       containerPort = 8080;
       dataDir = "/home/node/trilium-data";
-      environment = {
-        TRILIUM_NETWORK_TRUSTEDREVERSEPROXY = "1";
-        USER_UID = "${toString user.uid}";
-        USER_GID = "${toString config.users.groups.${user.group}.gid}";
-      };
+      environment.TRILIUM_NETWORK_TRUSTEDREVERSEPROXY = "1";
     };
   }
   (lib.mkIf cfg.enable {
+    # Runs as the host's container user, so its files are owned by it. USER_UID can't
+    # do that rootless: uid 2000 inside maps to a sub-uid, and `usermod -u 0` fails
+    virtualisation.oci-containers.containers.trilium.extraOptions = [ "--userns=keep-id" ];
+
     modules.nixos.caddy = lib.mkIf configModules.caddy.enable {
       virtualHosts.trilium = {
         originHost = cfg.address;
