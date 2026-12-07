@@ -26,6 +26,11 @@ lib.mkMerge [
         "incomplete/**"
         "logs/**"
       ];
+      # Leftovers once Aurral has imported, and stalled transfers
+      cleanDirs = [
+        "downloads"
+        "incomplete"
+      ];
       # Shared with the network
       userMounts.${musicDir} = {
         hostPath = "${mediaDir}/Music";
