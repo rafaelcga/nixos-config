@@ -18,6 +18,15 @@ let
   nspawnContainers = withEngine "nspawn";
   ociContainers = withEngine "oci";
 
+  userMountPaths = lib.unique (
+    lib.concatMap (
+      containerConfig: lib.mapAttrsToList (_: mount: mount.hostPath) containerConfig.userMounts
+    ) (lib.attrValues enabledContainers)
+  );
+  # Shared with other containers, e.g. qBittorrent's downloads: create them up front, as
+  # setfacl and podman (bind mount sources) fail on missing paths
+  dataDirMountPaths = lib.filter (lib.hasPrefix "${cfg.dataDir}/") userMountPaths;
+
   subnetOpts =
     { config, ... }:
     {
@@ -154,23 +163,41 @@ in
   };
 
   config = lib.mkIf (enabledContainers != { }) {
-    # Container IPs are derived from `uid`, so a duplicate would silently collide
     assertions =
       let
+        findDuplicates =
+          values: lib.unique (lib.filter (v: lib.count (other: other == v) values > 1) values);
+
         uids = lib.mapAttrsToList (_: containerConfig: containerConfig.uid) cfg.services;
-        duplicates = lib.unique (lib.filter (uid: lib.count (other: other == uid) uids > 1) uids);
+        hostPorts = lib.concatMap (
+          containerConfig: lib.filter (port: port != null) (lib.attrValues containerConfig.hostPorts)
+        ) (lib.attrValues enabledContainers);
+        withoutImage = lib.attrNames (
+          lib.filterAttrs (_: containerConfig: containerConfig.image == null) ociContainers
+        );
       in
       [
+        # Container IPs are derived from `uid`, so a duplicate would silently collide
         {
-          assertion = duplicates == [ ];
-          message = "modules.nixos.containers: duplicate container uids: ${toString duplicates}";
+          assertion = findDuplicates uids == [ ];
+          message = "modules.nixos.containers: duplicate container uids: ${toString (findDuplicates uids)}";
+        }
+        # Would fail at runtime: podman can't bind, nspawn DNAT rules shadow each other
+        {
+          assertion = findDuplicates hostPorts == [ ];
+          message = "modules.nixos.containers: duplicate host ports: ${toString (findDuplicates hostPorts)}";
+        }
+        {
+          assertion = withoutImage == [ ];
+          message = "modules.nixos.containers: OCI containers without an `image`: ${toString withoutImage}";
         }
       ];
 
     modules.nixos.notify.onFailure =
       lib.mapAttrsToList (name: _: "container@${name}") nspawnContainers
       ++ lib.mapAttrsToList (name: _: "podman-${name}") ociContainers
-      ++ lib.optional (ociContainers != { }) "podman-update-images";
+      ++ lib.optional (ociContainers != { }) "podman-update-images"
+      ++ lib.optional (userMountPaths != [ ]) "setfacl-user-mounts";
 
     boot.enableContainers = true;
     virtualisation = {
@@ -233,11 +260,6 @@ in
           _: containerConfig: containerConfig.userMounts != { }
         ) enabledContainers;
 
-        userMountPaths = lib.unique (
-          lib.concatMap (
-            containerConfig: lib.mapAttrsToList (_: mount: mount.hostPath) containerConfig.userMounts
-          ) (lib.attrValues withUserMounts)
-        );
       in
       {
         network = {
@@ -295,9 +317,14 @@ in
                   pkgs.writeShellApplication {
                     name = "setfacl-user-mounts";
                     runtimeInputs = with pkgs; [ acl ];
-                    text = lib.concatMapStringsSep "\n" (mountPath: ''
-                      setfacl -m g::rwX,d:g::rwX "${mountPath}"
-                    '') userMountPaths;
+                    # One missing path (e.g. an unmounted disk) mustn't skip the rest
+                    text = ''
+                      failed=0
+                      for path in ${lib.escapeShellArgs userMountPaths}; do
+                        setfacl -m g::rwX,d:g::rwX "$path" || failed=1
+                      done
+                      exit "$failed"
+                    '';
                   }
                 );
               };
@@ -310,18 +337,19 @@ in
             withDataDir = lib.filterAttrs (
               _: containerConfig: containerConfig.dataDir != null
             ) enabledContainers;
-            settingTemplate =
-              name: _:
-              lib.nameValuePair "${cfg.dataDir}/${name}" {
-                d = {
-                  user = cfg.user.name;
-                  inherit (cfg.user) group;
-                  mode = "2755";
-                };
+            mkDir = mode: {
+              d = {
+                user = cfg.user.name;
+                inherit (cfg.user) group;
+                inherit mode;
               };
+            };
           in
           {
-            "10-make-container-dirs" = lib.mapAttrs' settingTemplate withDataDir;
+            "10-make-container-dirs" =
+              lib.mapAttrs' (name: _: lib.nameValuePair "${cfg.dataDir}/${name}" (mkDir "2755")) withDataDir
+              # Group-writable: written by several containers
+              // lib.genAttrs dataDirMountPaths (_: mkDir "2775");
           };
 
         timers."podman-update-images" = lib.mkIf (ociContainers != { }) {

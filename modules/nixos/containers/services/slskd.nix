@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.modules.nixos.containers.services.slskd;
-  inherit (config.modules.nixos.containers) user dataDir;
+  inherit (config.modules.nixos.containers) user;
   inherit (config.sops) placeholder;
 
   envFile = config.sops.templates."slskd/env".path;
@@ -54,21 +54,6 @@ lib.mkMerge [
       };
     };
 
-    # Mounted by Aurral before slskd first creates them
-    systemd.tmpfiles.settings."11-slskd-downloads" =
-      lib.genAttrs
-        [
-          "${dataDir}/slskd/downloads"
-          "${dataDir}/slskd/incomplete"
-        ]
-        (_: {
-          d = {
-            user = user.name;
-            inherit (user) group;
-            mode = "2775";
-          };
-        });
-
     containers.slskd = {
       bindMounts.${envFile}.isReadOnly = true;
 
@@ -84,10 +69,8 @@ lib.mkMerge [
 
           settings = {
             web.port = cfg.containerPort;
-            directories = {
-              downloads = "${appDir}/downloads";
-              incomplete = "${appDir}/incomplete";
-            };
+            # `directories` left to the defaults, `downloads` and `incomplete` in `appDir`:
+            # set, they'd become ReadWritePaths, which fail the unit if missing
             shares.directories = [ musicDir ];
           };
         };
