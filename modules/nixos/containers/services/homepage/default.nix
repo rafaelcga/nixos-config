@@ -107,6 +107,15 @@ let
       #information-widgets-right:empty {
         display: none;
       }
+
+      /* Wrap widget fields onto a new line instead of clipping them */
+      .service-container {
+        flex-wrap: wrap;
+      }
+
+      .service-block {
+        flex: 1 1 auto;
+      }
     '';
   };
 in
