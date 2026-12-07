@@ -1,7 +1,8 @@
 { config, lib, ... }:
 let
   cfg = config.modules.nixos.containers.services.navidrome;
-  inherit (config.modules.nixos.containers) user mediaDir;
+  inherit (config.modules.nixos.containers) user mediaDir bridge;
+  inherit (config.modules.nixos) caddy;
 
   musicDir = "/media/Music";
 in
@@ -30,8 +31,40 @@ lib.mkMerge [
           Port = cfg.containerPort;
           MusicFolder = musicDir;
           EnableInsightsCollector = false;
+
+          # Failed logins per client IP and username (web UI: per IP), then refused
+          # until the window ends, even with the right password
+          AuthRequestLimit = 5;
+          AuthWindowLength = "1h";
+
+          # Client IPs from Caddy's X-Forwarded-For, which it sets itself: limits and
+          # logs would otherwise key on Caddy, letting one attacker lock out everyone
+          ExtAuth = {
+            TrustedSources = "${bridge.ipv4.host}/32";
+            # Trusted sources may otherwise log in as anyone with a `Remote-User`
+            # header, including the rootless containers sharing that address
+            UserHeader = "";
+          };
         };
       };
+    };
+  })
+  (lib.mkIf (cfg.enable && caddy.enable) {
+    modules.nixos.caddy.virtualHosts.navidrome = {
+      originHost = cfg.address;
+      originPort = cfg.containerPort;
+      # Web UI only: Subsonic clients authenticate per request and failures are
+      # HTTP 200, left to Navidrome's own limit above
+      loginPaths = [ "/auth/login" ];
+      # - Client IP headers Navidrome ranks above X-Forwarded-For: a client could
+      #   pick a fresh IP per request, dodging the login limit
+      # - CSP: inline app config and styles in the web UI; external artwork
+      extraConfig = ''
+        request_header -True-Client-IP
+        request_header -X-Real-IP
+        request_header -Remote-User
+        header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self';"
+      '';
     };
   })
 ]
