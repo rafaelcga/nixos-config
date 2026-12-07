@@ -4,6 +4,7 @@
   lib,
   pkgs,
   userName,
+  localLib,
   ...
 }:
 let
@@ -49,9 +50,8 @@ in
 
     themeName =
       let
-        utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
-        upperFlavor = utils.capitalizeFirst cfg.flavor;
-        upperAccent = utils.capitalizeFirst cfg.accent;
+        upperFlavor = localLib.capitalizeFirst cfg.flavor;
+        upperAccent = localLib.capitalizeFirst cfg.accent;
       in
       lib.mkOption {
         type = lib.types.str;

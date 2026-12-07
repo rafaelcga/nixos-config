@@ -26,6 +26,11 @@ lib.mkMerge [
         "incomplete/**"
         "logs/**"
       ];
+      # Leftovers once Aurral has imported, and stalled transfers
+      cleanDirs = [
+        "downloads"
+        "incomplete"
+      ];
       # Shared with the network
       userMounts.${musicDir} = {
         hostPath = "${mediaDir}/Music";
@@ -44,7 +49,7 @@ lib.mkMerge [
       ] (_: { });
 
       templates."slskd/env" = {
-        restartUnits = [ "container@slskd.service" ];
+        restartUnits = [ cfg.unitName ];
         content = ''
           SLSKD_SLSK_USERNAME=${placeholder."slskd/soulseek_username"}
           SLSKD_SLSK_PASSWORD=${placeholder."slskd/soulseek_password"}

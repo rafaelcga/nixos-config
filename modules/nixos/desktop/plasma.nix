@@ -32,7 +32,6 @@ in
     };
     hardware.bluetooth.enable = true;
 
-    programs.partition-manager.enable = true;
     environment = {
       plasma6.excludePackages = with pkgs.kdePackages; [
         kate
@@ -40,14 +39,6 @@ in
         konsole
         discover
       ];
-      systemPackages = with pkgs; [
-        haruna
-        ghostty
-      ];
-      sessionVariables = {
-        NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
-        GSK_RENDERER = "gl"; # Fix GTK not rendering when using Vulkan
-      };
 
       # System-wide KDE defaults; `[$i]` locks a key over ~/.config/kdeglobals and the
       # GUI. Konsole is excluded above, so `Terminal=true` apps use Ghostty

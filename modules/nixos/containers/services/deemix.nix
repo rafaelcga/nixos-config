@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, ... }:
 let
   inherit (config.modules.nixos.containers) dataDir;
 in
@@ -10,6 +10,8 @@ in
     containerPort = 6595;
     dataDir = "/config";
     excludeFromBackup = [ "downloads/**" ];
+    # Leftovers once Aurral has imported
+    cleanDirs = [ "downloads" ];
     environment = {
       # Rootless podman: root inside is the container user on the host
       PUID = "0";

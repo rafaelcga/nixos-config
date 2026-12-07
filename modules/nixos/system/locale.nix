@@ -24,10 +24,7 @@ in
   };
 
   config = {
-    i18n = {
-      defaultLocale = cfg.default;
-      extraLocaleSettings.LC_ALL = cfg.default;
-    };
+    i18n.defaultLocale = cfg.default;
 
     services.xserver.xkb.layout = cfg.layout;
     console.keyMap = cfg.layout;

@@ -1,15 +1,13 @@
 {
-  inputs,
   config,
   lib,
   flakeMeta,
+  localLib,
   ...
 }:
 let
   inherit (config.modules.nixos.networking) defaultInterface;
   cfg = config.modules.nixos.home-vpn;
-
-  utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
 
   inherit (config.networking) hostName;
   sortedPeers = lib.sort lib.lessThan (lib.attrNames flakeMeta.hosts);
@@ -21,7 +19,7 @@ let
       # imap1: 1-based index
       mkValuePairs = index: name: {
         inherit name;
-        value = utils.addToLastOctet cfg.network.address index;
+        value = localLib.addToLastOctet cfg.network.address index;
       };
     in
     lib.listToAttrs (lib.imap1 mkValuePairs peers);
