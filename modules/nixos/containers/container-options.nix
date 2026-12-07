@@ -183,6 +183,16 @@ in
       description = "List of paths or patterns relative to the container's dataDir to exclude";
     };
 
+    cleanDirs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "downloads" ];
+      description = ''
+        Directories relative to the container's dataDir whose contents are deleted
+        once unused for `cleanAge` (systemd-tmpfiles `e` rules, run daily)
+      '';
+    };
+
     environment = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
       default = { };

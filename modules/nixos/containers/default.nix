@@ -133,6 +133,12 @@ in
       description = "Default host directory where container data will be saved";
     };
 
+    cleanAge = lib.mkOption {
+      type = lib.types.str;
+      default = "7d";
+      description = "Age after which unused files in the containers' `cleanDirs` are deleted";
+    };
+
     mediaDir = lib.mkOption {
       type = lib.types.str;
       example = "/mnt/media";
@@ -436,6 +442,15 @@ in
               lib.mapAttrs' (name: _: lib.nameValuePair "${cfg.dataDir}/${name}" (mkDir "2755")) withDataDir
               # Group-writable: written by several containers
               // lib.genAttrs dataDirMountPaths (_: mkDir "2775");
+
+            "20-clean-container-dirs" = lib.concatMapAttrs (
+              name: containerConfig:
+              lib.genAttrs
+                (map (path: "${cfg.dataDir}/${name}/${lib.removePrefix "/" path}") containerConfig.cleanDirs)
+                (_: {
+                  e.age = cfg.cleanAge;
+                })
+            ) withDataDir;
           };
 
         timers."podman-update-images" = lib.mkIf (ociContainers != { }) {
