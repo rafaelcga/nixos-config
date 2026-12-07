@@ -44,6 +44,61 @@ let
       };
     in
     "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
+
+  # Catppuccin flavor mapped onto Homepage's 50-900 theme shades
+  theme = rec {
+    inherit (config.modules.nixos.catppuccin) flavor accent;
+    palette = (lib.importJSON "${config.catppuccin.sources.palette}/palette.json").${flavor};
+    rgb =
+      name:
+      lib.concatMapStringsSep " " toString (lib.attrVals [ "r" "g" "b" ] palette.colors.${name}.rgb);
+    # Light to dark; the dark theme uses 800 as background, the light one 50
+    shades =
+      if palette.dark then
+        [
+          "text"
+          "subtext1"
+          "subtext0"
+          "overlay2"
+          "overlay1"
+          "surface2"
+          "surface1"
+          "surface0"
+          "base"
+          "crust"
+        ]
+      else
+        [
+          "base"
+          "mantle"
+          "crust"
+          "surface1"
+          "overlay0"
+          "overlay2"
+          "subtext0"
+          "subtext1"
+          "text"
+          "text"
+        ];
+    css = ''
+      /* Doubled class outranks the built-in .theme-gray */
+      .theme-gray.theme-gray {
+      ${
+        lib.concatStrings (
+          lib.zipListsWith (step: name: "  --color-${toString step}: ${rgb name};\n") (
+            [ 50 ] ++ lib.genList (i: (i + 1) * 100) 9
+          ) shades
+        )
+      }  /* Group icons (iconStyle = gradient) */
+        --color-logo-start: ${rgb accent};
+        --color-logo-stop: ${rgb accent};
+      }
+
+      [role="tab"][aria-selected="true"] {
+        color: rgb(${rgb accent});
+      }
+    '';
+  };
 in
 lib.mkMerge [
   {
@@ -143,11 +198,13 @@ lib.mkMerge [
           listenPort = cfg.containerPort;
           openFirewall = true;
           environmentFiles = [ config.sops.templates."homepage-env".path ];
+          customCSS = theme.css;
 
           settings = {
             title = "${config.networking.hostName}/Homepage";
-            color = "gray";
-            iconStyle = "theme";
+            theme = if theme.palette.dark then "dark" else "light";
+            color = "gray"; # Recolored by theme.css
+            iconStyle = "gradient";
             headerStyle = "boxed";
             useEqualHeights = true;
             disableCollapse = true;
@@ -155,32 +212,24 @@ lib.mkMerge [
             disableUpdateCheck = true;
             statusStyle = "dot";
 
-            layout = {
-              "Media Management" = {
-                style = "column";
-                icon = "mdi-multimedia";
-              };
-              "Media Streaming" = {
-                style = "column";
-                icon = "mdi-broadcast";
-              };
-              "Cloud Services" = {
-                style = "column";
-                icon = "mdi-cloud";
-              };
-              "Home Network" = {
-                style = "column";
-                icon = "mdi-router-network-wireless";
-              };
-              "Game Servers" = {
-                style = "column";
-                icon = "mdi-controller";
-              };
-              "Release Calendar" = {
-                style = "column";
-                icon = "mdi-calendar";
-              };
-            };
+            # A list keeps group order (attrsets sort keys); first tab is the default
+            layout =
+              let
+                mkLayout = tab: name: icon: columns: {
+                  ${name} = {
+                    inherit tab icon columns;
+                    style = "row";
+                  };
+                };
+              in
+              [
+                (mkLayout "Media" "Library" "mdi-multimedia" 4)
+                (mkLayout "Media" "Downloads" "mdi-download" 4)
+                (mkLayout "Media" "Streaming" "mdi-broadcast" 4)
+                (mkLayout "Media" "Release Calendar" "mdi-calendar" 1)
+                (mkLayout "Home" "Network" "mdi-router-network-wireless" 4)
+                (mkLayout "Home" "Apps" "mdi-apps" 4)
+              ];
           };
 
           services =
@@ -226,43 +275,65 @@ lib.mkMerge [
                   };
                 };
 
-              mkGroup =
-                serviceNames:
-                let
-                  groupServices = lib.filterAttrs (name: _: lib.elem name serviceNames) serviceData;
-                in
-                lib.mapAttrsToList mkService groupServices;
+              # Keep the given order (attrsets would sort by name)
+              mkGroup = map (name: mkService name serviceData.${name});
             in
             [
               {
-                "Media Management" = mkGroup [
-                  "aurral"
+                "Library" = mkGroup [
                   "radarr"
                   "sonarr"
-                  "prowlarr"
                   "bazarr"
+                  "aurral"
+                ];
+              }
+              {
+                "Downloads" = mkGroup [
+                  "prowlarr"
                   "qbittorrent"
                   "slskd"
                   "deemix"
-                  "unmanic"
-                  "trawl"
                 ];
               }
               {
-                "Media Streaming" = mkGroup [
+                "Streaming" = mkGroup [
                   "jellyfin"
                   "navidrome"
+                  "unmanic"
                 ];
               }
               {
-                "Cloud Services" = mkGroup [
-                  "trilium"
-                  "firefly-iii"
-                  "firefly-iii-importer"
+                "Release Calendar" = [
+                  {
+                    "" = {
+                      widget = {
+                        type = "calendar";
+                        firstDayInWeek = "monday";
+                        view = "monthly";
+                        maxEvents = 10;
+                        showTime = true;
+                        integrations =
+                          let
+                            template = service: {
+                              type = service;
+                              service_group = "Library";
+                              service_name = localLib.capitalizeFirst service;
+                              params = {
+                                unmonitored = false;
+                              };
+                            };
+                          in
+                          lib.map template [
+                            "radarr"
+                            "sonarr"
+                          ];
+                      };
+                    };
+                  }
                 ];
               }
               {
-                "Home Network" = [
+                "Network" = [
                   (lib.optionalAttrs caddy.enable {
                     "Caddy" = {
                       icon = "caddy.svg";
@@ -282,33 +353,11 @@ lib.mkMerge [
                 ]);
               }
               {
-                "Release Calendar" = [
-                  {
-                    "" = {
-                      widget = {
-                        type = "calendar";
-                        firstDayInWeek = "monday";
-                        view = "monthly";
-                        maxEvents = 10;
-                        showTime = true;
-                        integrations =
-                          let
-                            template = service: {
-                              type = service;
-                              service_group = "Media Management";
-                              service_name = localLib.capitalizeFirst service;
-                              params = {
-                                unmonitored = false;
-                              };
-                            };
-                          in
-                          lib.map template [
-                            "radarr"
-                            "sonarr"
-                          ];
-                      };
-                    };
-                  }
+                "Apps" = mkGroup [
+                  "trilium"
+                  "firefly-iii"
+                  "firefly-iii-importer"
+                  "trawl"
                 ];
               }
             ];
