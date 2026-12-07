@@ -108,6 +108,21 @@ let
         display: none;
       }
 
+      /* Phones: center wrapped resource stats and their labels */
+      @media (max-width: 639px) {
+        #widgets-wrap > .widget-container > .flex-row {
+          justify-content: center;
+        }
+
+        .information-widget-resource {
+          margin: 0 0.375rem;
+        }
+
+        #widgets-wrap > .widget-container > .ml-6 {
+          margin-left: 0;
+        }
+      }
+
       /* Wrap widget fields onto a new line instead of clipping them */
       .service-container {
         flex-wrap: wrap;
