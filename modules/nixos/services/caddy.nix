@@ -294,7 +294,6 @@ in
           # Rerun on secret rotation (rewrites the env file, restarts Caddy if needed)
           templates."caddy-env".restartUnits = [ "${envServiceName}.service" ];
           secrets = {
-            "web_domain".sopsFile = config.modules.nixos.sops-nix.commonSopsFile;
             "porkbun/api_key" = { };
             "porkbun/api_secret_key" = { };
           };

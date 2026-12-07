@@ -7,9 +7,7 @@
 let
   cfg = config.modules.nixos.containers.services.firefly-iii;
   inherit (config.modules.nixos.containers) user bridge;
-  inherit (config.modules.nixos) caddy;
-  configModules = config.modules.nixos;
-  inherit (config.modules.nixos) notify;
+  inherit (config.modules.nixos) caddy notify;
   inherit (config.time) timeZone;
 
   passwordSecret = config.sops.secrets."passwords/services".path;
@@ -66,9 +64,6 @@ lib.mkMerge [
           owner = user.name;
           restartUnits = [ "container@firefly-iii.service" ];
         }))
-        (lib.mkIf caddy.enable {
-          "web_domain".sopsFile = configModules.sops-nix.commonSopsFile;
-        })
       ];
 
       templates."firefly-iii/app_url" = lib.mkIf caddy.enable {
@@ -125,8 +120,7 @@ lib.mkMerge [
           services.firefly-iii = {
             enable = true;
             enableNginx = true;
-            user = user.name;
-            inherit (user) group;
+            inherit (user) user group;
             inherit (cfg) dataDir;
 
             settings = lib.mkMerge [
@@ -148,8 +142,7 @@ lib.mkMerge [
             enable = true;
             enableNginx = true;
             virtualHost = importerVhost;
-            user = user.name;
-            inherit (user) group;
+            inherit (user) user group;
             # Inside the backed-up dataDir
             dataDir = "${cfg.dataDir}/importer";
 
@@ -192,8 +185,7 @@ lib.mkMerge [
           ];
 
           systemd.tmpfiles.settings."10-${autoImportUnit}".${autoImportDir}.d = {
-            user = user.name;
-            inherit (user) group;
+            inherit (user) user group;
             mode = "2770";
           };
 

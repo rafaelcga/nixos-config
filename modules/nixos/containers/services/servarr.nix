@@ -2,7 +2,7 @@
 let
   cfg_containers = config.modules.nixos.containers.services;
   cfg = cfg_containers.servarr;
-  inherit (config.modules.nixos.containers) user dataDir;
+  inherit (config.modules.nixos.containers) user dataDir mediaDir;
 
   servarrServices = [
     "radarr"
@@ -30,12 +30,20 @@ lib.mkMerge [
         "bazarr/log/**"
       ];
 
-      userMounts = lib.mkIf cfg_containers.qbittorrent.enable {
-        "${cfg_containers.qbittorrent.dataDir}/downloads" = {
-          hostPath = "${dataDir}/qbittorrent/downloads";
-          isReadOnly = false;
-        };
-      };
+      userMounts = lib.mkMerge [
+        {
+          "/media" = {
+            hostPath = mediaDir;
+            isReadOnly = false;
+          };
+        }
+        (lib.mkIf cfg_containers.qbittorrent.enable {
+          "${cfg_containers.qbittorrent.dataDir}/downloads" = {
+            hostPath = "${dataDir}/qbittorrent/downloads";
+            isReadOnly = false;
+          };
+        })
+      ];
     };
   }
   (lib.mkIf cfg.enable {
@@ -81,8 +89,7 @@ lib.mkMerge [
                   openFirewall = true;
                 }
                 // lib.optionalAttrs (name != "prowlarr") {
-                  user = user.name;
-                  inherit (user) group;
+                  inherit (user) user group;
                 };
             in
             lib.genAttrs servarrServices mkService
@@ -93,8 +100,7 @@ lib.mkMerge [
               dataDir = "${cfg.dataDir}/bazarr";
               settings.general.port = cfg.containerPorts.bazarr;
               openFirewall = true;
-              user = user.name;
-              inherit (user) group;
+              inherit (user) user group;
             };
           }
         ];

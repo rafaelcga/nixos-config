@@ -1,7 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.modules.nixos.containers.services.trilium;
-  configModules = config.modules.nixos;
+  inherit (config.modules.nixos) caddy;
 in
 lib.mkMerge [
   {
@@ -19,7 +19,7 @@ lib.mkMerge [
     # do that rootless: uid 2000 inside maps to a sub-uid, and `usermod -u 0` fails
     virtualisation.oci-containers.containers.trilium.extraOptions = [ "--userns=keep-id" ];
 
-    modules.nixos.caddy = lib.mkIf configModules.caddy.enable {
+    modules.nixos.caddy = lib.mkIf caddy.enable {
       virtualHosts.trilium = {
         originHost = cfg.address;
         originPort = cfg.hostPort;

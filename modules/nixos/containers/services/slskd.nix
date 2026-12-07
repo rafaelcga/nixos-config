@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.modules.nixos.containers.services.slskd;
-  inherit (config.modules.nixos.containers) user;
+  inherit (config.modules.nixos.containers) user mediaDir;
   inherit (config.sops) placeholder;
 
   envFile = config.sops.templates."slskd/env".path;
@@ -28,7 +28,7 @@ lib.mkMerge [
       ];
       # Shared with the network
       userMounts.${musicDir} = {
-        hostPath = "/mnt/media/Music";
+        hostPath = "${mediaDir}/Music";
         isReadOnly = true;
       };
     };
@@ -63,8 +63,7 @@ lib.mkMerge [
 
         services.slskd = {
           enable = true;
-          user = user.name;
-          inherit (user) group;
+          inherit (user) user group;
           environmentFile = envFile;
           openFirewall = true;
 

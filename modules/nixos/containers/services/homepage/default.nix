@@ -10,7 +10,7 @@ let
   cfg_containers = config.modules.nixos.containers.services;
   cfg = cfg_containers.homepage;
   inherit (config.modules.nixos) caddy home-vpn;
-  inherit (config.modules.nixos.containers) bridge;
+  inherit (config.modules.nixos.containers) bridge mediaDir;
 
   utils = import "${inputs.self}/lib/utils.nix" { inherit lib; };
 
@@ -55,6 +55,11 @@ lib.mkMerge [
       uid = 1;
       containerPort = 8082;
       dataDir = "/etc/homepage-dashboard";
+      # Disk usage widget
+      userMounts."/media" = {
+        hostPath = mediaDir;
+        isReadOnly = true;
+      };
     };
   }
   (lib.mkIf cfg.enable {
@@ -69,10 +74,7 @@ lib.mkMerge [
               "${getSecretName service}" = { };
             };
         in
-        lib.mkMerge [
-          (lib.concatMapAttrs mkSecret serviceData)
-          { "web_domain".sopsFile = config.modules.nixos.sops-nix.commonSopsFile; }
-        ];
+        lib.concatMapAttrs mkSecret serviceData;
 
       templates."homepage-env".content =
         let

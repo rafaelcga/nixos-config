@@ -53,8 +53,7 @@ lib.mkMerge [
 
           services.qbittorrent = {
             enable = true;
-            user = user.name;
-            inherit (user) group;
+            inherit (user) user group;
 
             webuiPort = cfg.containerPort;
             profileDir = cfg.dataDir;

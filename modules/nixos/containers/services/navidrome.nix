@@ -1,7 +1,7 @@
 { config, lib, ... }:
 let
   cfg = config.modules.nixos.containers.services.navidrome;
-  inherit (config.modules.nixos.containers) user;
+  inherit (config.modules.nixos.containers) user mediaDir;
 
   musicDir = "/media/Music";
 in
@@ -13,7 +13,7 @@ lib.mkMerge [
       dataDir = "/var/lib/navidrome";
       excludeFromBackup = [ "cache/**" ];
       userMounts.${musicDir} = {
-        hostPath = "/mnt/media/Music";
+        hostPath = "${mediaDir}/Music";
         isReadOnly = true;
       };
     };
@@ -22,8 +22,7 @@ lib.mkMerge [
     containers.navidrome.config = {
       services.navidrome = {
         enable = true;
-        user = user.name;
-        inherit (user) group;
+        inherit (user) user group;
         openFirewall = true;
 
         settings = {
