@@ -226,6 +226,39 @@ lib.mkMerge [
           (lib.mapAttrsToList mkNspawnDep nspawnBehindVpn) ++ (lib.mapAttrsToList mkOciDep ociBehindVpn)
         )
       )
+      # A handshake sent before the host's masquerade applies is tracked un-NATed, and
+      # WireGuard's retries keep that entry alive: the tunnel never comes up
+      {
+        "container@proton-vpn" = {
+          after = [
+            "nftables.service"
+            "network-online.target"
+          ];
+          wants = [ "network-online.target" ];
+        };
+
+        # Deletes only un-NATed tunnel flows (reply still to the container's address)
+        vpn-conntrack-watchdog = {
+          description = "Drop un-NATed WireGuard conntrack entries of the VPN container";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "container@proton-vpn.service" ];
+          path = [ pkgs.conntrack-tools ];
+          script = ''
+            filter=(-p udp --orig-src ${cfg.address} --reply-dst ${cfg.address} --orig-port-dst ${toString endpointPort})
+            while true; do
+              if conntrack -L "''${filter[@]}" 2>/dev/null | grep -q .; then
+                echo "Deleting un-NATed tunnel flow"
+                conntrack -D "''${filter[@]}" || true
+              fi
+              sleep 30
+            done
+          '';
+          serviceConfig = {
+            Restart = "always";
+            RestartSec = "30s";
+          };
+        };
+      }
     ];
 
     systemd.sockets = lib.listToAttrs (
