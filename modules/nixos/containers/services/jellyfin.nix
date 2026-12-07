@@ -11,6 +11,8 @@ lib.mkMerge [
       containerPort = 8096;
       dataDir = "/var/lib/jellyfin";
       gpuPassthrough = lib.mkDefault true;
+      # Rebuilt by Jellyfin
+      excludeFromBackup = [ "cache/**" ];
     };
   }
   (lib.mkIf cfg.enable {
