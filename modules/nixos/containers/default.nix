@@ -70,8 +70,9 @@ let
 
       ipv6 = lib.mkOption {
         type = lib.types.submodule subnetOpts;
+        # Random ULA prefix (RFC 4193): fc00::/8 is reserved, not for local use
         default = {
-          address = "fc00::0";
+          address = "fde8:a774:9476::";
           mask = 64;
         };
         description = "IPv6 subnet configuration";
@@ -148,8 +149,9 @@ in
         config.modules.nixos.home-vpn.network.subnet
         "172.16.0.0/12"
         "192.168.0.0/16"
+        "${cfg.bridge.ipv6.address}/${toString cfg.bridge.ipv6.mask}"
       ];
-      description = "IPv4 subnets considered local: allowed to query DNS and bypassing the VPN";
+      description = "Subnets considered local: allowed to query DNS and, IPv4 ones, bypassing the VPN";
     };
 
     gpuDevices = lib.mkOption {
@@ -495,6 +497,8 @@ in
                   networkConfig = {
                     Address = config.containers.${name}.localAddress;
                     Gateway = cfg.bridge.ipv4.host;
+                    # Static routes only: a stray RA on the bridge mustn't add one
+                    IPv6AcceptRA = false;
                   };
                   addresses = [
                     {
@@ -502,6 +506,8 @@ in
                       DuplicateAddressDetection = "none";
                     }
                   ];
+                  # IPv6 out through the host's NAT66 (removed for VPN'd containers)
+                  routes = [ { Gateway = cfg.bridge.ipv6.host; } ];
                   linkConfig.RequiredForOnline = "routable";
                 };
               };
