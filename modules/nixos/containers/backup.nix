@@ -22,7 +22,7 @@ let
         map (path: inDataDir "${name}/${lib.removePrefix "/" path}") cfg.services.${name}.excludeFromBackup
       ) backedUp;
       allExcludes = [
-        (inDataDir ".container-home") # .local and .cache of OCI containers
+        (inDataDir ".container-home") # Leftover rootless podman storage (safe to delete)
       ]
       ++ map inDataDir cfg.backup.extraExcludes
       ++ perContainerExcludes

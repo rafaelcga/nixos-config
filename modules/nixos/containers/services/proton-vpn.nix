@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  localLib,
   ...
 }:
 let
@@ -21,33 +20,6 @@ let
     subnet: !lib.hasInfix ":" subnet
   ) config.modules.nixos.containers.lanSubnets;
 
-  # IPv4-only: Proton only assigns 10.2.0.2/32. VPN'd containers get no IPv6 route,
-  # and the kill switch drops their IPv6 anyway
-  #
-  # Podman macvlan on the bridge for VPN'd OCI containers, gatewayed by the VPN one.
-  # Named by a hash of its definition, so `--ignore` never keeps a stale network
-  ociNetworkArgs = [
-    "-d"
-    "macvlan"
-    "--disable-dns"
-    "-o"
-    "parent=${cfg_bridge.name}"
-    "--subnet"
-    "${cfg_bridge.ipv4.address}/${toString cfg_bridge.ipv4.mask}"
-    "--gateway"
-    cfg.address
-  ];
-  ociNetworkPrefix = "${cfg_bridge.name}-vpn";
-  ociNetwork = "${ociNetworkPrefix}-${
-    builtins.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON ociNetworkArgs))
-  }";
-
-  # Host-side macvlan shim: a parent can't reach its macvlan children, so the host
-  # (browser proxy, etc.) needs it. `uid`s must stay below `shimOffset` (asserted)
-  shimName = "vpn-shim";
-  shimOffset = 250;
-  shimAddress = localLib.addToAddress cfg_bridge.ipv4.host shimOffset;
-
   mkBehindVpn =
     engine:
     let
@@ -64,21 +36,6 @@ let
   ociBehindVpn = mkBehindVpn "oci";
 
   anyBehindVpn = (nspawnBehindVpn != { }) || (ociBehindVpn != { });
-
-  # Host ports for VPN'd OCI containers: macvlan can't use `podman -p`, so a host socket
-  # proxy forwards <host>:hostPort -> <container ip>:containerPort (via the vpn-shim)
-  ociProxies = lib.concatLists (
-    lib.mapAttrsToList (
-      name: containerConfig:
-      map (mapping: {
-        inherit name;
-        inherit (mapping) hostPort containerPort;
-        inherit (containerConfig) address;
-        unit = "vpn-proxy-${name}-${mapping.service}";
-        containerUnit = containerConfig.unitName;
-      }) containerConfig.portMappings
-    ) ociBehindVpn
-  );
 in
 lib.mkMerge [
   {
@@ -88,15 +45,6 @@ lib.mkMerge [
     };
   }
   (lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = lib.all (containerConfig: containerConfig.uid < shimOffset) (
-          lib.attrValues cfg_containers
-        );
-        message = "modules.nixos.containers: container uids must be below ${toString shimOffset}, which is reserved for ${shimName}";
-      }
-    ];
-
     sops = {
       secrets = {
         "wireguard/proton/public_key" = { };
@@ -137,73 +85,12 @@ lib.mkMerge [
 
     # 1. Lifecycle for both nspawn and OCI containers
     systemd.services = lib.mkMerge [
-      # Create the macvlan network as root once the bridge exists; drop stale ones
-      (lib.mkIf (ociBehindVpn != { }) {
-        "podman-network-vpn" = {
-          description = "Create Podman network for VPN routed containers";
-          after = [
-            "systemd-networkd.service"
-            cfg.unitName
-          ];
-          requires = [ cfg.unitName ];
-          wantedBy = [ "multi-user.target" ];
-          path = [
-            pkgs.podman
-            pkgs.iproute2
-            pkgs.coreutils
-            pkgs.gnugrep
-          ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-          };
-          script = ''
-            # networkd creates the bridge asynchronously; wait for it
-            for _ in $(seq 1 30); do
-              ip link show ${cfg_bridge.name} >/dev/null 2>&1 && break
-              sleep 1
-            done
-            ip link show ${cfg_bridge.name} >/dev/null
-
-            podman network create --ignore ${lib.escapeShellArgs ociNetworkArgs} ${ociNetwork}
-
-            # Remove old networks (incl. the unhashed one); in-use ones are kept
-            for net in $(podman network ls --format '{{.Name}}' \
-              | grep -E '^${ociNetworkPrefix}(-[0-9a-f]{8})?$' \
-              | grep -vx '${ociNetwork}' || true); do
-              podman network rm "$net" || true
-            done
-          '';
-        };
-      })
-      # Host-side TCP proxies replacing the unavailable `-p` port publishing
-      (lib.listToAttrs (
-        lib.map (
-          proxy:
-          lib.nameValuePair proxy.unit {
-            description = "Forward :${toString proxy.hostPort} to ${proxy.name} behind the VPN";
-            requires = [ proxy.containerUnit ];
-            after = [
-              proxy.containerUnit
-              "${proxy.unit}.socket"
-            ];
-            serviceConfig = {
-              ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --exit-idle-time=5min ${proxy.address}:${toString proxy.containerPort}";
-              PrivateTmp = true;
-              DynamicUser = true;
-            };
-          }
-        ) ociProxies
-      ))
       (
         let
           mkDep =
             _: containerConfig:
             let
-              deps = [
-                cfg.unitName
-              ]
-              ++ lib.optional (containerConfig.engine == "oci") "podman-network-vpn.service";
+              deps = [ cfg.unitName ];
             in
             lib.nameValuePair containerConfig.serviceName {
               after = deps;
@@ -225,51 +112,6 @@ lib.mkMerge [
         };
       }
     ];
-
-    systemd.sockets = lib.listToAttrs (
-      lib.map (
-        proxy:
-        lib.nameValuePair proxy.unit {
-          wantedBy = [ "sockets.target" ];
-          listenStreams = [ "0.0.0.0:${toString proxy.hostPort}" ];
-        }
-      ) ociProxies
-    );
-
-    # Host-side macvlan shim (see `shimName`)
-    systemd.network = lib.mkIf (ociBehindVpn != { }) {
-      netdevs."25-${shimName}" = {
-        netdevConfig = {
-          Kind = "macvlan";
-          Name = shimName;
-        };
-        macvlanConfig.Mode = "bridge";
-      };
-
-      # Attach the shim to the bridge (merges with the existing 30-<bridge> unit)
-      networks."30-${cfg_bridge.name}".networkConfig.MACVLAN = shimName;
-
-      networks."31-${shimName}" = {
-        matchConfig.Name = shimName;
-        networkConfig.ConfigureWithoutCarrier = true;
-        addresses = [ { Address = "${shimAddress}/32"; } ];
-        # More specific /32 routes beat the connected bridge route
-        routes = lib.map (containerConfig: {
-          Destination = "${containerConfig.address}/32";
-          PreferredSource = shimAddress;
-          Scope = "link";
-        }) (lib.attrValues ociBehindVpn);
-        linkConfig.RequiredForOnline = "no";
-      };
-    };
-
-    # ARP flux: the shim shares the bridge's segment and would answer (or announce) the
-    # gateway too; containers then send via the shim, skip masquerade and leave un-NATed.
-    # udev applies these once networkd creates the shim
-    boot.kernel.sysctl = lib.mkIf (ociBehindVpn != { }) {
-      "net.ipv4.conf.${shimName}.arp_ignore" = 1; # Answer only for the shim's own address
-      "net.ipv4.conf.${shimName}.arp_announce" = 2; # ARP requests sourced from the shim's address
-    };
 
     # 2. nspawn: route through the VPN container
     containers =
@@ -294,7 +136,7 @@ lib.mkMerge [
           };
         };
 
-        modifiedConfigs = lib.mapAttrs (name: _: {
+        modifiedConfigs = lib.mapAttrs (_: _: {
           config.systemd.network.networks."10-bridge" = {
             networkConfig.Gateway = lib.mkForce cfg.address;
             routes = lib.mkForce [ ];
@@ -306,15 +148,15 @@ lib.mkMerge [
         modifiedConfigs
       ];
 
-    # 3. OCI: attach to the VPN macvlan network
-    virtualisation.oci-containers.containers = lib.mapAttrs (name: containerConfig: {
-      podman.user = lib.mkForce "root";
-      ports = lib.mkForce [ ];
-      extraOptions = [
-        "--network=${ociNetwork}"
-        "--ip=${containerConfig.address}"
-        "--dns=${tunnelDns}"
-      ];
+    # 3. OCI: on the bridge like the nspawn ones, gatewayed by the VPN container
+    modules.nixos.containers.ociNetworks.containers-vpn = lib.mkIf (ociBehindVpn != { }) {
+      gateway = cfg.address;
+      # IPv4-only: Proton only assigns 10.2.0.2/32 (the kill switch drops IPv6 anyway)
+      ipv6 = false;
+    };
+
+    virtualisation.oci-containers.containers = lib.mapAttrs (_: _: {
+      extraOptions = [ "--dns=${tunnelDns}" ];
     }) ociBehindVpn;
   })
   # Restart on key rotation; the bound VPN'd containers restart too
@@ -333,11 +175,7 @@ lib.mkMerge [
         # Allowlist rather than denylist: any other source (VPN'd or new) is dropped
         directIpv6Addresses = lib.mapAttrsToList (_: containerConfig: containerConfig.address6) (
           lib.filterAttrs (
-            name: containerConfig:
-            name != cfg.name
-            && containerConfig.enable
-            && !containerConfig.behindVpn
-            && containerConfig.engine == "nspawn"
+            name: containerConfig: name != cfg.name && containerConfig.enable && !containerConfig.behindVpn
           ) cfg_containers
         );
         toSet = lib.concatStringsSep ", ";

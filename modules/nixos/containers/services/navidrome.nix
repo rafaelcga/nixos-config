@@ -55,7 +55,7 @@ lib.mkMerge [
           ExtAuth = {
             TrustedSources = "${bridge.ipv4.host}/32";
             # Trusted sources may otherwise log in as anyone with a `Remote-User`
-            # header, including the rootless containers sharing that address
+            # header, i.e. anything on the host
             UserHeader = "";
           };
         };
