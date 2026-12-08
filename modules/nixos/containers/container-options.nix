@@ -78,26 +78,37 @@ in
 
     address = lib.mkOption {
       type = lib.types.str;
-      default =
-        if config.engine == "oci" && !config.behindVpn then
-          cfg.bridge.ipv4.host
-        else
-          localLib.addToAddress cfg.bridge.ipv4.host config.uid;
+      default = localLib.addToAddress cfg.bridge.ipv4.host config.uid;
       readOnly = true;
       internal = true;
-      description = "IPv4 of the container (bridge host for plain OCI, unique bridge IP otherwise)";
+      description = "IPv4 of the container on the bridge";
     };
 
     address6 = lib.mkOption {
       type = lib.types.str;
-      default =
-        if config.engine == "oci" then
-          cfg.bridge.ipv6.host
-        else
-          localLib.addToAddress cfg.bridge.ipv6.host config.uid;
+      default = localLib.addToAddress cfg.bridge.ipv6.host config.uid;
       readOnly = true;
       internal = true;
-      description = "IPv6 of the container (bridge host for plain OCI, unique bridge IP otherwise)";
+      description = "IPv6 of the container on the bridge";
+    };
+
+    ociNetwork = lib.mkOption {
+      type = lib.types.str;
+      default = if config.behindVpn then "containers-vpn" else "containers";
+      readOnly = true;
+      internal = true;
+      description = "Podman network on the bridge (see `modules.nixos.containers.ociNetworks`)";
+    };
+
+    ociHostId = lib.mkOption {
+      type = lib.types.ints.between 0 65535;
+      default = 0;
+      description = ''
+        OCI: UID/GID inside the container that is the host's container user/group, so
+        its files are owned by them. 0 (root inside) suits images that run as root or
+        take PUID/PGID; set the image's user for the others (it then runs as it). Other
+        IDs map to an unprivileged range of their own
+      '';
     };
 
     hostPort = lib.mkOption {
@@ -231,8 +242,8 @@ in
       );
       default = { };
       description = ''
-        Caddy virtual hosts (by subdomain) proxying to this container. The origin is
-        derived from the engine: published host port for plain OCI, else the container's
+        Caddy virtual hosts (by subdomain) proxying to this container, at its address
+        and the service's container port
       '';
     };
 
@@ -244,6 +255,13 @@ in
         DATABASE_PORT = "3306";
       };
       description = "Environment variables to set for this OCI container";
+    };
+
+    extraOptions = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "--shm-size=1g" ];
+      description = "Extra `podman run` options for this OCI container";
     };
   };
 

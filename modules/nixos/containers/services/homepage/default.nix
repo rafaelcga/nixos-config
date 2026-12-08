@@ -203,7 +203,7 @@ lib.mkMerge [
         {
           logFormat = "output discard";
           extraConfig = ''
-            @denied not remote_ip ${bridge.ipv4.address}/${toString bridge.ipv4.mask}
+            @denied not remote_ip ${bridge.ipv4.cidr}
             abort @denied
 
             @upstreams {
@@ -280,11 +280,7 @@ lib.mkMerge [
                   hostPort = toString containerConfig.hostPorts.${service};
                   containerPort = toString containerConfig.containerPorts.${service};
 
-                  serviceUrl =
-                    if containerConfig.engine == "oci" then
-                      "${data.protocol}://${bridge.ipv4.host}:${hostPort}"
-                    else
-                      "${data.protocol}://${containerConfig.address}:${containerPort}";
+                  serviceUrl = "${data.protocol}://${containerConfig.address}:${containerPort}";
                 in
                 {
                   "${data.displayName}" = lib.mkIf containerConfig.enable {

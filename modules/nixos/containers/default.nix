@@ -11,11 +11,42 @@ let
   cfg = config.modules.nixos.containers;
   user = config.users.users.${userName};
 
+  # Owner of the containers' files: nspawn maps it 1:1, OCI through `ociHostId`
+  containerUser = {
+    inherit (cfg.user) uid group;
+    isSystemUser = true;
+  };
+
   enabledContainers = lib.filterAttrs (_: containerConfig: containerConfig.enable) cfg.services;
   withEngine =
     engine: lib.filterAttrs (_: containerConfig: containerConfig.engine == engine) enabledContainers;
   nspawnContainers = withEngine "nspawn";
   ociContainers = withEngine "oci";
+
+  # Rootful podman: map `ociHostId` to the host's container user/group, and every other ID
+  # into a private unprivileged range per container (above nspawn's identity-mapped ones)
+  idMapBase = 268435456; # 2^28
+  mkIdMap =
+    flag: hostId: containerConfig:
+    let
+      id = containerConfig.ociHostId;
+      base = idMapBase + containerConfig.uid * 65536;
+      range =
+        from: count:
+        lib.optional (count > 0) "--${flag}=${toString from}:${toString (base + from)}:${toString count}";
+    in
+    range 0 id ++ [ "--${flag}=${toString id}:${toString hostId}:1" ] ++ range (id + 1) (65535 - id);
+
+  # Podman doesn't publish ports on unmanaged networks: DNAT them like nspawn does
+  ociPortForwards = lib.concatLists (
+    lib.mapAttrsToList (
+      _: containerConfig:
+      map (
+        mapping:
+        "fib daddr type local tcp dport ${toString mapping.hostPort} dnat to ${containerConfig.address}:${toString mapping.containerPort}"
+      ) containerConfig.portMappings
+    ) ociContainers
+  );
 
   userMountPaths = lib.unique (
     lib.concatMap (
@@ -46,6 +77,14 @@ let
           readOnly = true;
           internal = true;
           description = "Address of the host machine within the container bridge";
+        };
+
+        cidr = lib.mkOption {
+          type = lib.types.str;
+          default = "${config.address}/${toString config.mask}";
+          readOnly = true;
+          internal = true;
+          description = "The subnet in CIDR notation";
         };
       };
     };
@@ -173,9 +212,33 @@ in
         config.modules.nixos.home-vpn.network.subnet
         "172.16.0.0/12"
         "192.168.0.0/16"
-        "${cfg.bridge.ipv6.address}/${toString cfg.bridge.ipv6.mask}"
+        cfg.bridge.ipv6.cidr
       ];
       description = "Subnets considered local: allowed to query DNS and, IPv4 ones, bypassing the VPN";
+    };
+
+    ociNetworks = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            gateway = lib.mkOption {
+              type = lib.types.str;
+              description = "IPv4 default gateway of the network's containers";
+            };
+            ipv6 = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = "Whether containers get their IPv6 address, routed via the bridge host";
+            };
+          };
+        }
+      );
+      default = { };
+      internal = true;
+      description = ''
+        Podman networks on the container bridge, by name. Unmanaged: podman only plugs
+        containers in (no bridge changes, NAT or port publishing), like nspawn
+      '';
     };
 
     gpuDevices = lib.mkOption {
@@ -201,22 +264,23 @@ in
         withoutImage = lib.attrNames (
           lib.filterAttrs (_: containerConfig: containerConfig.image == null) ociContainers
         );
+        withoutNetwork = lib.attrNames (
+          lib.filterAttrs (
+            _: containerConfig: !(cfg.ociNetworks ? ${containerConfig.ociNetwork})
+          ) ociContainers
+        );
+        noneOf = problem: offenders: {
+          assertion = offenders == [ ];
+          message = "modules.nixos.containers: ${problem}: ${toString offenders}";
+        };
       in
       [
         # Container IPs are derived from `uid`, so a duplicate would silently collide
-        {
-          assertion = findDuplicates uids == [ ];
-          message = "modules.nixos.containers: duplicate container uids: ${toString (findDuplicates uids)}";
-        }
-        # Would fail at runtime: podman can't bind, nspawn DNAT rules shadow each other
-        {
-          assertion = findDuplicates hostPorts == [ ];
-          message = "modules.nixos.containers: duplicate host ports: ${toString (findDuplicates hostPorts)}";
-        }
-        {
-          assertion = withoutImage == [ ];
-          message = "modules.nixos.containers: OCI containers without an `image`: ${toString withoutImage}";
-        }
+        (noneOf "duplicate container uids" (findDuplicates uids))
+        # Would fail at runtime: the DNAT rules would shadow each other
+        (noneOf "duplicate host ports" (findDuplicates hostPorts))
+        (noneOf "OCI containers without an `image`" withoutImage)
+        (noneOf "OCI containers on an undefined `ociNetworks` network" withoutNetwork)
       ];
 
     modules.nixos.notify.onFailure =
@@ -224,8 +288,6 @@ in
       ++ lib.optional (ociContainers != { }) "podman-update-images"
       ++ lib.optional (userMountPaths != [ ]) "setfacl-user-mounts";
 
-    # Plain OCI containers are reached through their published host port on the bridge
-    # host; the others at their own address
     modules.nixos.caddy.virtualHosts = lib.mkIf config.modules.nixos.caddy.enable (
       lib.concatMapAttrs (
         _: containerConfig:
@@ -234,15 +296,44 @@ in
           removeAttrs vhost [ "service" ]
           // {
             originHost = containerConfig.address;
-            originPort =
-              if containerConfig.engine == "oci" && !containerConfig.behindVpn then
-                containerConfig.hostPorts.${vhost.service}
-              else
-                containerConfig.containerPorts.${vhost.service};
+            originPort = containerConfig.containerPorts.${vhost.service};
           }
         ) containerConfig.caddy
       ) enabledContainers
     );
+
+    modules.nixos.containers.ociNetworks.containers = lib.mkIf (ociContainers != { }) {
+      gateway = cfg.bridge.ipv4.host;
+    };
+
+    environment.etc = lib.mapAttrs' (
+      name: network:
+      lib.nameValuePair "containers/networks/${name}.json" {
+        text = builtins.toJSON {
+          inherit name;
+          id = builtins.hashString "sha256" name;
+          driver = "bridge";
+          network_interface = cfg.bridge.name;
+          created = "1970-01-01T00:00:00Z";
+          subnets = [
+            {
+              subnet = cfg.bridge.ipv4.cidr;
+              inherit (network) gateway;
+            }
+          ]
+          ++ lib.optional network.ipv6 {
+            subnet = cfg.bridge.ipv6.cidr;
+            gateway = cfg.bridge.ipv6.host;
+          };
+          ipv6_enabled = network.ipv6;
+          internal = false;
+          dns_enabled = false;
+          options.mode = "unmanaged";
+          # Addresses are always given (`--ip`): never allocated over nspawn containers'
+          ipam_options.driver = "host-local";
+        };
+      }
+    ) cfg.ociNetworks;
 
     boot.enableContainers = true;
     virtualisation = {
@@ -274,37 +365,36 @@ in
         ];
       };
 
-      # Open ports of OCI containers to the bridge
-      firewall.interfaces =
-        let
-          uniqueOciPorts = lib.unique (
-            lib.concatMap (containerConfig: map (mapping: mapping.hostPort) containerConfig.portMappings) (
-              lib.attrValues ociContainers
-            )
-          );
-        in
-        {
-          "${config.modules.nixos.networking.defaultInterface}".allowedTCPPorts = uniqueOciPorts;
-          "${cfg.bridge.name}".allowedTCPPorts = uniqueOciPorts;
-        };
+      # OCI host ports on any local address and interface, as `podman -p` did. Hairpin:
+      # bridge clients get replies through the host rather than straight from the container
+      nftables.tables.oci-ports = lib.mkIf (ociPortForwards != [ ]) {
+        family = "ip";
+        content = ''
+          chain prerouting {
+            type nat hook prerouting priority dstnat; policy accept;
+            ${lib.concatStringsSep "\n  " ociPortForwards}
+          }
+
+          chain output {
+            type nat hook output priority dstnat; policy accept;
+            ${lib.concatMapStringsSep "\n  " (rule: "ip daddr != 127.0.0.0/8 ${rule}") ociPortForwards}
+          }
+
+          chain postrouting {
+            type nat hook postrouting priority srcnat; policy accept;
+            oifname "${cfg.bridge.name}" ct status dnat ip saddr ${cfg.bridge.ipv4.cidr} masquerade
+          }
+        '';
+      };
     };
 
-    users.users."${cfg.user.name}" = {
-      inherit (cfg.user) uid group;
-      isSystemUser = true;
-      createHome = true;
-      home = "${cfg.dataDir}/.container-home";
-      linger = true;
-      autoSubUidGidRange = true;
-      extraGroups = [ "podman" ];
-    };
+    users.users.${cfg.user.name} = containerUser;
 
     systemd =
       let
         withUserMounts = lib.filterAttrs (
           _: containerConfig: containerConfig.userMounts != { }
         ) enabledContainers;
-
       in
       {
         network = {
@@ -334,14 +424,12 @@ in
         services = lib.mkMerge [
           # The only image updates (containers start with `pull = "missing"`): pull daily and
           # restart the containers whose image changed (`podman auto-update` would need
-          # per-container labels and per-user rootless timers)
+          # per-container labels)
           (lib.mkIf (ociContainers != { }) {
             "podman-update-images" = {
               description = "Pull newer OCI images and restart their containers";
               wants = [ "network-online.target" ];
               after = [ "network-online.target" ];
-              # newuidmap/newgidmap for rootless pulls
-              path = [ "/run/wrappers" ];
               serviceConfig = {
                 Type = "oneshot";
                 ExecStart = lib.getExe (
@@ -350,32 +438,21 @@ in
                     runtimeInputs = [
                       config.virtualisation.podman.package
                       config.systemd.package
-                      pkgs.util-linux
                     ];
                     text = ''
                       failed=0
 
-                      # As the container's own podman user, like its unit (rootless storage)
                       update() {
-                        local name="$1" image="$2" user="$3" group="$4" home="$5" unit="$6"
-                        pm() {
-                          if [[ $user == root ]]; then
-                            podman "$@"
-                          else
-                            # No PAM session (unlike runuser), so no login lines in the journal
-                            setpriv --reuid "$user" --regid "$group" --init-groups -- \
-                              env HOME="$home" podman "$@"
-                          fi
-                        }
+                        local name="$1" image="$2" unit="$3"
 
                         local running latest
-                        running="$(pm container inspect --format '{{.Image}}' "$name" 2>/dev/null || true)"
-                        if ! pm pull --quiet "$image" >/dev/null; then
+                        running="$(podman container inspect --format '{{.Image}}' "$name" 2>/dev/null || true)"
+                        if ! podman pull --quiet "$image" >/dev/null; then
                           echo "$name: failed to pull $image" >&2
                           failed=1
                           return
                         fi
-                        latest="$(pm image inspect --format '{{.Id}}' "$image")"
+                        latest="$(podman image inspect --format '{{.Id}}' "$image")"
 
                         if [[ $running == "$latest" ]]; then
                           echo "$name: up to date"
@@ -386,24 +463,19 @@ in
                       }
 
                     ''
-                    + lib.concatMapStringsSep "\n" (
-                      name:
-                      let
-                        inherit (config.virtualisation.oci-containers.containers.${name}.podman) user;
-                      in
-                      "update ${
-                        lib.escapeShellArgs [
-                          name
-                          ociContainers.${name}.image
-                          user
-                          config.users.users.${user}.group
-                          config.users.users.${user}.home
-                          ociContainers.${name}.unitName
-                        ]
-                      }"
-                    ) (lib.attrNames ociContainers)
+                    + lib.concatLines (
+                      lib.mapAttrsToList (
+                        name: containerConfig:
+                        "update ${
+                          lib.escapeShellArgs [
+                            name
+                            containerConfig.image
+                            containerConfig.unitName
+                          ]
+                        }"
+                      ) ociContainers
+                    )
                     + ''
-
                       exit "$failed"
                     '';
                   }
@@ -411,6 +483,15 @@ in
               };
             };
           })
+          # Joined at start: re-create on network changes
+          (lib.mapAttrs' (
+            _: containerConfig:
+            lib.nameValuePair containerConfig.serviceName {
+              restartTriggers = [
+                config.environment.etc."containers/networks/${containerConfig.ociNetwork}.json".source
+              ];
+            }
+          ) ociContainers)
           (lib.mkIf (withUserMounts != { }) {
             "setfacl-user-mounts" = rec {
               description = "Set the current and default ACL to rwX for user mounts";
@@ -491,14 +572,12 @@ in
             inherit (mapping) hostPort containerPort;
           }) containerConfig.portMappings;
 
-          allowedDevices =
-            let
-              mkAllowedDevice = node: {
-                inherit node;
-                modifier = "rw";
-              };
-            in
-            lib.mkIf containerConfig.gpuPassthrough (lib.map mkAllowedDevice cfg.gpuDevices);
+          allowedDevices = lib.mkIf containerConfig.gpuPassthrough (
+            map (node: {
+              inherit node;
+              modifier = "rw";
+            }) cfg.gpuDevices
+          );
 
           bindMounts = lib.mkMerge [
             (lib.mkIf (containerConfig.dataDir != null) {
@@ -507,18 +586,11 @@ in
                 isReadOnly = false;
               };
             })
-            (
-              let
-                mkValuePairs = name: {
-                  inherit name;
-                  value = {
-                    isReadOnly = false;
-                  };
-                };
-                gpuBindMounts = lib.listToAttrs (lib.map mkValuePairs cfg.gpuDevices);
-              in
-              lib.mkIf containerConfig.gpuPassthrough gpuBindMounts
-            )
+            (lib.mkIf containerConfig.gpuPassthrough (
+              lib.genAttrs cfg.gpuDevices (_: {
+                isReadOnly = false;
+              })
+            ))
             containerConfig.userMounts
           ];
 
@@ -533,10 +605,7 @@ in
               networking.useHostResolvConf = lib.mkForce false;
               services.resolved.enable = true;
 
-              users.users."${cfg.user.name}" = {
-                inherit (cfg.user) uid group;
-                isSystemUser = true;
-              };
+              users.users.${cfg.user.name} = containerUser;
 
               systemd.services = lib.genAttrs containerConfig.sharedUserServices (_: {
                 serviceConfig = {
@@ -588,13 +657,24 @@ in
         mkOciConfig = name: containerConfig: {
           inherit (containerConfig) image environment;
 
-          podman.user = cfg.user.name;
           # Updated by `podman-update-images`: no registry check on every (re)start
           pull = "missing";
 
-          ports = map (
-            mapping: "0.0.0.0:${toString mapping.hostPort}:${toString mapping.containerPort}"
-          ) containerConfig.portMappings;
+          # Rootful, to join the bridge: files stay owned by the container user via the ID map
+          extraOptions =
+            let
+              inherit (containerConfig) ociHostId;
+              ipv6 = cfg.ociNetworks.${containerConfig.ociNetwork}.ipv6 or false;
+            in
+            [
+              "--network=${containerConfig.ociNetwork}"
+              "--ip=${containerConfig.address}"
+            ]
+            ++ lib.optional ipv6 "--ip6=${containerConfig.address6}"
+            ++ mkIdMap "uidmap" cfg.user.uid containerConfig
+            ++ mkIdMap "gidmap" config.users.groups.${cfg.user.group}.gid containerConfig
+            ++ lib.optional (ociHostId != 0) "--user=${toString ociHostId}:${toString ociHostId}"
+            ++ containerConfig.extraOptions;
 
           volumes =
             (lib.optionals (containerConfig.dataDir != null) [

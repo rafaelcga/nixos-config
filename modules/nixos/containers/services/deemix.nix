@@ -13,7 +13,7 @@ in
     # Leftovers once Aurral has imported
     cleanDirs = [ "downloads" ];
     environment = {
-      # Rootless podman: root inside is the container user on the host
+      # Root inside is the host's container user (`ociHostId` = 0)
       PUID = "0";
       PGID = "0";
       UMASK_SET = "002";
