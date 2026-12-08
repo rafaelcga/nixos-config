@@ -52,6 +52,7 @@
     steam = {
       enable = true;
       protonWayland.enable = true;
+      preferNonDefaultGpu = false; # Monitors are on the NVIDIA card
     };
     uv.enable = true;
   };
