@@ -223,28 +223,6 @@ lib.mkMerge [
           ];
           wants = [ "network-online.target" ];
         };
-
-        # Deletes only un-NATed tunnel flows (reply still to the container's address)
-        vpn-conntrack-watchdog = {
-          description = "Drop un-NATed WireGuard conntrack entries of the VPN container";
-          wantedBy = [ "multi-user.target" ];
-          after = [ cfg.unitName ];
-          path = [ pkgs.conntrack-tools ];
-          script = ''
-            filter=(-p udp --orig-src ${cfg.address} --reply-dst ${cfg.address} --orig-port-dst ${toString endpointPort})
-            while true; do
-              if conntrack -L "''${filter[@]}" 2>/dev/null | grep -q .; then
-                echo "Deleting un-NATed tunnel flow"
-                conntrack -D "''${filter[@]}" || true
-              fi
-              sleep 30
-            done
-          '';
-          serviceConfig = {
-            Restart = "always";
-            RestartSec = "30s";
-          };
-        };
       }
     ];
 
@@ -283,6 +261,14 @@ lib.mkMerge [
         }) (lib.attrValues ociBehindVpn);
         linkConfig.RequiredForOnline = "no";
       };
+    };
+
+    # ARP flux: the shim shares the bridge's segment and would answer (or announce) the
+    # gateway too; containers then send via the shim, skip masquerade and leave un-NATed.
+    # udev applies these once networkd creates the shim
+    boot.kernel.sysctl = lib.mkIf (ociBehindVpn != { }) {
+      "net.ipv4.conf.${shimName}.arp_ignore" = 1; # Answer only for the shim's own address
+      "net.ipv4.conf.${shimName}.arp_announce" = 2; # ARP requests sourced from the shim's address
     };
 
     # 2. nspawn: route through the VPN container
