@@ -19,12 +19,33 @@ in
       example = true;
       description = "Enable Wayland driver for Proton";
     };
+
+    preferNonDefaultGpu = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      example = false;
+      description = ''
+        Keep PrefersNonDefaultGPU in steam.desktop; games inherit Steam's GPU.
+        The default GPU is the one driving the displays: keep true when that
+        is the iGPU (laptops), set false when monitors are on the dGPU.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
     hardware.steam-hardware.enable = true; # Steam controllers and such
     programs.steam = {
       enable = true;
+      package = lib.mkIf (!cfg.preferNonDefaultGpu) (
+        pkgs.steam.override {
+          steam-unwrapped = pkgs.steam-unwrapped.overrideAttrs (old: {
+            postInstall = (old.postInstall or "") + ''
+              sed -i '/^PrefersNonDefaultGPU=/d; /^X-KDE-RunOnDiscreteGpu=/d' \
+                $out/share/applications/steam.desktop
+            '';
+          });
+        }
+      );
       remotePlay.openFirewall = true;
       dedicatedServer.openFirewall = true;
       extraPackages =
