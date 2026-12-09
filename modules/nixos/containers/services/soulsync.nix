@@ -1,7 +1,7 @@
 { config, lib, ... }:
 let
   cfg_containers = config.modules.nixos.containers.services;
-  inherit (config.modules.nixos.containers) dataDir mediaDir;
+  inherit (config.modules.nixos.containers) dataDir mediaDir user;
 
   musicDir = "/media/Music";
   # Shared with slskd: its finished files and the streaming sources' downloads
@@ -60,8 +60,15 @@ lib.mkMerge [
       ];
     };
   }
-  # Downloads failing verification wait there for review: keep slskd's cleanup off them
   (lib.mkIf cfg_containers.soulsync.enable {
-    systemd.tmpfiles.settings."20-clean-container-dirs"."${downloadsDir}/ss_quarantine".x = { };
+    systemd.tmpfiles.settings = {
+      # Downloads failing verification wait there for review: keep slskd's cleanup off them
+      "20-clean-container-dirs"."${downloadsDir}/ss_quarantine".x = { };
+      # An empty folder reads as an unmounted share ("not reachable")
+      "30-soulsync-staging"."${dataDir}/soulsync/Staging/.keep".f = {
+        inherit (user) user group;
+        mode = "0664";
+      };
+    };
   })
 ]
