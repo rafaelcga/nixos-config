@@ -655,7 +655,7 @@ in
     virtualisation.oci-containers.containers =
       let
         mkOciConfig = name: containerConfig: {
-          inherit (containerConfig) image environment;
+          inherit (containerConfig) image environment environmentFiles;
 
           # Updated by `podman-update-images`: no registry check on every (re)start
           pull = "missing";

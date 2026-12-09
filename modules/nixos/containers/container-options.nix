@@ -257,6 +257,12 @@ in
       description = "Environment variables to set for this OCI container";
     };
 
+    environmentFiles = lib.mkOption {
+      type = lib.types.listOf lib.types.path;
+      default = [ ];
+      description = "Environment files for this OCI container, e.g. sops templates with secrets";
+    };
+
     extraOptions = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
