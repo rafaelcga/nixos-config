@@ -36,14 +36,17 @@ in
       package = if usesNvidia then pkgs.btop-cuda else pkgs.btop;
     };
 
+    # Module rather than package so catppuccin/nix themes it; key bindings left off
+    fzf = {
+      enable = true;
+      enableFishIntegration = false;
+    };
+
     gh.enable = true;
     jq.enable = true;
     micro.enable = true;
     fastfetch.enable = true;
   };
 
-  home.packages = with pkgs; [
-    fzf
-    tree
-  ];
+  home.packages = with pkgs; [ tree ];
 }
