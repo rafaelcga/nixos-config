@@ -268,6 +268,7 @@ lib.mkMerge [
                   "sonarr"
                   "bazarr"
                   "unmanic"
+                  "soulsync"
                 ];
               }
               {
@@ -281,7 +282,6 @@ lib.mkMerge [
                 "Streaming" = mkGroup [
                   "jellyfin"
                   "navidrome"
-                  "soulsync"
                 ];
               }
             ]
