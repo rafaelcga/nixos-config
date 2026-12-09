@@ -26,7 +26,7 @@ lib.mkMerge [
         "incomplete/**"
         "logs/**"
       ];
-      # Leftovers once Aurral has imported, and stalled transfers
+      # Leftovers once SoulSync has imported, and stalled transfers
       cleanDirs = [
         "downloads"
         "incomplete"

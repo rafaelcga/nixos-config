@@ -50,7 +50,7 @@
         enable = true;
         hostPort = 8003;
       };
-      aurral = {
+      soulsync = {
         enable = true;
         hostPort = 8004; # Formerly Lidarr's
       };
@@ -91,10 +91,6 @@
       slskd = {
         enable = true;
         hostPort = 8016;
-      };
-      tidarr = {
-        enable = true;
-        hostPort = 8017;
       };
       navidrome = {
         enable = true;

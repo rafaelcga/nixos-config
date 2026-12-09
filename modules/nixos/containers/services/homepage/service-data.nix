@@ -82,13 +82,10 @@ lib.mapAttrs mkServiceData {
     description = "Music streaming server";
   };
 
-  aurral = {
-    description = "Music discovery and library manager";
-  };
-
-  tidarr = {
-    icon = "tidal";
-    description = "Tidal downloader";
+  soulsync = {
+    displayName = "SoulSync";
+    icon = "https://raw.githubusercontent.com/Nezreka/SoulSync/main/webui/static/favicon.png";
+    description = "Music discovery, downloads and library manager";
   };
 
   slskd = {

@@ -275,14 +275,13 @@ lib.mkMerge [
                   "prowlarr"
                   "qbittorrent"
                   "slskd"
-                  "tidarr"
                 ];
               }
               {
                 "Streaming" = mkGroup [
                   "jellyfin"
                   "navidrome"
-                  "aurral"
+                  "soulsync"
                 ];
               }
             ]

@@ -2,7 +2,6 @@
   imports = [
     ./homepage
     ./adguard.nix
-    ./aurral.nix
     ./ddns-updater.nix
     ./firefly-iii
     ./jellyfin.nix
@@ -12,7 +11,7 @@
     ./qbittorrent.nix
     ./servarr.nix
     ./slskd.nix
-    ./tidarr.nix
+    ./soulsync.nix
     ./trawl.nix
     ./trilium.nix
     ./unmanic.nix
