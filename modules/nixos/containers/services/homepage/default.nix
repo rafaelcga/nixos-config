@@ -226,7 +226,7 @@ lib.mkMerge [
                   serviceUrl = "${data.protocol}://${containerConfig.address}:${containerPort}";
                 in
                 {
-                  "${data.displayName}" = lib.mkIf containerConfig.enable {
+                  "${data.displayName}" = {
                     inherit (data) icon description;
 
                     href = "http://${hostLocalIp}:${hostPort}" + data.extraUrlPath;
@@ -253,8 +253,13 @@ lib.mkMerge [
                   };
                 };
 
-              # Keep the given order (attrsets would sort by name)
-              mkGroup = map (name: mkService name serviceData.${name});
+              # Keep the given order (attrsets would sort by name). Disabled services are
+              # dropped: an empty `{}` entry would crash Homepage
+              mkGroup =
+                names:
+                map (name: mkService name serviceData.${name}) (
+                  lib.filter (name: cfg_containers.${serviceData.${name}.container}.enable) names
+                );
             in
             [
               {
@@ -280,39 +285,41 @@ lib.mkMerge [
                   "aurral"
                 ];
               }
-              {
-                "Release Calendar" = [
-                  {
-                    "" = {
-                      widget = {
-                        type = "calendar";
-                        firstDayInWeek = "monday";
-                        view = "monthly";
-                        maxEvents = 10;
-                        showTime = true;
-                        integrations =
-                          let
-                            template = service: {
-                              type = service;
-                              service_group = "Library";
-                              service_name = localLib.capitalizeFirst service;
-                              params = {
-                                unmonitored = false;
-                              };
+            ]
+            ++ lib.optional cfg_containers.servarr.enable {
+              "Release Calendar" = [
+                {
+                  "" = {
+                    widget = {
+                      type = "calendar";
+                      firstDayInWeek = "monday";
+                      view = "monthly";
+                      maxEvents = 10;
+                      showTime = true;
+                      integrations =
+                        let
+                          template = service: {
+                            type = service;
+                            service_group = "Library";
+                            service_name = localLib.capitalizeFirst service;
+                            params = {
+                              unmonitored = false;
                             };
-                          in
-                          lib.map template [
-                            "radarr"
-                            "sonarr"
-                          ];
-                      };
+                          };
+                        in
+                        lib.map template [
+                          "radarr"
+                          "sonarr"
+                        ];
                     };
-                  }
-                ];
-              }
+                  };
+                }
+              ];
+            }
+            ++ [
               {
-                "Network" = [
-                  (lib.optionalAttrs caddy.enable {
+                "Network" =
+                  lib.optional caddy.enable {
                     "Caddy" = {
                       icon = "caddy.svg";
                       description = "Web server with automatic HTTPS";
@@ -322,13 +329,12 @@ lib.mkMerge [
                         url = "http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}";
                       };
                     };
-                  })
-                ]
-                ++ (mkGroup [
-                  "adguard"
-                  "ddns-updater"
-                  "ntfy"
-                ]);
+                  }
+                  ++ (mkGroup [
+                    "adguard"
+                    "ddns-updater"
+                    "ntfy"
+                  ]);
               }
               {
                 "Apps" = mkGroup [
