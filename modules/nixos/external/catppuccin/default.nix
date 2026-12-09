@@ -48,10 +48,12 @@ in
     };
   };
 
-  # Upstream's `flavor`/`accent` are the settings; `autoEnable` follows `enable`
+  # Upstream's `flavor`/`accent` are the settings. `autoEnable` is set explicitly:
+  # catppuccin/nix warns while it's left to its default
   config = {
     catppuccin = {
       enable = true;
+      autoEnable = true;
       flavor = lib.mkDefault "frappe";
       accent = lib.mkDefault "teal";
       # System-level: the daemon ignores user caches (only root is trusted)
@@ -66,6 +68,7 @@ in
 
       catppuccin = {
         enable = true;
+        autoEnable = true;
         inherit flavor accent;
       };
     };
