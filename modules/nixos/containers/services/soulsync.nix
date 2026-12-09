@@ -3,10 +3,7 @@ let
   cfg_containers = config.modules.nixos.containers.services;
   inherit (config.modules.nixos.containers) dataDir mediaDir;
 
-  rw = hostPath: {
-    inherit hostPath;
-    isReadOnly = false;
-  };
+  musicDir = "/media/Music";
   # Shared with slskd: its finished files and the streaming sources' downloads
   downloadsDir = "${dataDir}/slskd/downloads";
 in
@@ -36,16 +33,29 @@ lib.mkMerge [
       userMounts = lib.mkMerge [
         # `storage`: covers and avatars; `Staging`: the import inbox
         (lib.genAttrs' [ "config" "logs" "Staging" "storage" ] (
-          dir: lib.nameValuePair "/app/${dir}" (rw "${dataDir}/soulsync/${dir}")
+          dir:
+          lib.nameValuePair "/app/${dir}" {
+            hostPath = "${dataDir}/soulsync/${dir}";
+            isReadOnly = false;
+          }
         ))
         {
-          "/app/downloads" = rw downloadsDir;
+          "/app/downloads" = {
+            hostPath = downloadsDir;
+            isReadOnly = false;
+          };
           # Navidrome's path: SoulSync keeps the paths it reports, and only deletes or
           # retags files found exactly there
-          "/media/Music" = rw "${mediaDir}/Music";
+          ${musicDir} = {
+            hostPath = "${mediaDir}/Music";
+            isReadOnly = false;
+          };
         }
         (lib.mkIf cfg_containers.qbittorrent.enable {
-          "${cfg_containers.qbittorrent.dataDir}/downloads" = rw "${dataDir}/qbittorrent/downloads";
+          "${cfg_containers.qbittorrent.dataDir}/downloads" = {
+            hostPath = "${dataDir}/qbittorrent/downloads";
+            isReadOnly = false;
+          };
         })
       ];
     };
