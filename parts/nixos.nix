@@ -12,7 +12,7 @@ let
     in
     lib.nixosSystem {
       modules = [
-        "${inputs.self}/overlays"
+        { nixpkgs.overlays = [ inputs.self.overlays.default ]; }
         "${inputs.self}/modules/nixos"
         "${inputs.self}/hosts"
       ];

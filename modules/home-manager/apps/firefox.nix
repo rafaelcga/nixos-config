@@ -11,7 +11,7 @@ in
     programs.firefox = {
       enable = true;
 
-      # Extensions come from Sync; Catppuccin through stylesheets (external/catppuccin-firefox.nix)
+      # Extensions come from Sync; Catppuccin through stylesheets (external/catppuccin/firefox.nix)
       profiles.default = { };
 
       # https://mozilla.github.io/policy-templates/

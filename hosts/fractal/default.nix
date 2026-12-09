@@ -25,7 +25,6 @@
         isBootable = true;
       };
     };
-    catppuccin.enable = true;
     # Desktop
     cosmic.enable = true;
     # plasma.enable = true;

@@ -1,6 +1,6 @@
 {
   imports = [
-    ./catppuccin.nix
+    ./catppuccin
     ./disko.nix
     ./home-manager.nix
     ./sops-nix.nix

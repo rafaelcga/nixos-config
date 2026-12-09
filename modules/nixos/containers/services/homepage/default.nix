@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   userName,
   localLib,
   ...
@@ -45,106 +44,47 @@ let
     in
     "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
 
-  # Catppuccin: the official userstyle over Homepage's 50-900 theme shades mapped to
-  # the flavor (covering what it leaves out, and light flavors: it styles dark only)
-  theme = rec {
-    inherit (config.modules.nixos.catppuccin) flavor accent;
-    userstyle = "${
-      pkgs.local.catppuccin-userstyles.override {
-        styles = [ "homepage" ];
-        inherit flavor accent;
-      }
-    }/share/catppuccin-userstyles/homepage.css";
-    palette = (lib.importJSON "${config.catppuccin.sources.palette}/palette.json").${flavor};
-    rgb =
-      name:
-      lib.concatMapStringsSep " " toString (lib.attrVals [ "r" "g" "b" ] palette.colors.${name}.rgb);
-    # Light to dark; the dark theme uses 800 as background, the light one 50
-    shades =
-      if palette.dark then
-        [
-          "text"
-          "subtext1"
-          "subtext0"
-          "overlay2"
-          "overlay1"
-          "surface2"
-          "surface1"
-          "surface0"
-          "base"
-          "crust"
-        ]
-      else
-        [
-          "base"
-          "mantle"
-          "crust"
-          "surface1"
-          "overlay0"
-          "overlay2"
-          "subtext0"
-          "subtext1"
-          "text"
-          "text"
-        ];
-    css = ''
-      /* Doubled class outranks the built-in .theme-gray */
-      .theme-gray.theme-gray {
-      ${
-        lib.concatStrings (
-          lib.zipListsWith (step: name: "  --color-${toString step}: ${rgb name};\n") (
-            [ 50 ] ++ lib.genList (i: (i + 1) * 100) 9
-          ) shades
-        )
-      }  /* Group icons (iconStyle = gradient) */
-        --color-logo-start: ${rgb accent};
-        --color-logo-stop: ${rgb accent};
-      }
+  # Layout tweaks (theme: external/catppuccin/homepage.nix)
+  customCSS = ''
+    /* Center the header widgets; the right-aligned slot is empty unless
+       search, weather or datetime widgets are added */
+    #widgets-wrap {
+      justify-content: center;
+    }
 
-      [role="tab"][aria-selected="true"] {
-        color: rgb(${rgb accent});
-      }
+    #information-widgets-right:empty {
+      display: none;
+    }
 
-      /* Center the header widgets; the right-aligned slot is empty unless
-         search, weather or datetime widgets are added */
-      #widgets-wrap {
+    /* Phones: center wrapped resource stats and their labels */
+    @media (max-width: 639px) {
+      #widgets-wrap > .widget-container > .flex-row {
         justify-content: center;
       }
 
-      #information-widgets-right:empty {
-        display: none;
+      .information-widget-resource {
+        margin: 0 0.375rem;
       }
 
-      /* Phones: center wrapped resource stats and their labels */
-      @media (max-width: 639px) {
-        #widgets-wrap > .widget-container > .flex-row {
-          justify-content: center;
-        }
-
-        .information-widget-resource {
-          margin: 0 0.375rem;
-        }
-
-        #widgets-wrap > .widget-container > .ml-6 {
-          margin-left: 0;
-        }
-
-        /* Logo sits alone on its line; drop the spacing meant for the stats */
-        .information-widget-logo > .mr-3 {
-          margin-right: 0;
-        }
+      #widgets-wrap > .widget-container > .ml-6 {
+        margin-left: 0;
       }
 
-      /* Wrap widget fields onto a new line instead of clipping them */
-      .service-container {
-        flex-wrap: wrap;
+      /* Logo sits alone on its line; drop the spacing meant for the stats */
+      .information-widget-logo > .mr-3 {
+        margin-right: 0;
       }
+    }
 
-      .service-block {
-        flex: 1 1 auto;
-      }
-    '';
-  };
+    /* Wrap widget fields onto a new line instead of clipping them */
+    .service-container {
+      flex-wrap: wrap;
+    }
+
+    .service-block {
+      flex: 1 1 auto;
+    }
+  '';
 in
 lib.mkMerge [
   {
@@ -238,17 +178,14 @@ lib.mkMerge [
       config = {
         services.homepage-dashboard = {
           enable = true;
-          # Host pkgs: the container's lack overlays/homepage-dashboard.nix (logo)
-          package = pkgs.homepage-dashboard;
 
           listenPort = cfg.containerPort;
           openFirewall = true;
           environmentFiles = [ config.sops.templates."homepage-env".path ];
+          inherit customCSS;
 
           settings = {
             title = "${config.networking.hostName}/Homepage";
-            theme = if theme.palette.dark then "dark" else "light";
-            color = "gray"; # Recolored by theme.css
             iconStyle = "gradient";
             headerStyle = "boxed";
             useEqualHeights = true;
@@ -403,12 +340,8 @@ lib.mkMerge [
               }
             ];
 
+          # The logo comes first (external/catppuccin/homepage.nix)
           widgets = [
-            {
-              logo = {
-                icon = pkgs.homepage-dashboard.logoPath;
-              };
-            }
             {
               resources = {
                 label = "System";
@@ -427,14 +360,6 @@ lib.mkMerge [
             }
           ];
         };
-
-        # `customCSS` only takes a string: concatenate the userstyle (a build output) instead
-        environment.etc."homepage-dashboard/custom.css".source = lib.mkForce (
-          pkgs.concatText "homepage-custom.css" [
-            theme.userstyle
-            (pkgs.writeText "homepage-theme.css" theme.css)
-          ]
-        );
 
         systemd.tmpfiles.settings = {
           "10-homepage-cache-symlink" = {

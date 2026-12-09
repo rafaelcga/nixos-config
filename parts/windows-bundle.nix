@@ -9,7 +9,7 @@
       firefox = hm.programs.firefox;
 
       zedTheme = hm.xdg.configFile."zed/themes/catppuccin.json".source or null;
-      # Catppuccin stylesheets (modules/nixos/external/catppuccin-firefox.nix)
+      # Catppuccin stylesheets (modules/nixos/external/catppuccin/firefox.nix)
       firefoxStyles = lib.filterAttrs (_: css: css != "") {
         inherit (firefox.profiles.default) userChrome userContent;
       };
