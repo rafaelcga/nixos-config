@@ -11,7 +11,7 @@ let
   # The pastel Nix logo, served by Homepage as a static file (path literal: only it
   # becomes a build input)
   logo = ../../../../resources/splash/nix-snowflake-rainbow-pastel.svg;
-  logoPath = "/icons/nix-pastel.svg";
+  logoPath = "/nix-pastel.svg";
 
   # The official userstyle (styles dark mode only)
   userstyle = "${
@@ -79,11 +79,22 @@ in
       { config, pkgs, ... }:
       {
         services.homepage-dashboard = {
-          package = pkgs.homepage-dashboard.overrideAttrs (oldAttrs: {
-            postInstall = (oldAttrs.postInstall or "") + ''
-              install -Dm644 ${logo} $out/share/homepage/public${logoPath}
+          # The cached package plus the logo, not rebuilt. Next.js serves public/ from
+          # server.js's directory: the package is linked with server.js copied, and the
+          # wrapper's path to it rewritten (same name, so same length)
+          package =
+            let
+              stock = pkgs.homepage-dashboard;
+            in
+            pkgs.runCommand stock.name { inherit (stock) meta; } ''
+              cp -rs --no-preserve=mode ${stock} $out
+              cp --remove-destination ${stock}/share/homepage/server.js $out/share/homepage/
+              cp ${logo} $out/share/homepage/public${logoPath}
+
+              cp --remove-destination ${stock}/bin/homepage $out/bin/
+              sed -i "s|${stock}|$out|g" $out/bin/homepage
+              grep -qF "$out/share/homepage/server.js" $out/bin/homepage
             '';
-          });
 
           widgets = lib.mkBefore [ { logo.icon = logoPath; } ];
 
