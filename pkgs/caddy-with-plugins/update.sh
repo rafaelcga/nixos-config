@@ -31,6 +31,21 @@ grep -oP '"\Kgithub\.com/[^"@]+@[^"]+' "$PKG_FILE" | while read -r plugin; do
   fi
 done
 
-echo "Updating derivation hash..."
+# The vendored modules are a fixed-output derivation: with an unchanged hash, Nix
+# could reuse a stale build. Fake it to force a rebuild, then compare the real ones
+printf "Checking the derivation hash... "
+old_hash="$(grep -oP 'hash = "\K[^"]+' "$PKG_FILE")"
 sed -i -E 's|hash = "[^"]*"|hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="|' "$PKG_FILE"
-"$REPO_DIR/scripts/update_hash.sh" -p "$PKG_FILE"
+if ! output="$("$REPO_DIR/scripts/update_hash.sh" -p "$PKG_FILE" 2>&1)"; then
+  sed -i "s|hash = \"[^\"]*\"|hash = \"$old_hash\"|" "$PKG_FILE"
+  echo "[❌] error"
+  echo "$output"
+  exit 1
+fi
+new_hash="$(grep -oP 'hash = "\K[^"]+' "$PKG_FILE")"
+
+if [[ "$old_hash" != "$new_hash" ]]; then
+  echo "[✔️] updated: $old_hash -> $new_hash"
+else
+  echo "[✔️] up-to-date"
+fi
