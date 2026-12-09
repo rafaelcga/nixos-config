@@ -83,4 +83,5 @@
   Write-Host 'Done. Not handled here:'
   Write-Host '  - Zed tools: JetBrainsMono Nerd Font, and ruff, ty, nixd, shfmt, caddy on PATH'
   Write-Host '  - Firefox extensions: sign in to Firefox Sync; Zotero Connector from zotero.org'
+  Write-Host '  - Firefox theme, for a profile created before: enable Alpenglow once in about:addons > Themes'
 }

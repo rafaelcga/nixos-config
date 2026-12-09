@@ -9,6 +9,9 @@
 let
   inherit (config.catppuccin) flavor accent sources;
   colors = (lib.importJSON "${sources.firefox}/themes.json").${flavor}.${accent}.colors;
+  palette =
+    lib.mapAttrs (_: color: color.hex)
+      (lib.importJSON "${sources.palette}/palette.json").${flavor}.colors;
 
   # Theme colour -> the CSS variables Firefox sets from it (toolkit/modules/
   # LightweightThemeConsumer.sys.mjs, browser/themes/ThemeVariableMap.sys.mjs)
@@ -66,6 +69,33 @@ let
     };
   };
 
+  # Firefox's own pages (settings, add-ons...): themes don't reach them, but they
+  # share these design tokens. As in Firefox's design, the page is darker than the
+  # toolbar (mantle), its boxes lighter (base), and buttons filled only on hover
+  pageTokens = with palette; {
+    "--background-color-canvas" = mantle;
+    "--background-color-box" = base;
+    "--table-row-background-color-alternate" = crust;
+    "--border-color" = surface1;
+    "--text-color" = text;
+    "--text-color-deemphasized" = subtext0;
+    "--button-text-color" = text;
+    "--button-background-color-hover" = surface1;
+    "--button-background-color-active" = surface2;
+    "--button-text-color-primary" = crust;
+    "--button-background-color-primary" = palette.${accent};
+    "--button-background-color-primary-hover" = "color-mix(in srgb, ${palette.${accent}} 85%, ${text})";
+    "--button-background-color-primary-active" =
+      "color-mix(in srgb, ${palette.${accent}} 70%, ${text})";
+    "--color-accent-primary" = palette.${accent};
+    "--color-accent-primary-hover" = "color-mix(in srgb, ${palette.${accent}} 85%, ${text})";
+    "--color-accent-primary-active" = "color-mix(in srgb, ${palette.${accent}} 70%, ${text})";
+    "--link-color" = palette.${accent};
+    "--link-color-hover" = "color-mix(in srgb, ${palette.${accent}} 85%, ${text})";
+    "--link-color-active" = "color-mix(in srgb, ${palette.${accent}} 70%, ${text})";
+    "--focus-outline-color" = palette.${accent};
+  };
+
   toCss =
     c: if builtins.isAttrs c then "rgb(${toString c.r}, ${toString c.g}, ${toString c.b})" else c;
   # !important: Firefox sets theme variables as inline styles on the root element
@@ -101,6 +131,13 @@ in
           :root {
         ${declarations newTabVariables}  }
         }
+
+        @-moz-document regexp("about:(?!blank|newtab|home)[^?#]*([?#].*)?") {
+          :root {
+        ${
+          lib.concatLines (lib.mapAttrsToList (name: value: "    ${name}: ${value} !important;") pageTokens)
+        }  }
+        }
       '';
     };
 
@@ -110,6 +147,8 @@ in
         Value = true;
         Status = "locked";
       };
+      # Read only when Firefox (re)installs its built-in themes, so for new profiles:
+      # existing ones need Alpenglow enabled once in about:addons > Themes
       "extensions.activeThemeID" = {
         Value = "firefox-alpenglow@mozilla.org";
         Status = "locked";
