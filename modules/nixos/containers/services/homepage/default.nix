@@ -270,7 +270,7 @@ lib.mkMerge [
                   "prowlarr"
                   "qbittorrent"
                   "slskd"
-                  "deemix"
+                  "tidarr"
                 ];
               }
               {

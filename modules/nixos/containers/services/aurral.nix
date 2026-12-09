@@ -42,9 +42,10 @@ in
           isReadOnly = false;
         };
       })
-      (lib.mkIf cfg_containers.deemix.enable {
+      # Tidarr's `/shared/nzb_downloads`, reported to Aurral as `/downloads`
+      (lib.mkIf cfg_containers.tidarr.enable {
         "/downloads" = {
-          hostPath = "${dataDir}/deemix/downloads";
+          hostPath = "${dataDir}/tidarr/nzb_downloads";
           isReadOnly = false;
         };
       })

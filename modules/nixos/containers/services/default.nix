@@ -4,7 +4,6 @@
     ./adguard.nix
     ./aurral.nix
     ./ddns-updater.nix
-    ./deemix.nix
     ./firefly-iii
     ./jellyfin.nix
     ./navidrome.nix
@@ -13,6 +12,7 @@
     ./qbittorrent.nix
     ./servarr.nix
     ./slskd.nix
+    ./tidarr.nix
     ./trawl.nix
     ./trilium.nix
     ./unmanic.nix
