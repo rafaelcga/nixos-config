@@ -45,9 +45,16 @@ let
     in
     "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
 
-  # Catppuccin flavor mapped onto Homepage's 50-900 theme shades
+  # Catppuccin: the official userstyle over Homepage's 50-900 theme shades mapped to
+  # the flavor (covering what it leaves out, and light flavors: it styles dark only)
   theme = rec {
     inherit (config.modules.nixos.catppuccin) flavor accent;
+    userstyle = "${
+      pkgs.local.catppuccin-userstyles.override {
+        styles = [ "homepage" ];
+        inherit flavor accent;
+      }
+    }/share/catppuccin-userstyles/homepage.css";
     palette = (lib.importJSON "${config.catppuccin.sources.palette}/palette.json").${flavor};
     rgb =
       name:
@@ -237,7 +244,6 @@ lib.mkMerge [
           listenPort = cfg.containerPort;
           openFirewall = true;
           environmentFiles = [ config.sops.templates."homepage-env".path ];
-          customCSS = theme.css;
 
           settings = {
             title = "${config.networking.hostName}/Homepage";
@@ -421,6 +427,14 @@ lib.mkMerge [
             }
           ];
         };
+
+        # `customCSS` only takes a string: concatenate the userstyle (a build output) instead
+        environment.etc."homepage-dashboard/custom.css".source = lib.mkForce (
+          pkgs.concatText "homepage-custom.css" [
+            theme.userstyle
+            (pkgs.writeText "homepage-theme.css" theme.css)
+          ]
+        );
 
         systemd.tmpfiles.settings = {
           "10-homepage-cache-symlink" = {

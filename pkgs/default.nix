@@ -12,7 +12,10 @@ in
   local = lib.genAttrs [
     "cachyos-settings"
     "catppuccin-cosmic"
+    "catppuccin-jellyfin"
+    "catppuccin-userstyles"
     "caddy-with-plugins"
+    "theme-park"
     "unmanic"
   ] (name: callPackage name { });
 }

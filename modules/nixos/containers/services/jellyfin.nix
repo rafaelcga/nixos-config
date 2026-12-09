@@ -1,8 +1,38 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.modules.nixos.containers.services.jellyfin;
   inherit (config.modules.nixos.containers) user mediaDir;
-  inherit (config.modules.nixos) catppuccin;
+
+  # Catppuccin bundled: the port's stylesheets (what jellyfin.catppuccin.com serves)
+  # inlined, XML-escaped, as the custom CSS
+  branding =
+    let
+      inherit (config.modules.nixos.catppuccin) flavor accent;
+      themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
+      accentCss = pkgs.writeText "jellyfin-accent.css" ''
+        :root {
+          --main-color: var(--${accent});
+        }
+      '';
+    in
+    pkgs.runCommand "jellyfin-branding.xml" { } ''
+      {
+        echo '<?xml version="1.0" encoding="utf-8"?>'
+        echo '<BrandingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">'
+        echo '  <LoginDisclaimer />'
+        echo '  <CustomCss>'
+        cat ${themes}/theme.css ${themes}/catppuccin-${flavor}.css ${accentCss} \
+          | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+        echo '  </CustomCss>'
+        echo '  <SplashscreenEnabled>false</SplashscreenEnabled>'
+        echo '</BrandingOptions>'
+      } >$out
+    '';
 in
 lib.mkMerge [
   {
@@ -26,7 +56,7 @@ lib.mkMerge [
           "/Users/AuthenticateWithQuickConnect"
         ];
         extraConfig = ''
-          header Content-Security-Policy "default-src https: data: blob: http://image.tmdb.org; style-src 'self' 'unsafe-inline' https://jellyfin.catppuccin.com; script-src 'self' 'unsafe-inline' https://www.gstatic.com/cv/js/sender/v1/cast_sender.js https://www.youtube.com blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'"
+          header Content-Security-Policy "default-src https: data: blob: http://image.tmdb.org; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://www.gstatic.com/cv/js/sender/v1/cast_sender.js https://www.youtube.com blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'self'"
           header -X-Frame-Options
         '';
       };
@@ -48,44 +78,20 @@ lib.mkMerge [
             logDir = "${cfg.dataDir}/log";
           };
 
-          systemd.services.jellyfin.environment.LIBVA_DRIVER_NAME =
-            config.environment.sessionVariables.LIBVA_DRIVER_NAME or null;
+          systemd.services.jellyfin = {
+            environment.LIBVA_DRIVER_NAME = config.environment.sessionVariables.LIBVA_DRIVER_NAME or null;
+            # Reset on every start
+            serviceConfig.ExecStartPre = [
+              "${lib.getExe' pkgs.coreutils "install"} -m 640 ${branding} ${config.services.jellyfin.configDir}/branding.xml"
+            ];
+          };
 
-          systemd.tmpfiles.settings =
-            let
-              inherit (config.services.jellyfin) configDir;
-            in
-            {
-              "10-generate-jellyfin-config" = {
-                "${configDir}".d = {
-                  inherit (user) user group;
-                  mode = "750";
-                };
-                "${configDir}/branding.xml"."f+" = {
-                  inherit (user) user group;
-                  mode = "640";
-                  argument =
-                    let
-                      inherit (catppuccin) flavor accent;
-                      customCss = ''
-                        @import url('https://jellyfin.catppuccin.com/theme.css');
-                        @import url('https://jellyfin.catppuccin.com/catppuccin-${flavor}.css');
-                        :root {
-                            --main-color: var(--${accent});
-                        }
-                      '';
-                    in
-                    ''
-                      <?xml version="1.0" encoding="utf-8"?>
-                      <BrandingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-                        <LoginDisclaimer />
-                        <CustomCss>${customCss}</CustomCss>
-                        <SplashscreenEnabled>false</SplashscreenEnabled>
-                      </BrandingOptions>
-                    '';
-                };
-              };
+          systemd.tmpfiles.settings."10-generate-jellyfin-config" = {
+            "${config.services.jellyfin.configDir}".d = {
+              inherit (user) user group;
+              mode = "750";
             };
+          };
         };
     };
 
