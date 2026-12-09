@@ -6,7 +6,8 @@
   ...
 }:
 let
-  inherit (config.modules.nixos.catppuccin) flavor accent themeName;
+  inherit (config.catppuccin) flavor accent;
+  inherit (config.modules.nixos.catppuccin) themeName;
 
   # Path literals: only these files become build inputs
   nixLogoPath = ../../../../resources/splash/nix-snowflake-rainbow-pastel.png;
@@ -39,13 +40,9 @@ in
         enable = true;
         platformTheme = {
           name = "kde";
-          package = with pkgs; [
-            catppuccin-kde
-            catppuccin-kvantum
-            catppuccin-qt5ct
-          ];
+          package = pkgs.catppuccin-kde;
         };
-        style.name = "kvantum";
+        style.name = "kvantum"; # Theme from catppuccin/nix
       };
     })
   ];

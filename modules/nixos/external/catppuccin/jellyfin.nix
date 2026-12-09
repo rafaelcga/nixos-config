@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (config.modules.nixos.catppuccin) flavor accent;
+  inherit (config.catppuccin) flavor accent;
   themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
   accentCss = pkgs.writeText "jellyfin-accent.css" ''
     :root {

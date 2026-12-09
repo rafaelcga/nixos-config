@@ -7,13 +7,8 @@
   ...
 }:
 let
+  inherit (config.catppuccin) flavor accent;
   cfg = config.modules.nixos.catppuccin;
-
-  themeConfig.catppuccin = {
-    enable = true;
-    autoEnable = true;
-    inherit (cfg) flavor accent;
-  };
 in
 {
   imports = [
@@ -28,42 +23,10 @@ in
   ];
 
   options.modules.nixos.catppuccin = {
-    flavor = lib.mkOption {
-      type = lib.types.enum [
-        "latte"
-        "frappe"
-        "macchiato"
-        "mocha"
-      ];
-      default = "frappe";
-      description = "Theme flavor (latte, frappe, macchiato, mocha)";
-    };
-
-    accent = lib.mkOption {
-      type = lib.types.enum [
-        "blue"
-        "flamingo"
-        "green"
-        "lavender"
-        "maroon"
-        "mauve"
-        "peach"
-        "pink"
-        "red"
-        "rosewater"
-        "sapphire"
-        "sky"
-        "teal"
-        "yellow"
-      ];
-      default = "teal";
-      description = "Accent color";
-    };
-
     themeName =
       let
-        upperFlavor = localLib.capitalizeFirst cfg.flavor;
-        upperAccent = localLib.capitalizeFirst cfg.accent;
+        upperFlavor = localLib.capitalizeFirst flavor;
+        upperAccent = localLib.capitalizeFirst accent;
       in
       lib.mkOption {
         type = lib.types.str;
@@ -79,26 +42,32 @@ in
 
     palette = lib.mkOption {
       type = lib.types.attrs;
-      default = (lib.importJSON "${config.catppuccin.sources.palette}/palette.json").${cfg.flavor};
+      default = (lib.importJSON "${config.catppuccin.sources.palette}/palette.json").${flavor};
       readOnly = true;
       description = "The flavor's palette: `dark` and `colors.<name>.{hex,rgb}`";
     };
   };
 
-  config = lib.mkMerge [
-    themeConfig
-    {
+  # Upstream's `flavor`/`accent` are the settings; `autoEnable` follows `enable`
+  config = {
+    catppuccin = {
+      enable = true;
+      flavor = lib.mkDefault "frappe";
+      accent = lib.mkDefault "teal";
       # System-level: the daemon ignores user caches (only root is trusted)
-      catppuccin.cache.enable = true;
+      cache.enable = true;
+    };
 
-      home-manager.users.${userName} = {
-        imports = [
-          inputs.catppuccin.homeModules.catppuccin
-          ./firefox.nix
-        ];
+    home-manager.users.${userName} = {
+      imports = [
+        inputs.catppuccin.homeModules.catppuccin
+        ./firefox.nix
+      ];
 
-        config = themeConfig;
+      catppuccin = {
+        enable = true;
+        inherit flavor accent;
       };
-    }
-  ];
+    };
+  };
 }

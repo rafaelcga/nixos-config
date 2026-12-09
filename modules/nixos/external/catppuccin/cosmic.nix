@@ -6,7 +6,8 @@
   ...
 }:
 let
-  cfg = config.modules.nixos.catppuccin;
+  inherit (config.catppuccin) flavor accent;
+  inherit (config.modules.nixos.catppuccin) colorScheme;
 in
 {
   config = lib.mkIf config.modules.nixos.cosmic.enable {
@@ -16,9 +17,9 @@ in
     # outside Plasma falls back to Breeze unless [UiSettings] names a scheme
     environment = {
       systemPackages = [ pkgs.catppuccin-kde ];
-      etc."xdg/kdeglobals".source = pkgs.runCommand "kdeglobals-${cfg.colorScheme}" { } ''
-        cat ${pkgs.catppuccin-kde}/share/color-schemes/${cfg.colorScheme}.colors > $out
-        printf '\n[UiSettings]\nColorScheme=%s\n' ${cfg.colorScheme} >> $out
+      etc."xdg/kdeglobals".source = pkgs.runCommand "kdeglobals-${colorScheme}" { } ''
+        cat ${pkgs.catppuccin-kde}/share/color-schemes/${colorScheme}.colors > $out
+        printf '\n[UiSettings]\nColorScheme=%s\n' ${colorScheme} >> $out
       '';
     };
 
@@ -26,8 +27,8 @@ in
       { config, lib, ... }:
       let
         # catppuccin/nix has no COSMIC module yet (catppuccin/nix#549)
-        mode = if cfg.flavor == "latte" then "Light" else "Dark";
-        theme = "${pkgs.local.catppuccin-cosmic}/share/catppuccin-cosmic/cosmic-settings/catppuccin-${cfg.flavor}-${cfg.accent}+round.ron";
+        mode = if flavor == "latte" then "Light" else "Dark";
+        theme = "${pkgs.local.catppuccin-cosmic}/share/catppuccin-cosmic/cosmic-settings/catppuccin-${flavor}-${accent}+round.ron";
         cosmicDir = "${config.xdg.configHome}/cosmic";
         iconTheme = config.gtk.iconTheme.name;
       in

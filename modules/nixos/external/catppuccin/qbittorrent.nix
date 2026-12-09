@@ -5,7 +5,8 @@
   ...
 }:
 let
-  inherit (config.modules.nixos.catppuccin) flavor accent palette;
+  inherit (config.catppuccin) flavor accent;
+  inherit (config.modules.nixos.catppuccin) palette;
   hex = name: palette.colors.${name}.hex;
   inherit (palette.colors.${accent}) rgb;
   css = "${pkgs.local.theme-park}/share/theme-park/css";

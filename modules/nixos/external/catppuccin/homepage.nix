@@ -5,7 +5,8 @@
   ...
 }:
 let
-  inherit (config.modules.nixos.catppuccin) flavor accent palette;
+  inherit (config.catppuccin) flavor accent;
+  inherit (config.modules.nixos.catppuccin) palette;
 
   # The pastel Nix logo, served by Homepage as a static file (path literal: only it
   # becomes a build input)

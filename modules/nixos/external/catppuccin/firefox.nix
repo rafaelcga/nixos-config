@@ -72,29 +72,34 @@ let
   # Firefox's own pages (settings, add-ons...): themes don't reach them, but they
   # share these design tokens. As in Firefox's design, the page is darker than the
   # toolbar (mantle), its boxes lighter (base), and buttons filled only on hover
-  pageTokens = with palette; {
-    "--background-color-canvas" = mantle;
-    "--background-color-box" = base;
-    "--table-row-background-color-alternate" = crust;
-    "--border-color" = surface1;
-    "--text-color" = text;
-    "--text-color-deemphasized" = subtext0;
-    "--button-text-color" = text;
-    "--button-background-color-hover" = surface1;
-    "--button-background-color-active" = surface2;
-    "--button-text-color-primary" = crust;
-    "--button-background-color-primary" = palette.${accent};
-    "--button-background-color-primary-hover" = "color-mix(in srgb, ${palette.${accent}} 85%, ${text})";
-    "--button-background-color-primary-active" =
-      "color-mix(in srgb, ${palette.${accent}} 70%, ${text})";
-    "--color-accent-primary" = palette.${accent};
-    "--color-accent-primary-hover" = "color-mix(in srgb, ${palette.${accent}} 85%, ${text})";
-    "--color-accent-primary-active" = "color-mix(in srgb, ${palette.${accent}} 70%, ${text})";
-    "--link-color" = palette.${accent};
-    "--link-color-hover" = "color-mix(in srgb, ${palette.${accent}} 85%, ${text})";
-    "--link-color-active" = "color-mix(in srgb, ${palette.${accent}} 70%, ${text})";
-    "--focus-outline-color" = palette.${accent};
-  };
+  pageTokens =
+    let
+      accentHex = palette.${accent};
+      # Hover and press: mixed towards the text colour
+      mix = percent: "color-mix(in srgb, ${accentHex} ${toString percent}%, ${palette.text})";
+      withStates = name: {
+        ${name} = accentHex;
+        "${name}-hover" = mix 85;
+        "${name}-active" = mix 70;
+      };
+    in
+    with palette;
+    {
+      "--background-color-canvas" = mantle;
+      "--background-color-box" = base;
+      "--table-row-background-color-alternate" = crust;
+      "--border-color" = surface1;
+      "--text-color" = text;
+      "--text-color-deemphasized" = subtext0;
+      "--button-text-color" = text;
+      "--button-background-color-hover" = surface1;
+      "--button-background-color-active" = surface2;
+      "--button-text-color-primary" = crust;
+      "--focus-outline-color" = accentHex;
+    }
+    // withStates "--button-background-color-primary"
+    // withStates "--color-accent-primary"
+    // withStates "--link-color";
 
   toCss =
     c: if builtins.isAttrs c then "rgb(${toString c.r}, ${toString c.g}, ${toString c.b})" else c;
@@ -119,7 +124,7 @@ in
 {
   catppuccin.firefox.enable = false;
 
-  programs.firefox = {
+  programs.firefox = lib.mkIf config.programs.firefox.enable {
     profiles.default = {
       userChrome = ''
         :root {

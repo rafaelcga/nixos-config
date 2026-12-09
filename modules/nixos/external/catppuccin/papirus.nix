@@ -1,16 +1,12 @@
 {
   config,
   lib,
-  pkgs,
+  hmConfig,
   ...
 }:
-let
-  cfg = config.modules.nixos.catppuccin;
-in
 {
+  # System-wide, the Papirus variant catppuccin/nix sets as the user's GTK icon theme
   config = lib.mkIf config.modules.nixos.papirus.enable {
-    modules.nixos.papirus.package = pkgs.catppuccin-papirus-folders.override {
-      inherit (cfg) accent flavor;
-    };
+    modules.nixos.papirus.package = hmConfig.gtk.iconTheme.package;
   };
 }
