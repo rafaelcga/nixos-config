@@ -5,6 +5,8 @@ let
   inherit (config.modules.nixos.containers) dataDir mediaDir;
 
   hostDir = "${dataDir}/soulsync";
+  # Navidrome's path for the library (see `userMounts`)
+  musicDir = "/media/Music";
   # One shared downloads folder: slskd's finished files, and the streaming
   # sources' downloads. slskd's own, like SoulSync's compose file does
   downloadsDir =
@@ -53,8 +55,10 @@ lib.mkMerge [
             hostPath = downloadsDir;
             isReadOnly = false;
           };
-          # The music library (Settings → Library → Folders → Music Library Folder)
-          "/app/Transfer" = {
+          # The music library (Settings → Library → Folders → Music Library Folder), at
+          # Navidrome's path: SoulSync stores the paths Navidrome reports, and only acts
+          # on files (deletes, retags) found where they say, not by guessing
+          ${musicDir} = {
             hostPath = "${mediaDir}/Music";
             isReadOnly = false;
           };
