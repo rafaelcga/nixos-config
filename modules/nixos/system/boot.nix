@@ -29,20 +29,30 @@ in
           inherit (cfg) configurationLimit;
           edk2-uefi-shell.enable = true;
 
-          # Replace the new generation as default with `@saved`, but boot it once
-          # (oneshot) after a rebuild. Runs in a systemd-run unit (nh >= 4.5) with a
-          # minimal PATH: use store paths for every tool
+          # Highlight the last booted entry (`@saved`), set to the new generation after
+          # a rebuild. Runs in a systemd-run unit (nh >= 4.5) with a minimal PATH: use
+          # store paths for every tool
           extraInstallCommands =
             let
               sed = lib.getExe pkgs.gnused;
-              bootctl = "${config.systemd.package}/bin/bootctl";
+              chattr = lib.getExe' pkgs.e2fsprogs "chattr";
+              loaderConf = "${config.boot.loader.efi.efiSysMountPoint}/loader/loader.conf";
+              # systemd-boot's vendor GUID (Boot Loader Interface spec)
+              loaderGuid = "4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
+              # What `@saved` reads; bootctl can't set it, and a oneshot boot isn't saved
+              savedEntryVar = "/sys/firmware/efi/efivars/LoaderEntryLastBooted-${loaderGuid}";
             in
             ''
-              loader_conf=${lib.escapeShellArg "${config.boot.loader.efi.efiSysMountPoint}/loader/loader.conf"}
-              generation=$(${sed} -n 's/^default[[:space:]]\+//p' "$loader_conf")
+              generation=$(${sed} -n 's/^default[[:space:]]\+//p' ${lib.escapeShellArg loaderConf})
               if [[ -n $generation && $generation != @saved ]]; then
-                ${sed} -i 's/^default[[:space:]].*/default @saved/' "$loader_conf"
-                ${bootctl} set-oneshot "$generation" || true
+                ${sed} -i 's/^default[[:space:]].*/default @saved/' ${lib.escapeShellArg loaderConf}
+
+                # Entry IDs are ASCII ([a-z0-9.-]): in UTF-16LE, each byte plus a NUL
+                id_utf16=$(${sed} 's/./&\\x00/g' <<<"$generation")
+                # EFI variables are immutable files, written whole in a single write:
+                # attributes (non-volatile, boot and runtime access), then the ID + NUL
+                ${chattr} -i ${savedEntryVar} 2>/dev/null || true
+                printf '\x07\x00\x00\x00%b\x00\x00' "$id_utf16" > ${savedEntryVar} || true
               fi
             '';
         };
