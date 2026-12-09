@@ -64,18 +64,16 @@
     }
   }
 
-  # Catppuccin colours, read by Firefox Color on its first run in each profile
-  if (Test-Path "$bundle\firefox\FirefoxColor-storage.js") {
+  # Catppuccin stylesheets, in every profile (policies.json enables them)
+  $styles = Get-ChildItem "$bundle\firefox\chrome" -Filter *.css -ErrorAction SilentlyContinue
+  if ($styles) {
     $profiles = Get-ChildItem (Join-Path $env:APPDATA 'Mozilla\Firefox\Profiles') -Directory -ErrorAction SilentlyContinue
     if (-not $profiles) {
       Write-Host '  no Firefox profile yet: start Firefox once and re-run for the Catppuccin colours'
     }
     foreach ($p in $profiles) {
-      if (Test-Path "$($p.FullName)\extensions\FirefoxColor@mozilla.com.xpi") {
-        Write-Host "  Firefox Color already set up in $($p.Name), leaving its theme alone"
-      } else {
-        Install-File "$bundle\firefox\FirefoxColor-storage.js" `
-          "$($p.FullName)\browser-extension-data\FirefoxColor@mozilla.com\storage.js"
+      foreach ($style in $styles) {
+        Install-File $style.FullName "$($p.FullName)\chrome\$($style.Name)"
       }
     }
   }
@@ -84,5 +82,5 @@
   Write-Host ''
   Write-Host 'Done. Not handled here:'
   Write-Host '  - Zed tools: JetBrainsMono Nerd Font, and ruff, ty, nixd, shfmt, caddy on PATH'
-  Write-Host '  - Firefox extensions: sign in to Firefox Sync (includes Firefox Color); Zotero Connector from zotero.org'
+  Write-Host '  - Firefox extensions: sign in to Firefox Sync; Zotero Connector from zotero.org'
 }

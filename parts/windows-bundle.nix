@@ -9,8 +9,10 @@
       firefox = hm.programs.firefox;
 
       zedTheme = hm.xdg.configFile."zed/themes/catppuccin.json".source or null;
-      firefoxColor =
-        firefox.profiles.default.extensions.settings."FirefoxColor@mozilla.com".settings or null;
+      # Catppuccin stylesheets (modules/nixos/external/catppuccin-firefox.nix)
+      firefoxStyles = lib.filterAttrs (_: css: css != "") {
+        inherit (firefox.profiles.default) userChrome userContent;
+      };
 
       policies = removeAttrs firefox.policies [ "DisableAppUpdate" ] // {
         # Not on the home network (AdGuard Home): Quad9, falling back for captive portals
@@ -34,9 +36,7 @@
       // lib.optionalAttrs (zedTheme != null) {
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
-      // lib.optionalAttrs (firefoxColor != null) {
-        "firefox/FirefoxColor-storage.js" = builtins.toJSON firefoxColor;
-      };
+      // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles;
 
       fingerprint = builtins.hashString "sha256" (builtins.toJSON files);
     in

@@ -96,12 +96,13 @@ in
           })
           {
             home-manager.users.${userName} = {
-              imports = [ inputs.catppuccin.homeModules.catppuccin ];
+              imports = [
+                inputs.catppuccin.homeModules.catppuccin
+                ./catppuccin-firefox.nix
+              ];
 
               config = lib.mkMerge [
                 themeConfig
-                # Its Firefox Color settings replace any existing ones
-                { catppuccin.firefox.force = true; }
                 (lib.mkIf config.modules.nixos.plasma.enable {
                   qt = {
                     enable = true;
