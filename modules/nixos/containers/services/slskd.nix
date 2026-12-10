@@ -36,10 +36,6 @@ lib.mkMerge [
         hostPath = "${mediaDir}/Music";
         isReadOnly = true;
       };
-    };
-  }
-  (lib.mkIf cfg.enable {
-    sops = {
       secrets = lib.genAttrs [
         "slskd/soulseek_username"
         "slskd/soulseek_password"
@@ -47,9 +43,7 @@ lib.mkMerge [
         "slskd/slskd"
         "passwords/services"
       ] (_: { });
-
       templates."slskd/env" = {
-        restartUnits = [ cfg.unitName ];
         content = ''
           SLSKD_SLSK_USERNAME=${placeholder."slskd/soulseek_username"}
           SLSKD_SLSK_PASSWORD=${placeholder."slskd/soulseek_password"}
@@ -59,17 +53,15 @@ lib.mkMerge [
         '';
       };
     };
-
+  }
+  (lib.mkIf cfg.enable {
     containers.slskd = {
-      bindMounts.${envFile}.isReadOnly = true;
-
       config = {
-        networking.firewall.allowedTCPPorts = [ cfg.containerPort ];
-
         services.slskd = {
           enable = true;
           inherit (user) user group;
           environmentFile = envFile;
+          # The Soulseek listen port
           openFirewall = true;
 
           settings = {

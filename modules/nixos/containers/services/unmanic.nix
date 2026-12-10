@@ -35,7 +35,6 @@ lib.mkMerge [
           enable = true;
           inherit (user) user group;
           package = pkgs.local.unmanic;
-          openFirewall = true;
 
           inherit (cfg) dataDir;
           settings = {

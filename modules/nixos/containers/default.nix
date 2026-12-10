@@ -57,6 +57,30 @@ let
   # setfacl and podman (bind mount sources) fail on missing paths
   dataDirMountPaths = lib.filter (lib.hasPrefix "${cfg.dataDir}/") userMountPaths;
 
+  # The containers' `secrets` and `templates`, as sops-nix ones restarting their users
+  mkSopsFiles =
+    kind:
+    lib.mkMerge (
+      lib.mapAttrsToList (
+        _: containerConfig:
+        lib.mapAttrs (
+          _: file:
+          {
+            restartUnits = [ containerConfig.unitName ];
+            owner = lib.mkIf (file.owner == "container") cfg.user.name;
+          }
+          // lib.optionalAttrs (file ? content) { inherit (file) content; }
+        ) containerConfig.${kind}
+      ) enabledContainers
+    );
+  # Mounted read-only at the same path
+  sopsFilePaths =
+    containerConfig:
+    lib.mapAttrsToList (name: _: config.sops.secrets.${name}.path) (
+      lib.filterAttrs (_: secret: secret.mount) containerConfig.secrets
+    )
+    ++ lib.mapAttrsToList (name: _: config.sops.templates.${name}.path) containerConfig.templates;
+
   subnetOpts =
     { config, ... }:
     {
@@ -390,6 +414,11 @@ in
 
     users.users.${cfg.user.name} = containerUser;
 
+    sops = {
+      secrets = mkSopsFiles "secrets";
+      templates = mkSopsFiles "templates";
+    };
+
     systemd =
       let
         withUserMounts = lib.filterAttrs (
@@ -592,6 +621,9 @@ in
               })
             ))
             containerConfig.userMounts
+            (lib.genAttrs (sopsFilePaths containerConfig) (_: {
+              isReadOnly = true;
+            }))
           ];
 
           config = lib.mkMerge [
@@ -606,6 +638,10 @@ in
               services.resolved.enable = true;
 
               users.users.${cfg.user.name} = containerUser;
+
+              networking.firewall.allowedTCPPorts = lib.filter (port: port != null) (
+                lib.attrValues containerConfig.containerPorts
+              );
 
               systemd.services = lib.genAttrs containerConfig.sharedUserServices (_: {
                 serviceConfig = {
@@ -683,7 +719,8 @@ in
             ++ (lib.mapAttrsToList (
               mountPoint: mountConfig:
               "${mountConfig.hostPath}:${mountPoint}${lib.optionalString mountConfig.isReadOnly ":ro"}"
-            ) containerConfig.userMounts);
+            ) containerConfig.userMounts)
+            ++ map (path: "${path}:${path}:ro") (sopsFilePaths containerConfig);
         };
       in
       lib.mapAttrs mkOciConfig ociContainers;

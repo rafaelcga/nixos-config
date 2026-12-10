@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  utils,
   userName,
   ...
 }:
@@ -14,7 +15,8 @@ let
   # Shared with slskd: its finished files and the streaming sources' downloads
   downloadsDir = "${dataDir}/slskd/downloads";
 
-  urlOf = name: port: "http://${cfg_containers.${name}.address}:${toString port}";
+  # Replaced by the sops secret when applied; SoulSync encrypts them at rest on start
+  secret = name: { _secret = config.sops.secrets.${name}.path; };
 
   # Merged into SoulSync's stored settings before each start; the rest stays as set in the UI
   settings = lib.foldl lib.recursiveUpdate { } [
@@ -29,7 +31,12 @@ let
       # Per batch, and the download pool; imports run 3 at a time regardless
       download_source.max_concurrent = 4;
       # Fingerprint every import ("Verify downloads")
-      acoustid.enabled = true;
+      acoustid = {
+        enabled = true;
+        api_key = secret "acoustid/api_key";
+        # The account key: lookups need it from 2027
+        user_key = secret "acoustid/user_key";
+      };
       watchlist = {
         global_include_albums = true;
         global_include_eps = true;
@@ -41,42 +48,46 @@ let
     (lib.optionalAttrs cfg_containers.navidrome.enable {
       active_media_server = "navidrome";
       navidrome = {
-        base_url = urlOf "navidrome" cfg_containers.navidrome.containerPort;
+        base_url = cfg_containers.navidrome.url;
         username = userName;
+        password = secret "passwords/services";
       };
     })
     (lib.optionalAttrs cfg_containers.slskd.enable {
-      soulseek.slskd_url = urlOf "slskd" cfg_containers.slskd.containerPort;
+      soulseek = {
+        slskd_url = cfg_containers.slskd.url;
+        api_key = secret "slskd/slskd";
+      };
     })
     (lib.optionalAttrs cfg_containers.qbittorrent.enable {
       torrent_client = {
         name = "qBittorrent";
-        url = urlOf "qbittorrent" cfg_containers.qbittorrent.containerPort;
+        inherit (cfg_containers.qbittorrent) url;
         username = userName;
+        password = secret "passwords/services";
       };
     })
     (lib.optionalAttrs cfg_containers.servarr.enable {
-      prowlarr.url = urlOf "servarr" cfg_containers.servarr.containerPorts.prowlarr;
+      prowlarr = {
+        url = cfg_containers.servarr.urls.prowlarr;
+        api_key = secret "servarr/prowlarr";
+      };
     })
     (lib.optionalAttrs cfg_containers.trawl.enable {
-      flaresolverr.url = "${urlOf "trawl" cfg_containers.trawl.containerPort}/";
+      flaresolverr.url = "${cfg_containers.trawl.url}/";
     })
   ];
 
-  # Settings path -> sops secret; SoulSync encrypts them at rest on start
-  secretSettings = {
-    "acoustid.api_key" = "acoustid/api_key";
-    # The account key: lookups need it from 2027
-    "acoustid.user_key" = "acoustid/user_key";
-  }
-  // lib.optionalAttrs cfg_containers.slskd.enable { "soulseek.api_key" = "slskd/slskd"; }
-  // lib.optionalAttrs cfg_containers.servarr.enable { "prowlarr.api_key" = "servarr/prowlarr"; }
-  // lib.optionalAttrs cfg_containers.navidrome.enable {
-    "navidrome.password" = "passwords/services";
-  }
-  // lib.optionalAttrs cfg_containers.qbittorrent.enable {
-    "torrent_client.password" = "passwords/services";
-  };
+  # Those `settings` use
+  secretNames = [
+    "acoustid/api_key"
+    "acoustid/user_key"
+  ]
+  ++ lib.optional cfg_containers.slskd.enable "slskd/slskd"
+  ++ lib.optional cfg_containers.servarr.enable "servarr/prowlarr"
+  ++ lib.optional (
+    cfg_containers.navidrome.enable || cfg_containers.qbittorrent.enable
+  ) "passwords/services";
 
   acoustidScanHours = 168;
 
@@ -97,17 +108,8 @@ let
     ];
     text =
       let
-        secretArgs = lib.concatStrings (
-          lib.imap0 (
-            i: secret: "--rawfile s${toString i} ${lib.escapeShellArg config.sops.secrets.${secret}.path} "
-          ) (lib.attrValues secretSettings)
-        );
-        secretFilter = lib.concatStrings (
-          lib.imap0 (
-            i: path:
-            " | setpath(${builtins.toJSON (lib.splitString "." path)}; $s${toString i} | rtrimstr(\"\\n\"))"
-          ) (lib.attrNames secretSettings)
-        );
+        # In the container unit's RuntimeDirectory (set by oci-containers)
+        resolved = "/run/${cfg.name}/settings.json";
         quote = value: "'${value}'";
       in
       ''
@@ -122,10 +124,10 @@ let
 
         umask 077
         new=$(mktemp)
-        trap 'rm -f "$new"' EXIT
+        trap 'rm -f "$new" ${resolved}' EXIT
+        ${utils.genJqSecretsReplacementSnippet settings resolved}
         sql "SELECT value FROM metadata WHERE key = 'app_config'" |
-          jq ${secretArgs}--slurpfile managed ${pkgs.writeText "soulsync-settings.json" (builtins.toJSON settings)} \
-            '. * $managed[0]${secretFilter}' >"$new"
+          jq --slurpfile managed ${resolved} '. * $managed[0]' >"$new"
         chown ${user.user} "$new"
 
         sql <<SQL
@@ -154,6 +156,8 @@ lib.mkMerge [
         "logs/**"
         "Staging/**"
       ];
+      # Read by `applySettings`, on the host
+      secrets = lib.genAttrs secretNames (_: { });
       environment = {
         # Root inside is the host's container user (`ociHostId` = 0)
         PUID = "0";
@@ -195,8 +199,6 @@ lib.mkMerge [
     };
   }
   (lib.mkIf cfg.enable {
-    sops.secrets = lib.genAttrs (lib.attrValues secretSettings) (_: { });
-
     # Before the container: SoulSync rewrites its settings from memory while running
     systemd.services.${cfg.serviceName}.preStart = lib.mkAfter (lib.getExe applySettings);
 

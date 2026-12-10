@@ -37,7 +37,6 @@ lib.mkMerge [
       services.navidrome = {
         enable = true;
         inherit (user) user group;
-        openFirewall = true;
 
         settings = {
           Address = "0.0.0.0";

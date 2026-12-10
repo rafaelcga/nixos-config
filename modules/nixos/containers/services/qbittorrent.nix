@@ -24,17 +24,14 @@ lib.mkMerge [
         "downloads/**"
         "qBittorrent/data/logs/**"
       ];
+      secrets."qbittorrent/password_hash" = {
+        owner = "container";
+        mount = true;
+      };
     };
   }
   (lib.mkIf cfg.enable {
-    sops.secrets."qbittorrent/password_hash" = {
-      owner = user.name;
-      restartUnits = [ cfg.unitName ];
-    };
-
     containers.qbittorrent = {
-      bindMounts.${passwordSecret}.isReadOnly = true;
-
       config =
         { config, pkgs, ... }:
         let
@@ -57,6 +54,7 @@ lib.mkMerge [
 
             webuiPort = cfg.containerPort;
             profileDir = cfg.dataDir;
+            # The torrenting port
             openFirewall = true;
 
             serverConfig = {

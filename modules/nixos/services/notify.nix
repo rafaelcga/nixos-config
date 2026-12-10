@@ -77,7 +77,7 @@ in
 
     url = lib.mkOption {
       type = lib.types.str;
-      default = "http://${ntfy.address}:${toString ntfy.containerPort}";
+      default = ntfy.url;
       readOnly = true;
       internal = true;
       description = "ntfy server URL, over the container bridge";

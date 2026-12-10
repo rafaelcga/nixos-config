@@ -42,16 +42,12 @@ lib.mkMerge [
     modules.nixos.containers.services.proton-vpn = {
       uid = 5;
       enable = anyBehindVpn;
-    };
-  }
-  (lib.mkIf cfg.enable {
-    sops = {
-      secrets = {
-        "wireguard/proton/public_key" = { };
-        "wireguard/proton/private_key" = { };
-        "wireguard/proton/endpoint" = { };
-      };
-
+      secrets = lib.genAttrs [
+        "wireguard/proton/public_key"
+        "wireguard/proton/private_key"
+        "wireguard/proton/endpoint"
+      ] (_: { });
+      # Restarted on key rotation; the bound VPN'd containers restart too
       templates."${wireguardInterface}.conf".content =
         let
           # wg-quick tunnels all but routes more specific than the default (the
@@ -82,7 +78,8 @@ lib.mkMerge [
           PersistentKeepalive = 25
         '';
     };
-
+  }
+  (lib.mkIf cfg.enable {
     # 1. Lifecycle for both nspawn and OCI containers
     systemd.services = lib.mkMerge [
       (
@@ -119,9 +116,6 @@ lib.mkMerge [
         vpnContainerConfig = {
           proton-vpn = {
             enableTun = true;
-            bindMounts = {
-              "${config.sops.templates."${wireguardInterface}.conf".path}".isReadOnly = true;
-            };
             # IPv6 would bypass the tunnel: no route out (see the kill switch)
             config.systemd.network.networks."10-bridge".routes = lib.mkForce [ ];
             config.networking = {
@@ -158,10 +152,6 @@ lib.mkMerge [
     virtualisation.oci-containers.containers = lib.mapAttrs (_: _: {
       extraOptions = [ "--dns=${tunnelDns}" ];
     }) ociBehindVpn;
-  })
-  # Restart on key rotation; the bound VPN'd containers restart too
-  (lib.mkIf cfg.enable {
-    sops.templates."${wireguardInterface}.conf".restartUnits = [ cfg.unitName ];
   })
   # Host-side kill switch: without the tunnel, traffic would leave with the home IP.
   # Outside the container, neither a failed tunnel nor a compromised one can bypass it

@@ -10,19 +10,10 @@ lib.mkMerge [
     modules.nixos.containers.services.ddns-updater = {
       uid = 3;
       containerPort = 8000;
-    };
-  }
-  (lib.mkIf cfg.enable {
-    sops = {
-      # Restart the consumer when a rotated secret changes
-      templates."ddns-updater/config.json".restartUnits = [ cfg.unitName ];
-      secrets = {
-        "porkbun/api_key" = { };
-        "porkbun/api_secret_key" = { };
-      };
+      secrets = lib.genAttrs [ "porkbun/api_key" "porkbun/api_secret_key" ] (_: { });
       # https://github.com/qdm12/ddns-updater/blob/master/docs/porkbun.md
-      # Holds the Porkbun keys: root-only (sops-nix default) and passed as a
-      # systemd credential, so the shared container UID can't read it
+      # Holds the Porkbun keys: root-only and passed as a systemd credential, so the
+      # shared container UID can't read it
       templates."ddns-updater/config.json" = {
         content = ''
           {
@@ -38,12 +29,9 @@ lib.mkMerge [
         '';
       };
     };
-
+  }
+  (lib.mkIf cfg.enable {
     containers.ddns-updater = {
-      bindMounts = {
-        "${configPath}".isReadOnly = true;
-      };
-
       config = {
         services.ddns-updater = {
           enable = true;
@@ -70,8 +58,6 @@ lib.mkMerge [
         systemd.services.ddns-updater.serviceConfig.LoadCredential = [
           "${credentialName}:${configPath}"
         ];
-
-        networking.firewall.allowedTCPPorts = [ cfg.containerPort ];
       };
     };
   })

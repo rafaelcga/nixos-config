@@ -6,8 +6,6 @@
 }:
 let
   cfg = config.modules.nixos.containers.services.adguard;
-  inherit (config.modules.nixos.containers) user;
-
   bootstrapDns = [
     "9.9.9.9"
     "149.112.112.112"
@@ -45,14 +43,13 @@ lib.mkMerge [
       # Stopping it would take down DNS for the whole network during backups
       stopDuringBackup = false;
       sharedUserServices = [ "adguardhome" ];
+      secrets."passwords/services_bcrypt" = {
+        owner = "container";
+        mount = true;
+      };
     };
   }
   (lib.mkIf cfg.enable {
-    sops.secrets."passwords/services_bcrypt" = {
-      owner = user.name;
-      restartUnits = [ cfg.unitName ];
-    };
-
     networking.nameservers = dnsServers;
 
     services.resolved.settings.Resolve = {
@@ -62,8 +59,6 @@ lib.mkMerge [
     };
 
     containers.adguard = {
-      bindMounts.${passwordSecret}.isReadOnly = true;
-
       forwardPorts =
         let
           mkDnsPort = protocol: {
@@ -106,7 +101,6 @@ lib.mkMerge [
         services.adguardhome = {
           enable = true;
           allowDHCP = false;
-          openFirewall = true;
 
           settings = {
             log.enabled = true;

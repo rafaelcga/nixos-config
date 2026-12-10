@@ -27,6 +27,35 @@ let
         };
       };
     };
+
+  ownerOption = lib.mkOption {
+    type = lib.types.enum [
+      "root"
+      "container"
+    ];
+    default = "root";
+    description = ''
+      Owner of the file on the host: root (sops-nix default; e.g. for systemd credentials)
+      or the shared container user
+    '';
+  };
+
+  secretOpts = {
+    options = {
+      owner = ownerOption;
+      mount = lib.mkEnableOption "mounting it read-only at the same path, for the container to read";
+    };
+  };
+
+  templateOpts = {
+    options = {
+      owner = ownerOption;
+      content = lib.mkOption {
+        type = lib.types.lines;
+        description = "Template content, with `config.sops.placeholder` values";
+      };
+    };
+  };
 in
 {
   options = {
@@ -153,6 +182,48 @@ in
       readOnly = true;
       internal = true;
       description = "Services exposed on the host: `{ service, hostPort, containerPort }`";
+    };
+
+    urls = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = lib.mapAttrs (_: port: "http://${config.address}:${toString port}") (
+        lib.filterAttrs (_: port: port != null) config.containerPorts
+      );
+      readOnly = true;
+      internal = true;
+      description = "Bridge URL of each of `containerPorts`";
+    };
+
+    url = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = config.urls.${name} or null;
+      readOnly = true;
+      internal = true;
+      description = "Bridge URL of the main service (`containerPort`)";
+    };
+
+    secrets = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule secretOpts);
+      default = { };
+      example = {
+        "app/api_key" = {
+          owner = "container";
+          mount = true;
+        };
+      };
+      description = ''
+        sops secrets the container uses, by name: declared, and restarting it on change.
+        With `mount`, readable inside at their host path (`config.sops.secrets.<name>.path`)
+      '';
+    };
+
+    templates = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule templateOpts);
+      default = { };
+      description = ''
+        sops templates the container uses, by name: declared, restarting it on change, and
+        mounted read-only at their host path (`config.sops.templates.<name>.path`)
+      '';
     };
 
     userMounts = lib.mkOption {

@@ -97,21 +97,13 @@ lib.mkMerge [
         hostPath = mediaDir;
         isReadOnly = true;
       };
-    };
-  }
-  (lib.mkIf cfg.enable {
-    sops = {
-      # Restart the consumer when a rotated secret changes
-      templates."homepage-env".restartUnits = [ cfg.unitName ];
-      secrets =
-        let
-          mkSecret =
-            service: data:
-            lib.optionalAttrs (needsSecret data) {
-              "${getSecretName service}" = { };
-            };
-        in
-        lib.concatMapAttrs mkSecret serviceData;
+
+      secrets = lib.concatMapAttrs (
+        service: data:
+        lib.optionalAttrs (needsSecret data) {
+          ${getSecretName service} = { };
+        }
+      ) serviceData;
 
       templates."homepage-env".content =
         let
@@ -139,7 +131,8 @@ lib.mkMerge [
           ]
         );
     };
-
+  }
+  (lib.mkIf cfg.enable {
     networking.firewall.interfaces."${bridge.name}" = {
       allowedTCPPorts = lib.optionals caddy.enable [ caddy.adminProxyPort ];
     };
@@ -169,18 +162,11 @@ lib.mkMerge [
         };
 
     containers.homepage = {
-      bindMounts = {
-        "${config.sops.templates."homepage-env".path}" = {
-          isReadOnly = true;
-        };
-      };
-
       config = {
         services.homepage-dashboard = {
           enable = true;
 
           listenPort = cfg.containerPort;
-          openFirewall = true;
           environmentFiles = [ config.sops.templates."homepage-env".path ];
           inherit customCSS;
 

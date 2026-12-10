@@ -39,7 +39,6 @@ lib.mkMerge [
           services.jellyfin = {
             enable = true;
             inherit (user) user group;
-            openFirewall = true;
 
             inherit (cfg) dataDir;
             configDir = "${cfg.dataDir}/config";

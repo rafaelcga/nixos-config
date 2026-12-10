@@ -6,7 +6,7 @@
 }:
 let
   cfg = config.modules.nixos.containers.services.ntfy;
-  inherit (config.modules.nixos.containers) user bridge;
+  inherit (config.modules.nixos.containers) bridge;
   inherit (config.modules.nixos) caddy;
   inherit (config.sops) placeholder;
 
@@ -21,6 +21,23 @@ lib.mkMerge [
       # Notifications must keep working during the nightly backup and upgrade
       stopDuringBackup = false;
       sharedUserServices = [ "ntfy-sh" ];
+      secrets = {
+        # Publishing token (`tk_` + 29 chars), readable by publishing containers
+        "ntfy/token".owner = "container";
+        # Bcrypt of the shared service password (also AdGuard's): the login
+        "passwords/services_bcrypt" = { };
+      };
+      # Declarative users and tokens; single quotes keep systemd from expanding the `$`s
+      templates."ntfy/env" = {
+        owner = "container";
+        content = ''
+          NTFY_AUTH_USERS='${userName}:${placeholder."passwords/services_bcrypt"}:admin'
+          NTFY_AUTH_TOKENS='${userName}:${placeholder."ntfy/token"}:server'
+        ''
+        + lib.optionalString caddy.enable ''
+          NTFY_BASE_URL=https://ntfy.${placeholder."web_domain"}${caddy.externalPortSuffix}
+        '';
+      };
       caddy.ntfy = {
         # Web app login; apps send credentials with every request
         loginPaths = [ "/v1/account/token" ];
@@ -31,43 +48,14 @@ lib.mkMerge [
     };
   }
   (lib.mkIf cfg.enable {
-    sops = {
-      secrets = {
-        # Publishing token (`tk_` + 29 chars), readable by publishing containers
-        "ntfy/token" = {
-          owner = user.name;
-          restartUnits = [ cfg.unitName ];
-        };
-        # Bcrypt of the shared service password (also AdGuard's): the login
-        "passwords/services_bcrypt".restartUnits = [ cfg.unitName ];
-      };
-
-      # Declarative users and tokens; single quotes keep systemd from expanding the `$`s
-      templates."ntfy/env" = {
-        owner = user.name;
-        restartUnits = [ cfg.unitName ];
-        content = ''
-          NTFY_AUTH_USERS='${userName}:${placeholder."passwords/services_bcrypt"}:admin'
-          NTFY_AUTH_TOKENS='${userName}:${placeholder."ntfy/token"}:server'
-        ''
-        + lib.optionalString caddy.enable ''
-          NTFY_BASE_URL=https://ntfy.${placeholder."web_domain"}${caddy.externalPortSuffix}
-        '';
-      };
-    };
-
     containers.ntfy = {
-      bindMounts.${envFile}.isReadOnly = true;
-
       config = {
-        networking.firewall.allowedTCPPorts = [ cfg.containerPort ];
-
         services.ntfy-sh = {
           enable = true;
           environmentFile = envFile;
           settings = {
             # Overridden by NTFY_BASE_URL behind Caddy
-            base-url = "http://${cfg.address}:${toString cfg.containerPort}";
+            base-url = cfg.url;
             listen-http = ":${toString cfg.containerPort}";
             auth-default-access = "deny-all";
             enable-login = true;
