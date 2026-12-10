@@ -12,7 +12,8 @@ function update_pkg() {
   local pkg="$1"
 
   if [[ -f "pkgs/$pkg/update.sh" ]]; then
-    echo "through custom script..."
+    # Its own lines, indented below the package's
+    echo
     (cd "pkgs/$pkg" && ./update.sh)
     return
   fi

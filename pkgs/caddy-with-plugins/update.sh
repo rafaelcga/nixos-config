@@ -8,10 +8,8 @@ ROOT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 REPO_DIR="$(dirname "$(dirname "$ROOT_DIR")")"
 PKG_FILE="$ROOT_DIR/package.nix"
 
-echo "Checking for Caddy plugin updates..."
-
 grep -oP '"\Kgithub\.com/[^"@]+@[^"]+' "$PKG_FILE" | while read -r plugin; do
-  printf " %s " "$plugin"
+  printf "  %s " "$plugin"
 
   plugin_path="${plugin%@*}"
   old_version="${plugin#*@}"
@@ -33,13 +31,13 @@ done
 
 # The vendored modules are a fixed-output derivation: with an unchanged hash, Nix
 # could reuse a stale build. Fake it to force a rebuild, then compare the real ones
-printf "Checking the derivation hash... "
+printf "  vendor hash "
 old_hash="$(grep -oP 'hash = "\K[^"]+' "$PKG_FILE")"
 sed -i -E 's|hash = "[^"]*"|hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="|' "$PKG_FILE"
 if ! output="$("$REPO_DIR/scripts/update_hash.sh" -p "$PKG_FILE" 2>&1)"; then
   sed -i "s|hash = \"[^\"]*\"|hash = \"$old_hash\"|" "$PKG_FILE"
   echo "[❌] error"
-  echo "$output"
+  echo "    ${output//$'\n'/$'\n'    }"
   exit 1
 fi
 new_hash="$(grep -oP 'hash = "\K[^"]+' "$PKG_FILE")"
