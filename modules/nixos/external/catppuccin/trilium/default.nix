@@ -9,35 +9,31 @@ let
   cfg = config.modules.nixos.containers.services.trilium;
 
   inherit (config.modules.nixos.catppuccin) palette;
-  hex = name: palette.colors.${name}.hex;
 
-  # Over the Next theme, its own variables remapped to the flavor (`catppuccin.py`):
-  # follows the release's stylesheets, as the official port (legacy theme) doesn't
+  # Over the Next theme, from the release's stylesheets (`catppuccin.py`): its colour
+  # variables remapped to the flavor, its saturating backdrops toned down, the accent.
+  # The official port only covers the legacy theme
   themeBase = if palette.dark then "next-dark" else "next-light";
-  remapped =
+  css =
     pkgs.runCommand "trilium-catppuccin-${flavor}.css" { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 -I ${./catppuccin.py} \
-          ${pkgs.local.trilium-stylesheets}/share/trilium-stylesheets/theme-${themeBase}.css \
-          ${config.catppuccin.sources.palette}/palette.json ${flavor} >$out
+          ${pkgs.local.trilium-stylesheets}/share/trilium-stylesheets \
+          ${config.catppuccin.sources.palette}/palette.json ${flavor} ${accent} ${themeBase} >$out
       '';
-  # The accent, and the style guide's selection (overlay 2 at 25%)
-  overrides = pkgs.writeText "trilium-catppuccin-overrides.css" ''
-    :root:root {
-      --link-color: ${hex accent};
-      --link-hover-background: ${hex accent}24;
-      --link-selection-outline-color: ${hex accent}85;
-      --input-focus-outline-color: ${hex accent}91;
-      --selection-background-color: ${hex "overlay2"}40;
-    }
-  '';
-  css = pkgs.concatText "trilium-catppuccin.css" [
-    remapped
-    overrides
-  ];
 
-  # Themes are notes: kept as a fixed note through ETAPI, logged in with the services
-  # password (no 2FA). Picked once as "Catppuccin" in Options > Appearance
+  # Selected, with Trilium's bundled Catppuccin for code blocks (highlight.js) and code
+  # notes (CodeMirror). Per instance, not synced
+  options = {
+    theme = "catppuccin";
+    codeBlockThemeMatchesApp = "false";
+    codeBlockTheme = "default:catppuccin-${flavor}";
+    codeNoteThemeMatchesApp = "false";
+    codeNoteTheme = "default:catppuccin-${flavor}";
+  };
+
+  # Themes are notes: kept as a fixed note through ETAPI; options go through a session.
+  # Both log in with the services password (no 2FA)
   sync = pkgs.writeShellApplication {
     name = "trilium-catppuccin";
     runtimeInputs = with pkgs; [
@@ -49,7 +45,9 @@ let
     text = ''
       url=${lib.escapeShellArg cfg.url}
       css=${lib.escapeShellArg css}
+      password=${config.sops.secrets."passwords/services".path}
       note=catppuccinTheme
+      jar=$RUNTIME_DIRECTORY/cookies
 
       for _ in $(seq 60); do
         curl --silent --fail --max-time 5 "$url/api/health-check" >/dev/null && break
@@ -57,7 +55,7 @@ let
       done
 
       token=$(
-        jq -n --rawfile password ${config.sops.secrets."passwords/services".path} \
+        jq -n --rawfile password "$password" \
           '{password: ($password | rtrimstr("\n")), tokenName: "Catppuccin theme sync"}' |
           curl --fail-with-body --silent --show-error --max-time 60 \
             -H "Content-Type: application/json" --data-binary @- "$url/etapi/auth/login" |
@@ -102,6 +100,24 @@ let
       }
       label catppuccinThemeLabel appTheme catppuccin
       label catppuccinThemeBase appThemeBase ${themeBase}
+
+      # A session, with the CSRF token the options API asks for
+      request() {
+        curl --fail-with-body --silent --show-error --max-time 60 --cookie "$jar" --cookie-jar "$jar" "$@"
+      }
+      printf '%s' "$(<"$password")" |
+        request -o /dev/null --data-urlencode password@- "$url/login"
+      csrf=$(request "$url/bootstrap" | jq -er .csrfToken)
+      trap 'api POST auth/logout >/dev/null; request -X POST -H "x-csrf-token: $csrf" -o /dev/null "$url/logout"' EXIT
+
+      current=$(request "$url/api/options")
+      while IFS=$'\t' read -r name value; do
+        if [[ $(jq -r --arg name "$name" '.[$name]' <<<"$current") != "$value" ]]; then
+          request -X PUT -H "x-csrf-token: $csrf" -o /dev/null \
+            "$url/api/options/$name/$(jq -rn --arg value "$value" '$value | @uri')"
+          echo "Set $name to $value"
+        fi
+      done < <(jq -r 'to_entries[] | [.key, .value] | @tsv' <<<${lib.escapeShellArg (builtins.toJSON options)})
     '';
   };
 in
@@ -109,7 +125,7 @@ in
   config = lib.mkIf cfg.enable {
     # On every container start, and when the theme changes
     systemd.services.trilium-catppuccin = {
-      description = "Keep Trilium's Catppuccin theme note";
+      description = "Keep Trilium's Catppuccin theme note and options";
       # Logs in with the password it sets
       after = [
         cfg.unitName
@@ -127,6 +143,9 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = lib.getExe sync;
+        RuntimeDirectory = "trilium-catppuccin";
+        RuntimeDirectoryMode = "0700";
+        UMask = "0077";
       };
     };
   };
