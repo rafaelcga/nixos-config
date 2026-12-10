@@ -84,7 +84,12 @@ in
       ];
       wants = [ "trilium-password.service" ];
       partOf = [ cfg.unitName ];
-      wantedBy = [ cfg.unitName ];
+      # The container unit reruns it on restarts; the target starts it on switches, which
+      # start new units only through active targets
+      wantedBy = [
+        cfg.unitName
+        "multi-user.target"
+      ];
       serviceConfig = {
         Type = "oneshot";
         RemainAfterExit = true;
