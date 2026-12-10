@@ -179,12 +179,10 @@ in
       '';
     };
 
-    # Policies, so that the Windows bundle gets them too
+    # Policies, so that the Windows bundle gets them too. Not the pref enabling the
+    # stylesheets: as a policy it is set too late for existing profiles, so it goes in
+    # user.js (home-manager adds it there; parts/windows-bundle.nix does too)
     policies.Preferences = {
-      "toolkit.legacyUserProfileCustomizations.stylesheets" = {
-        Value = true;
-        Status = "locked";
-      };
       # Read only when Firefox (re)installs its built-in themes, so for new profiles:
       # existing ones need Alpenglow enabled once in about:addons > Themes
       "extensions.activeThemeID" = {

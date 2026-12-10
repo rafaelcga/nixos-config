@@ -40,7 +40,13 @@
       // lib.optionalAttrs (zedTheme != null) {
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
-      // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles;
+      // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles
+      # Read when the profile loads: the stylesheets are loaded before policies apply
+      // lib.optionalAttrs (firefoxStyles != { }) {
+        "firefox/user.js" = ''
+          user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+        '';
+      };
 
       # Catppuccin's flavor and accent, as on NixOS
       inherit (host.catppuccin) flavor accent sources;

@@ -76,17 +76,33 @@
     }
   }
 
-  # Catppuccin stylesheets, in every profile (policies.json enables them)
+  # Catppuccin stylesheets, in every profile, enabled by user.js: Firefox loads them
+  # before policies apply, so a policy only enables them for new profiles
   $styles = Get-ChildItem "$bundle\firefox\chrome" -Filter *.css -ErrorAction SilentlyContinue
   if ($styles) {
     $profiles = Get-ChildItem (Join-Path $env:APPDATA 'Mozilla\Firefox\Profiles') -Directory -ErrorAction SilentlyContinue
     if (-not $profiles) {
       Write-Host '  no Firefox profile yet: start Firefox once and re-run for the Catppuccin colours'
     }
+    $prefs = Get-Content "$bundle\firefox\user.js" | Where-Object { $_.Trim() }
     foreach ($p in $profiles) {
       foreach ($style in $styles) {
         Install-File $style.FullName "$($p.FullName)\chrome\$($style.Name)"
       }
+      # Added to the profile's user.js, keeping what is already there
+      $userJs = "$($p.FullName)\user.js"
+      $existing = if (Test-Path $userJs) { [IO.File]::ReadAllText($userJs) } else { '' }
+      $missing = $prefs | Where-Object { ($existing -split '\r?\n') -notcontains $_ }
+      if ($missing) {
+        $lead = if ($existing -and -not $existing.EndsWith("`n")) { "`r`n" } else { '' }
+        [IO.File]::AppendAllText($userJs, $lead + (($missing | ForEach-Object { "$_`r`n" }) -join ''))
+        Write-Host "  updated    $userJs"
+      } else {
+        Write-Host "  unchanged  $userJs"
+      }
+    }
+    if (Get-Process firefox -ErrorAction SilentlyContinue) {
+      Write-Host '  Firefox is running: quit it fully (menu > Exit) and start it again for the colours'
     }
   }
 
