@@ -8,7 +8,9 @@
 { config, lib, ... }:
 let
   inherit (config.catppuccin) flavor accent sources;
-  colors = (lib.importJSON "${sources.firefox}/themes.json").${flavor}.${accent}.colors;
+  colors = lib.mapAttrs (
+    _: c: if builtins.isAttrs c then "rgb(${toString c.r}, ${toString c.g}, ${toString c.b})" else c
+  ) (lib.importJSON "${sources.firefox}/themes.json").${flavor}.${accent}.colors;
   palette =
     lib.mapAttrs (_: color: color.hex)
       (lib.importJSON "${sources.palette}/palette.json").${flavor}.colors;
@@ -57,10 +59,16 @@ let
     ntp_card_background = [ "--newtab-background-color-secondary" ];
     ntp_text = [ "--newtab-text-primary-color" ];
   };
+  # { variable = colour; } of the theme colours Catppuccin sets
+  themed =
+    variables:
+    lib.concatMapAttrs (key: lib.flip lib.genAttrs (_: colors.${key})) (
+      lib.intersectAttrs colors variables
+    );
 
   # Alpenglow colours Catppuccin doesn't set: what Firefox uses without them
   alpenglowOnly = {
-    toolbar_field_text_focus."--toolbar-field-text-color-focus" = toCss colors.toolbar_field_text;
+    toolbar_field_text_focus."--toolbar-field-text-color-focus" = colors.toolbar_field_text;
     button_background_hover."--toolbarbutton-background-color-hover" =
       "var(--button-background-color-ghost-hover)";
     toolbar_top_separator = {
@@ -69,9 +77,10 @@ let
     };
   };
 
-  # Firefox's own pages (settings, add-ons...): themes don't reach them, but they
-  # share these design tokens. As in Firefox's design, the page is darker than the
-  # toolbar (mantle), its boxes lighter (base), and buttons filled only on hover
+  # Firefox's own pages (settings, add-ons...), dialogs and PDF viewer: themes don't
+  # reach them, but they share these design tokens. As in Firefox's design, the page
+  # is darker than the toolbar (mantle), its boxes lighter (base), and buttons filled
+  # only on hover
   pageTokens =
     let
       accentHex = palette.${accent};
@@ -87,8 +96,11 @@ let
     {
       "--background-color-canvas" = mantle;
       "--background-color-box" = base;
+      "--background-color-box-info" = surface0;
       "--table-row-background-color-alternate" = crust;
       "--border-color" = surface1;
+      "--border-color-deemphasized" = surface0;
+      "--border-color-interactive" = overlay0;
       "--text-color" = text;
       "--text-color-deemphasized" = subtext0;
       "--button-text-color" = text;
@@ -101,25 +113,13 @@ let
     // withStates "--color-accent-primary"
     // withStates "--link-color";
 
-  toCss =
-    c: if builtins.isAttrs c then "rgb(${toString c.r}, ${toString c.g}, ${toString c.b})" else c;
   # !important: Firefox sets theme variables as inline styles on the root element
-  declarations =
-    variables:
-    lib.concatLines (
-      lib.concatLists (
-        lib.mapAttrsToList (key: names: map (name: "  ${name}: ${toCss colors.${key}} !important;") names) (
-          lib.intersectAttrs colors variables
-        )
-      )
-    );
-  unsetDeclarations = lib.concatLines (
-    lib.concatLists (
-      lib.mapAttrsToList (_: lib.mapAttrsToList (name: value: "  ${name}: ${value} !important;")) (
-        removeAttrs alpenglowOnly (lib.attrNames colors)
-      )
-    )
-  );
+  rule = selector: declarations: ''
+    ${selector} {
+    ${
+      lib.concatLines (lib.mapAttrsToList (name: value: "  ${name}: ${value} !important;") declarations)
+    }}
+  '';
 in
 {
   catppuccin.firefox.enable = false;
@@ -127,22 +127,55 @@ in
   programs.firefox = lib.mkIf config.programs.firefox.enable {
     profiles.default = {
       userChrome = ''
-        :root {
-        ${declarations chromeVariables}${unsetDeclarations}  --lwt-additional-images: none !important;
-        }
+        ${rule ":root" (
+          themed chromeVariables
+          // lib.mergeAttrsList (lib.attrValues (removeAttrs alpenglowOnly (lib.attrNames colors)))
+          // {
+            "--lwt-additional-images" = "none";
+            # Tab-modal dialogs' frame (prompts, print...), as the popups
+            "--dialog-background-color" = "var(--panel-background-color)";
+            "--dialog-border-color" = "var(--panel-border-color)";
+          }
+        )}
+        /* Without a favicon (hidden in horizontal tabs), the title would start at the
+           edge of the rounded tab */
+        ${rule ''
+          #tabbrowser-tabs[orient="horizontal"]
+            .tabbrowser-tab:not([image], [pinned], [busy], [crashed], [sharing], [pictureinpicture])
+            > .tab-stack
+            > .tab-content'' { "padding-inline-start" = "calc(var(--tab-padding-inline) * 2)"; }}
+        /* Print preview, behind the pages */
+        ${rule ".previewStack" {
+          background-color = palette.mantle;
+          color = palette.text;
+        }}
+        /* Dialogs and other windows: Firefox's pages' tokens, on the popups' colour
+           rather than the system's (-moz-Dialog) */
+        @-moz-document regexp("chrome://(?!browser/content/browser\\.xhtml$).*") {
+        ${rule ":root" pageTokens}
+        ${
+          rule ":root:is(window, dialog)" {
+            background-color = "var(--background-color-box)";
+            color = "var(--text-color)";
+          }
+        }}
       '';
       userContent = ''
         @-moz-document url("about:newtab"), url("about:home") {
-          :root {
-        ${declarations newTabVariables}  }
-        }
+        ${rule ":root" (themed newTabVariables)}}
 
         @-moz-document regexp("about:(?!blank|newtab|home)[^?#]*([?#].*)?") {
-          :root {
-        ${
-          lib.concatLines (lib.mapAttrsToList (name: value: "    ${name}: ${value} !important;") pageTokens)
-        }  }
-        }
+        ${rule ":root" pageTokens}}
+
+        /* PDF viewer: its document has the PDF's URL, so matched by its markup. Its
+           toolbar as the browser's, the pages on the window frame's colour */
+        ${rule ":root[mozdisallowselectionprint]" (
+          pageTokens
+          // themed (lib.getAttrs [ "toolbar" "icons" "button_background_active" ] chromeVariables)
+          // {
+            "--body-bg-color" = colors.frame;
+          }
+        )}
       '';
     };
 
