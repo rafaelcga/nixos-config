@@ -124,7 +124,9 @@ let
 
         secretsPrefix = lib.mkOption {
           type = lib.types.str;
-          default = "wireguard/proton-${name}";
+          default = "wireguard/proton/${name}";
+          readOnly = true;
+          internal = true;
           description = "sops path of the WireGuard config's `public_key`, `private_key` and `endpoint`";
         };
 

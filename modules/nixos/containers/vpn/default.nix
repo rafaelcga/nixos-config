@@ -63,11 +63,8 @@ in
 
   # Top-level keys stay static: `vpns` is defined here too
   modules.nixos.containers = {
-    # Masks traffic; its secrets predate the instances
-    vpns.mask = {
-      uid = 5;
-      secretsPrefix = "wireguard/proton";
-    };
+    # Masks traffic
+    vpns.mask.uid = 5;
 
     services = lib.mapAttrs' (
       _: vpn:
