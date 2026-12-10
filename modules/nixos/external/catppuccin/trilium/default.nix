@@ -8,10 +8,36 @@ let
   inherit (config.catppuccin) flavor accent;
   cfg = config.modules.nixos.containers.services.trilium;
 
-  css = "${pkgs.local.catppuccin-trilium-notes}/share/catppuccin-trilium-notes/${flavor}/catppuccin-${flavor}-${accent}.css";
+  inherit (config.modules.nixos.catppuccin) palette;
+  hex = name: palette.colors.${name}.hex;
 
-  # Themes are notes: the port's, kept as a fixed note through ETAPI, logged in with
-  # the services password (no 2FA). Picked once as "Catppuccin" in Options > Appearance
+  # Over the Next theme, its own variables remapped to the flavor (`catppuccin.py`):
+  # follows the release's stylesheets, as the official port (legacy theme) doesn't
+  themeBase = if palette.dark then "next-dark" else "next-light";
+  remapped =
+    pkgs.runCommand "trilium-catppuccin-${flavor}.css" { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 -I ${./catppuccin.py} \
+          ${pkgs.local.trilium-stylesheets}/share/trilium-stylesheets/theme-${themeBase}.css \
+          ${config.catppuccin.sources.palette}/palette.json ${flavor} >$out
+      '';
+  # The accent, and the style guide's selection (overlay 2 at 25%)
+  overrides = pkgs.writeText "trilium-catppuccin-overrides.css" ''
+    :root:root {
+      --link-color: ${hex accent};
+      --link-hover-background: ${hex accent}24;
+      --link-selection-outline-color: ${hex accent}85;
+      --input-focus-outline-color: ${hex accent}91;
+      --selection-background-color: ${hex "overlay2"}40;
+    }
+  '';
+  css = pkgs.concatText "trilium-catppuccin.css" [
+    remapped
+    overrides
+  ];
+
+  # Themes are notes: kept as a fixed note through ETAPI, logged in with the services
+  # password (no 2FA). Picked once as "Catppuccin" in Options > Appearance
   sync = pkgs.writeShellApplication {
     name = "trilium-catppuccin";
     runtimeInputs = with pkgs; [
@@ -24,7 +50,6 @@ let
       url=${lib.escapeShellArg cfg.url}
       css=${lib.escapeShellArg css}
       note=catppuccinTheme
-      label=catppuccinThemeLabel
 
       for _ in $(seq 60); do
         curl --silent --fail --max-time 5 "$url/api/health-check" >/dev/null && break
@@ -64,11 +89,19 @@ let
         echo "Updated the theme note"
       fi
 
-      if ! exists "attributes/$label"; then
-        jq -n --arg attributeId "$label" --arg noteId "$note" \
-          '{$attributeId, $noteId, type: "label", name: "appTheme", value: "catppuccin"}' |
-          json POST attributes >/dev/null
-      fi
+      # A label with a fixed ID, created or brought to the value
+      label() {
+        local id=$1 name=$2 value=$3 current
+        if ! current=$(api GET "attributes/$id" 2>/dev/null); then
+          jq -n --arg attributeId "$id" --arg noteId "$note" --arg name "$name" --arg value "$value" \
+            '{$attributeId, $noteId, type: "label", $name, $value}' |
+            json POST attributes >/dev/null
+        elif [[ $(jq -r .value <<<"$current") != "$value" ]]; then
+          jq -n --arg value "$value" '{$value}' | json PATCH "attributes/$id" >/dev/null
+        fi
+      }
+      label catppuccinThemeLabel appTheme catppuccin
+      label catppuccinThemeBase appThemeBase ${themeBase}
     '';
   };
 in

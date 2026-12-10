@@ -13,10 +13,10 @@ in
     "cachyos-settings"
     "catppuccin-cosmic"
     "catppuccin-jellyfin"
-    "catppuccin-trilium-notes"
     "catppuccin-userstyles"
     "caddy-with-plugins"
     "theme-park"
+    "trilium-stylesheets"
     "unmanic"
   ] (name: callPackage name { });
 }

@@ -20,7 +20,7 @@ in
     ./kde.nix
     ./papirus.nix
     ./qbittorrent.nix
-    ./trilium.nix
+    ./trilium
   ];
 
   options.modules.nixos.catppuccin = {
