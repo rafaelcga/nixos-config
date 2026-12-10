@@ -9,7 +9,7 @@
     ./ntfy.nix
     ./proton-vpn.nix
     ./qbittorrent.nix
-    ./servarr.nix
+    ./servarr
     ./slskd.nix
     ./soulsync.nix
     ./trawl.nix
