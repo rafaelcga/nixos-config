@@ -41,10 +41,13 @@
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
       // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles
-      # Read when the profile loads: the stylesheets are loaded before policies apply
+      # Read when the profile loads: the stylesheets are loaded before policies apply.
+      # No skeleton UI: the placeholder window Firefox draws on Windows before its own,
+      # in stock colours, flashes before the Catppuccin ones
       // lib.optionalAttrs (firefoxStyles != { }) {
         "firefox/user.js" = ''
           user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+          user_pref("browser.startup.preXulSkeletonUI", false);
         '';
       };
 

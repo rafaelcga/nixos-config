@@ -101,6 +101,14 @@
         Write-Host "  unchanged  $userJs"
       }
     }
+    # The skeleton UI is drawn before prefs are read, from what Firefox last saved here:
+    # turned off now rather than after the next Firefox session
+    $skeleton = 'HKCU:\Software\Mozilla\Firefox\PreXULSkeletonUISettings'
+    if (Test-Path $skeleton) {
+      (Get-Item $skeleton).Property | Where-Object { $_ -like '*firefox.exe|Enabled' } | ForEach-Object {
+        Set-ItemProperty $skeleton $_ 0 -Type DWord
+      }
+    }
     if (Get-Process firefox -ErrorAction SilentlyContinue) {
       Write-Host '  Firefox is running: quit it fully (menu > Exit) and start it again for the colours'
     }
