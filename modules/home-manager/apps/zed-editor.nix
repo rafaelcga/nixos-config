@@ -1,17 +1,19 @@
 {
   config,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
 let
   cfg = config.modules.home-manager.zed-editor;
+  font = osConfig.modules.nixos.fonts.monospace;
 
   userSettings = {
     # UI settings
-    ui_font_family = cfg.font.family;
+    ui_font_family = font.family;
     ui_font_size = 18;
-    buffer_font_family = cfg.font.family;
+    buffer_font_family = font.family;
     buffer_font_size = 16;
     preferred_line_length = 80;
     wrap_guides = [ 80 ];
@@ -114,20 +116,6 @@ in
 {
   options.modules.home-manager.zed-editor = {
     enable = lib.mkEnableOption "Enable Zed Editor";
-
-    font = {
-      family = lib.mkOption {
-        type = lib.types.str;
-        default = "CommitMono Nerd Font";
-        description = "Desktop environment font";
-      };
-
-      package = lib.mkOption {
-        type = lib.types.package;
-        default = pkgs.nerd-fonts.commit-mono;
-        description = "Desktop environment font's package";
-      };
-    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -146,7 +134,7 @@ in
         nixfmt
         shellcheck
         powershell
-        cfg.font.package
+        font.package
       ];
       extensions = [
         "ini"

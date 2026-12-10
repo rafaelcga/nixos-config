@@ -12,6 +12,35 @@ in
 {
   options.modules.nixos.fonts = {
     enable = lib.mkEnableOption "Install a default set of fonts";
+
+    sansSerif = {
+      family = lib.mkOption {
+        type = lib.types.str;
+        default = "Atkinson Hyperlegible Next";
+        description = "Sans-serif font";
+      };
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = pkgs.atkinson-hyperlegible-next;
+        description = "Sans-serif font's package";
+      };
+    };
+
+    # Also the terminal's and the editor's
+    monospace = {
+      family = lib.mkOption {
+        type = lib.types.str;
+        default = "CommitMono Nerd Font";
+        description = "Monospace font";
+      };
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = pkgs.nerd-fonts.commit-mono;
+        description = "Monospace font's package";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -26,8 +55,8 @@ in
         noto-fonts-cjk-serif
         noto-fonts-color-emoji
         noto-fonts-monochrome-emoji
-        atkinson-hyperlegible-next
-        nerd-fonts.commit-mono
+        cfg.sansSerif.package
+        cfg.monospace.package
       ];
     };
 
