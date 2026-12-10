@@ -7,7 +7,6 @@
     ./jellyfin.nix
     ./navidrome.nix
     ./ntfy.nix
-    ./proton-vpn.nix
     ./qbittorrent.nix
     ./servarr.nix
     ./slskd.nix

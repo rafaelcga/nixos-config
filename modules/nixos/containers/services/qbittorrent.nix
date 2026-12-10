@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   userName,
   ...
 }:
@@ -12,14 +13,30 @@ let
   # Replaced at service start with the PBKDF2 hash from sops
   passwordSecret = config.sops.secrets."qbittorrent/password_hash".path;
   passwordPlaceholder = "@QBITTORRENT_PASSWORD_HASH@";
+  # Replaced with the VPN's forwarded port, or dropped (a random one) until it has one
+  portPlaceholder = "@QBITTORRENT_PORT@";
 in
 lib.mkMerge [
   {
+    modules.nixos.containers.vpns.qbittorrent = {
+      uid = 14;
+      portForwarding = true;
+    };
+
     modules.nixos.containers.services.qbittorrent = {
       uid = 6;
       containerPort = 8080;
       dataDir = "/var/lib/qBittorrent";
-      behindVpn = true;
+      vpn = "qbittorrent";
+      # Applied live; read at start too (see `portPlaceholder`)
+      forwardedPort.command = ''
+        if systemctl is-active --quiet qbittorrent.service; then
+          ${lib.getExe pkgs.curl} --fail --silent --show-error \
+            --retry 10 --retry-connrefused --retry-delay 3 \
+            --data-urlencode "json={\"listen_port\":$PORT}" \
+            http://127.0.0.1:${toString cfg.containerPort}/api/v2/app/setPreferences
+        fi
+      '';
       excludeFromBackup = [
         "downloads/**"
         "qBittorrent/data/logs/**"
@@ -42,9 +59,18 @@ lib.mkMerge [
         {
           # Runs after the module has installed qBittorrent.conf from `serverConfig`
           systemd.services.qbittorrent.serviceConfig.ExecStartPre = lib.mkAfter [
-            (pkgs.writeShellScript "qbittorrent-set-password" ''
+            (pkgs.writeShellScript "qbittorrent-fill-config" ''
               hash="$(< "${passwordSecret}")"
-              ${lib.getExe pkgs.gnused} -i "s|${passwordPlaceholder}|$hash|" "${configFile}"
+              port_file="${cfg.forwardedPort.file}"
+              if [[ -r $port_file ]]; then
+                port_expr="s|${portPlaceholder}|$(< "$port_file")|"
+              else
+                port_expr="/${portPlaceholder}/d"
+              fi
+              ${lib.getExe pkgs.gnused} -i \
+                -e "s|${passwordPlaceholder}|$hash|" \
+                -e "$port_expr" \
+                "${configFile}"
             '')
           ];
 
@@ -54,8 +80,6 @@ lib.mkMerge [
 
             webuiPort = cfg.containerPort;
             profileDir = cfg.dataDir;
-            # The torrenting port
-            openFirewall = true;
 
             serverConfig = {
               LegalNotice.Accepted = true;
@@ -68,6 +92,7 @@ lib.mkMerge [
                 SlowTorrentsDownloadRate = 100;
                 SlowTorrentsUploadRate = 100;
                 AnonymousModeEnabled = true;
+                Port = portPlaceholder;
                 DefaultSavePath = savePath;
                 Preallocation = true;
                 TempPath = tempPath;
@@ -85,6 +110,8 @@ lib.mkMerge [
                   Password_PBKDF2 = passwordPlaceholder;
                   HostHeaderValidation = false;
                   CSRFProtection = false;
+                  # The forwarded port's live update (`forwardedPort.command`)
+                  LocalHostAuth = false;
                 }
                 # The *arr apps (servarr container) skip the login
                 // lib.optionalAttrs servarr.enable {

@@ -18,17 +18,18 @@ let
 
   # Other containers resolving through AdGuard instead of public DNS over plain port 53,
   # which can drop out for minutes. Not the VPN nor VPN'd ones: lookups would leak
-  cfg_containers = config.modules.nixos.containers.services;
+  cfg_containers = config.modules.nixos.containers;
+  vpnContainers = lib.mapAttrsToList (_: vpn: vpn.containerName) cfg_containers.vpns;
   usingAdguard =
     engine:
     lib.filterAttrs (
       name: containerConfig:
       name != cfg.name
-      && name != cfg_containers.proton-vpn.name
+      && !lib.elem name vpnContainers
       && containerConfig.enable
-      && !containerConfig.behindVpn
+      && containerConfig.vpn == null
       && containerConfig.engine == engine
-    ) cfg_containers;
+    ) cfg_containers.services;
 
   # Replaced at service start with the bcrypt hash from sops
   passwordSecret = config.sops.secrets."passwords/services_bcrypt".path;

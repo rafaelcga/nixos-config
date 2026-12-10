@@ -16,11 +16,18 @@ let
 in
 lib.mkMerge [
   {
+    modules.nixos.containers.vpns.slskd = {
+      uid = 17;
+      portForwarding = true;
+    };
+
     modules.nixos.containers.services.slskd = {
       uid = 13;
       containerPort = 5030;
       dataDir = appDir;
-      behindVpn = true;
+      vpn = "slskd";
+      # Picked up at start (see `package`)
+      forwardedPort.restartUnits = [ "slskd.service" ];
       excludeFromBackup = [
         "downloads/**"
         "incomplete/**"
@@ -56,22 +63,32 @@ lib.mkMerge [
   }
   (lib.mkIf cfg.enable {
     containers.slskd = {
-      config = {
-        services.slskd = {
-          enable = true;
-          inherit (user) user group;
-          environmentFile = envFile;
-          # The Soulseek listen port
-          openFirewall = true;
+      config =
+        { pkgs, ... }:
+        {
+          services.slskd = {
+            enable = true;
+            inherit (user) user group;
+            environmentFile = envFile;
 
-          settings = {
-            web.port = cfg.containerPort;
-            # `directories` left to the defaults, `downloads` and `incomplete` in `appDir`:
-            # set, they'd become ReadWritePaths, which fail the unit if missing
-            shares.directories = [ musicDir ];
+            # Listens on the VPN's forwarded port, once it has one (else `listen_port`). The
+            # command line overrides slskd.yml, unlike the environment
+            package = pkgs.writeShellScriptBin "slskd" ''
+              args=()
+              if [[ -r ${cfg.forwardedPort.file} ]]; then
+                args+=(--slsk-listen-port "$(< ${cfg.forwardedPort.file})")
+              fi
+              exec ${pkgs.slskd}/bin/slskd "$@" "''${args[@]}"
+            '';
+
+            settings = {
+              web.port = cfg.containerPort;
+              # `directories` left to the defaults, `downloads` and `incomplete` in `appDir`:
+              # set, they'd become ReadWritePaths, which fail the unit if missing
+              shares.directories = [ musicDir ];
+            };
           };
         };
-      };
     };
   })
 ]

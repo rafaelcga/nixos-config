@@ -3,13 +3,10 @@
   config,
   lib,
   pkgs,
-  userName,
-  localLib,
   ...
 }:
 let
   cfg = config.modules.nixos.containers;
-  user = config.users.users.${userName};
 
   # Owner of the containers' files: nspawn maps it 1:1, OCI through `ociHostId`
   containerUser = {
@@ -80,200 +77,14 @@ let
       lib.filterAttrs (_: secret: secret.mount) containerConfig.secrets
     )
     ++ lib.mapAttrsToList (name: _: config.sops.templates.${name}.path) containerConfig.templates;
-
-  subnetOpts =
-    { config, ... }:
-    {
-      options = {
-        address = lib.mkOption {
-          type = lib.types.str;
-          description = "IPv4 or IPv6 address of the subnet";
-        };
-
-        mask = lib.mkOption {
-          type = lib.types.int;
-          description = "Subnet mask in CIDR notation";
-        };
-
-        host = lib.mkOption {
-          type = lib.types.str;
-          default = localLib.addToAddress config.address 1;
-          readOnly = true;
-          internal = true;
-          description = "Address of the host machine within the container bridge";
-        };
-
-        cidr = lib.mkOption {
-          type = lib.types.str;
-          default = "${config.address}/${toString config.mask}";
-          readOnly = true;
-          internal = true;
-          description = "The subnet in CIDR notation";
-        };
-      };
-    };
-
-  bridgeOpts = {
-    options = {
-      name = lib.mkOption {
-        type = lib.types.str;
-        default = "br-containers";
-        description = "Container network bridge interface name";
-      };
-
-      ipv4 = lib.mkOption {
-        type = lib.types.submodule subnetOpts;
-        default = {
-          address = "172.22.0.0";
-          mask = 24;
-        };
-        description = "IPv4 subnet configuration";
-      };
-
-      ipv6 = lib.mkOption {
-        type = lib.types.submodule subnetOpts;
-        # Random ULA prefix (RFC 4193): fc00::/8 is reserved, not for local use
-        default = {
-          address = "fde8:a774:9476::";
-          mask = 64;
-        };
-        description = "IPv6 subnet configuration";
-      };
-    };
-  };
-
-  userOpts =
-    { config, ... }:
-    {
-      options = {
-        name = lib.mkOption {
-          type = lib.types.str;
-          default = "container";
-          description = "User name for containers UID in host system";
-        };
-
-        user = lib.mkOption {
-          type = lib.types.str;
-          default = config.name;
-          readOnly = true;
-          internal = true;
-          description = "Alias of `name`: `inherit (user) user group;` sets a service's owner";
-        };
-
-        uid = lib.mkOption {
-          type = lib.types.int;
-          default = 2000;
-          description = "Container's main user account UID";
-        };
-
-        group = lib.mkOption {
-          type = lib.types.str;
-          default = user.group;
-          readOnly = true;
-          internal = true;
-          description = "Container's main user account group";
-        };
-      };
-    };
 in
 {
   imports = [
-    ./services
+    ./options.nix
     ./backup.nix
+    ./vpn
+    ./services
   ];
-
-  options.modules.nixos.containers = {
-    bridge = lib.mkOption {
-      type = lib.types.submodule bridgeOpts;
-      default = { };
-      description = "Container bridge network configuration";
-    };
-
-    dataDir = lib.mkOption {
-      type = lib.types.str;
-      default = "/srv/containers";
-      description = "Default host directory where container data will be saved";
-    };
-
-    cleanAge = lib.mkOption {
-      type = lib.types.str;
-      default = "7d";
-      description = "Age after which unused files in the containers' `cleanDirs` are deleted";
-    };
-
-    mediaDir = lib.mkOption {
-      type = lib.types.str;
-      example = "/mnt/media";
-      description = ''
-        Host directory of the media library (Movies, Shows, Music), mounted by the
-        containers that use it. No default: it depends on the host's disks
-      '';
-    };
-
-    user = lib.mkOption {
-      type = lib.types.submodule userOpts;
-      default = { };
-      description = "Container user configuration";
-    };
-
-    services = lib.mkOption {
-      type = lib.types.attrsOf (
-        lib.types.submoduleWith {
-          modules = [ ./container-options.nix ];
-          specialArgs = {
-            inherit inputs localLib;
-            hostConfig = config;
-          };
-        }
-      );
-      default = { };
-      description = "Enabled containers";
-    };
-
-    lanSubnets = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        config.modules.nixos.home-vpn.network.subnet
-        "172.16.0.0/12"
-        "192.168.0.0/16"
-        cfg.bridge.ipv6.cidr
-      ];
-      description = "Subnets considered local: allowed to query DNS and, IPv4 ones, bypassing the VPN";
-    };
-
-    ociNetworks = lib.mkOption {
-      type = lib.types.attrsOf (
-        lib.types.submodule {
-          options = {
-            gateway = lib.mkOption {
-              type = lib.types.str;
-              description = "IPv4 default gateway of the network's containers";
-            };
-            ipv6 = lib.mkOption {
-              type = lib.types.bool;
-              default = true;
-              description = "Whether containers get their IPv6 address, routed via the bridge host";
-            };
-          };
-        }
-      );
-      default = { };
-      internal = true;
-      description = ''
-        Podman networks on the container bridge, by name. Unmanaged: podman only plugs
-        containers in (no bridge changes, NAT or port publishing), like nspawn
-      '';
-    };
-
-    gpuDevices = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "/dev/dri/card0"
-        "/dev/dri/renderD128"
-      ];
-      description = "List of available GPU devices";
-    };
-  };
 
   config = lib.mkIf (enabledContainers != { }) {
     assertions =

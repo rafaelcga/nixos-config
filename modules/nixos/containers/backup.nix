@@ -31,7 +31,7 @@ let
     pkgs.writeText "restic-container-excludes" (lib.concatStringsSep "\n" allExcludes + "\n");
 
   # Stopped during the backup for consistent database copies. Only those with a dataDir:
-  # stopping e.g. proton-vpn would take down every container bound to it
+  # stopping e.g. a VPN container would take down every container bound to it
   unitsToStop = map (name: cfg.services.${name}.unitName) (
     lib.filter (
       name: cfg.services.${name}.dataDir != null && cfg.services.${name}.stopDuringBackup
@@ -55,36 +55,6 @@ let
   '';
 in
 {
-  options.modules.nixos.containers.backup = {
-    enable = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = "Enable restic automatic backup of containers' data";
-    };
-
-    remotePath = lib.mkOption {
-      type = lib.types.str;
-      default = "proton:backups/containers-restic";
-      description = "rclone remote and path holding the restic repository";
-    };
-
-    extraExcludes = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      description = "Additional restic patterns, relative to dataDir, to exclude from the backup";
-    };
-
-    forgetArgs = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "--keep-daily=7"
-        "--keep-weekly=4"
-        "--keep-monthly=6"
-      ];
-      description = "Retention policy passed to `restic forget`";
-    };
-  };
-
   config = lib.mkIf (cfg.backup.enable && backedUp != [ ]) {
     modules.nixos.notify.onFailure = [ unit ];
 
