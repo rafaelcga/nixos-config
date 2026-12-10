@@ -118,13 +118,13 @@ in
     font = {
       family = lib.mkOption {
         type = lib.types.str;
-        default = "JetBrainsMono Nerd Font";
+        default = "CommitMono Nerd Font";
         description = "Desktop environment font";
       };
 
       package = lib.mkOption {
         type = lib.types.package;
-        default = pkgs.nerd-fonts.jetbrains-mono;
+        default = pkgs.nerd-fonts.commit-mono;
         description = "Desktop environment font's package";
       };
     };
