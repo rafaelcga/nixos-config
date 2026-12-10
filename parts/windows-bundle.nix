@@ -3,8 +3,10 @@
   perSystem =
     { pkgs, ... }:
     let
-      # Home whose Zed and Firefox settings are provisioned to unmanaged Windows machines
-      hm = inputs.self.nixosConfigurations.fractal.config.home-manager.users.rafael;
+      # Host whose Zed, Firefox and Catppuccin settings are provisioned to unmanaged
+      # Windows machines
+      host = inputs.self.nixosConfigurations.fractal.config;
+      hm = host.home-manager.users.rafael;
       zed = hm.programs.zed-editor;
       firefox = hm.programs.firefox;
 
@@ -31,12 +33,104 @@
           zed.userSettings // { auto_install_extensions = lib.genAttrs zed.extensions (_: true); }
         );
         "firefox/policies.json" = builtins.toJSON { inherit policies; };
+        "terminal/catppuccin.json" = builtins.toJSON terminalFragment;
+        "windows/colors.json" = builtins.toJSON windowsColors;
         "install.ps1" = builtins.readFile "${inputs.self}/resources/windows/install.ps1";
       }
       // lib.optionalAttrs (zedTheme != null) {
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
       // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles;
+
+      # Catppuccin's flavor and accent, as on NixOS
+      inherit (host.catppuccin) flavor accent sources;
+      flavorData = (lib.importJSON "${sources.palette}/palette.json").${flavor};
+      palette = lib.mapAttrs (_: color: color.hex) flavorData.colors;
+
+      # Windows Terminal fragment: the scheme (Catppuccin's terminal colours), set on the
+      # built-in profiles. A `colorScheme` in settings.json still wins
+      schemeName = "Catppuccin ${flavorData.name}";
+      terminalFragment = {
+        schemes = [
+          (with palette; {
+            name = schemeName;
+            background = base;
+            foreground = text;
+            cursorColor = rosewater;
+            selectionBackground = surface2;
+            black = surface1;
+            purple = pink;
+            cyan = teal;
+            white = subtext1;
+            brightBlack = surface2;
+            brightRed = red;
+            brightGreen = green;
+            brightYellow = yellow;
+            brightBlue = blue;
+            brightPurple = pink;
+            brightCyan = teal;
+            brightWhite = subtext0;
+            inherit
+              red
+              green
+              yellow
+              blue
+              ;
+          })
+        ];
+        # Windows PowerShell, Command Prompt and PowerShell 7
+        profiles =
+          map
+            (guid: {
+              updates = guid;
+              colorScheme = schemeName;
+            })
+            [
+              "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}"
+              "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}"
+              "{574e775e-4f2a-5b96-ac1e-a2962a402336}"
+            ];
+      };
+
+      # Windows: the flavor's light/dark mode and the accent. Its palette runs from
+      # lightest to darkest; the shades Windows puts text on (Light 2 in dark mode, Dark 1
+      # in light mode) are the accent itself
+      windowsColors =
+        let
+          accentHex = palette.${accent};
+          channel = hex: i: lib.fromHexString (builtins.substring (1 + 2 * i) 2 hex);
+          mix =
+            other: percent:
+            "#"
+            +
+              lib.concatMapStrings
+                (
+                  i:
+                  lib.fixedWidthString 2 "0" (
+                    lib.toLower (
+                      lib.toHexString ((channel accentHex i * percent + channel other i * (100 - percent)) / 100)
+                    )
+                  )
+                )
+                [
+                  0
+                  1
+                  2
+                ];
+        in
+        {
+          inherit (flavorData) dark;
+          accentPalette = [
+            (mix "#ffffff" 50)
+            accentHex
+            accentHex
+            accentHex
+            accentHex
+            (mix "#000000" 60)
+            (mix "#000000" 35)
+            palette.overlay0
+          ];
+        };
 
       fingerprint = builtins.hashString "sha256" (builtins.toJSON files);
     in
@@ -59,7 +153,7 @@
               jq -j --arg f "$file" '.[$f]' "$filesPath" >"bundle/$file"
             done
             # Pretty-print for humans; the fingerprint covers the raw content
-            for file in bundle/zed/settings.json bundle/firefox/policies.json; do
+            find bundle -name '*.json' | while IFS= read -r file; do
               jq . "$file" >"$file.tmp" && mv "$file.tmp" "$file"
             done
 
