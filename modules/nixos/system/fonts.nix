@@ -26,8 +26,8 @@ in
         noto-fonts-cjk-serif
         noto-fonts-color-emoji
         noto-fonts-monochrome-emoji
+        atkinson-hyperlegible-next
         nerd-fonts.jetbrains-mono
-        nerd-fonts.zed-mono
       ];
     };
 
