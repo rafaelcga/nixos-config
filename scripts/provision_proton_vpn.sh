@@ -8,19 +8,16 @@
 #   provision_proton_vpn.sh <name> <proton.conf> [secrets file]
 #       From a config downloaded from Proton's dashboard (delete it afterwards).
 #       Port-forwarding VPNs (qbittorrent, slskd) need a P2P server and NAT-PMP on
-#   provision_proton_vpn.sh --migrate [secrets file]
-#       Moves the pre-instances wireguard/proton/* secrets to wireguard/proton/mask/*
 #
 # Values are only passed through stdin. Secrets file defaults to secrets/beelink.yaml
 
 set -euo pipefail
 
 REPO_DIR="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
-KEYS=(private_key public_key endpoint)
 ENDPOINT_PORT=51820 # Fixed in modules/nixos/containers/vpn/proton.nix
 
 usage() {
-  sed -n '6,10s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+  sed -n '5,12s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
   exit 1
 }
 
@@ -44,18 +41,6 @@ get() {
     /^[[:space:]]*\[/ { in_section = ($1 == section); next }
     in_section && $1 == key { sub(/^[^=]*=[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }
   ' "$1"
-}
-
-migrate() {
-  local secrets_file="$1" key value
-  for key in "${KEYS[@]}"; do
-    local old="[\"wireguard\"][\"proton\"][\"$key\"]"
-    value="$(sops decrypt --extract "$old" "$secrets_file" 2>/dev/null)" ||
-      fail "$old not found: nothing to migrate"
-    store "$secrets_file" "$(index mask "$key")" "$value"
-    sops unset "$secrets_file" "$old"
-    echo "[✔️] Removed $old"
-  done
 }
 
 provision() {
@@ -87,13 +72,6 @@ provision() {
 }
 
 case "${1:-}" in
-  --migrate)
-    (($# <= 2)) || usage
-    cd "$REPO_DIR"
-    secrets_file="${2:-secrets/beelink.yaml}"
-    [[ -f $secrets_file ]] || fail "$secrets_file not found"
-    migrate "$secrets_file"
-    ;;
   "" | -h | --help) usage ;;
   *)
     (($# == 2 || $# == 3)) || usage
