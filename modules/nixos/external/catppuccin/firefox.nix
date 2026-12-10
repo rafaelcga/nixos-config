@@ -141,7 +141,7 @@ in
            edge of the rounded tab */
         ${rule ''
           #tabbrowser-tabs[orient="horizontal"]
-            .tabbrowser-tab:not([image], [pinned], [busy], [crashed], [sharing], [pictureinpicture])
+            .tabbrowser-tab:not([image], [pendingicon], [pinned], [busy], [crashed], [sharing], [pictureinpicture])
             > .tab-stack
             > .tab-content'' { "padding-inline-start" = "calc(var(--tab-padding-inline) * 2)"; }}
         /* Print preview, behind the pages */
