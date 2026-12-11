@@ -73,5 +73,8 @@
 
     # Own nixpkgs on purpose: keeps cache.numtide.com hits
     iets.url = "github:numtide/iets";
+
+    # Latest release; own nixpkgs on purpose: keeps sonora.cachix.org hits
+    sonora.url = "github:sonorahq/sonora/stable";
   };
 }
