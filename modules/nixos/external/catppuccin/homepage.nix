@@ -68,6 +68,12 @@ let
       --color-logo-stop: ${rgb accent};
     }
 
+    /* The device's sans-serif and monospace (the system's, on NixOS) */
+    :root:root {
+      --font-sans: sans-serif;
+      --font-mono: monospace;
+    }
+
     [role="tab"][aria-selected="true"] {
       color: rgb(${rgb accent});
     }

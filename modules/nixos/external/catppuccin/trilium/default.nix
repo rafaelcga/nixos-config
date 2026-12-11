@@ -26,6 +26,8 @@ let
   # notes (CodeMirror). Per instance, not synced
   options = {
     theme = "catppuccin";
+    # The theme's fonts, not the font options'
+    overrideThemeFonts = "false";
     codeBlockThemeMatchesApp = "false";
     codeBlockTheme = "default:catppuccin-${flavor}";
     codeNoteThemeMatchesApp = "false";

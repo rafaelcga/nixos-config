@@ -16,7 +16,9 @@ its chrome and cell background take them from `:root` variables, not from the th
 Then every backdrop filter of the Next theme that saturates, without it: over grey,
 saturation does nothing; over Catppuccin's tinted neutrals, it paints menus vivid blue.
 
-Last, links and focus in the accent, and the style guide's selection (overlay 2, 25%).
+Last, links and focus in the accent, the style guide's selection (overlay 2, 25%),
+and the device's sans-serif and monospace (the system's, on NixOS) over Inter and
+JetBrains Mono.
 """
 
 import itertools
@@ -328,6 +330,8 @@ def main(stylesheets_dir, palette_json, flavor, accent, theme_base):
   --link-selection-outline-color: {accent_hex}85;
   --input-focus-outline-color: {accent_hex}91;
   --selection-background-color: {selection}40;
+  --main-font-family: sans-serif;
+  --monospace-font-family: monospace;
 }}""")
 
 

@@ -7,9 +7,19 @@
 let
   inherit (config.catppuccin) flavor accent;
   themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
-  accentCss = pkgs.writeText "jellyfin-accent.css" ''
+  overrides = pkgs.writeText "jellyfin-catppuccin-overrides.css" ''
     :root {
       --main-color: var(--${accent});
+    }
+
+    /* The device's sans-serif and monospace (the system's, on NixOS); doubled :root
+       outranks the per-language html rules */
+    html:root:root {
+      font-family: sans-serif;
+    }
+
+    .textarea-mono {
+      font-family: monospace;
     }
   '';
 
@@ -21,7 +31,7 @@ let
       echo '<BrandingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">'
       echo '  <LoginDisclaimer />'
       echo '  <CustomCss>'
-      cat ${themes}/theme.css ${themes}/catppuccin-${flavor}.css ${accentCss} \
+      cat ${themes}/theme.css ${themes}/catppuccin-${flavor}.css ${overrides} \
         | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
       echo '  </CustomCss>'
       echo '  <SplashscreenEnabled>false</SplashscreenEnabled>'

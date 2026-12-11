@@ -30,6 +30,17 @@ let
       --color-border-default: ${hex "surface1"};
       color-scheme: ${if palette.dark then "dark" else "light"};
     }
+
+    /* The device's sans-serif and monospace (the system's, on NixOS), over the WebUI's
+       and the base's (some !important) */
+    :root body,
+    :root body :not(pre, pre *) {
+      font-family: sans-serif !important;
+    }
+
+    :root pre {
+      font-family: monospace !important;
+    }
   '';
 in
 {
