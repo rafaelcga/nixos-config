@@ -36,7 +36,7 @@ in
       cosmic-store
     ];
 
-    # The settings daemon passes the interface font on to GTK; Qt (qtct) asks fontconfig
+    # Qt (qtct) asks fontconfig; GTK gets the fonts through dconf (below)
     modules.nixos.cosmic.toolkit = lib.mkIf fonts.enable (
       lib.mapAttrs
         (_: font: ''(family: "${font.family}", weight: Normal, stretch: Normal, style: Normal)'')
@@ -58,6 +58,13 @@ in
             name = "adw-gtk3-dark";
             package = pkgs.adw-gtk3;
           };
+        };
+
+        # GTK (and Flatpaks, through the settings portal) read these, which COSMIC only
+        # syncs when the font is changed in Settings
+        dconf.settings."org/gnome/desktop/interface" = lib.mkIf fonts.enable {
+          font-name = "${fonts.sansSerif.family} 12";
+          monospace-font-name = "${fonts.monospace.family} 12";
         };
 
         # Only on change: COSMIC reacts to each write
