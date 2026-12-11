@@ -1,5 +1,6 @@
 // Catppuccin for Telegram Desktop, rendered by default.nix: each palette colour's
-// name between at signs becomes its #rrggbb, and "accent" the configured accent.
+// name between at signs becomes its #rrggbb, "accent" the configured accent, and
+// accentOver, accentRipple, bubbleOut and bubbleOutSelected mixes default.nix computes.
 // Derived from github.com/catppuccin/telegram (MIT, (c) Catppuccin), last updated
 // June 2025; the keys Telegram added since are at the end.
 
@@ -45,67 +46,67 @@ ctpAccent: @accent@;
 
 // Theme variables
 
-windowActiveTextFg: ctpText; // online blue: fallback for active text like online status
+windowActiveTextFg: ctpAccent; // online blue: fallback for active text like online status
 windowBg: ctpBase; // white: fallback for background
-windowBgActive: ctpOverlay2; // bright blue: fallback for blue filled active areas
-windowBgOver: ctpSurface1; // light gray: fallback for background with mouse over
+windowBgActive: ctpAccent; // bright blue: fallback for blue filled active areas
+windowBgOver: ctpSurface0; // light gray: fallback for background with mouse over
 windowBgRipple: ctpSurface1; // darker gray: fallback for ripple effect
 windowBoldFg: ctpText; // dark gray: fallback for bold text
 windowBoldFgOver: ctpText; // dark gray: fallback for bold text with mouse over
 windowFg: ctpText; // black: fallback for text
-windowFgActive: ctpText; // white: fallback for text on active areas
+windowFgActive: ctpBase; // white: fallback for text on active areas
 windowFgOver: ctpText; // black: fallback for text with mouse over
-windowShadowFg: ctpBase; // black: fallback for shadow
-windowShadowFgFallback: ctpBase; // gray: fallback for shadow without opacity
+windowShadowFg: ctpCrust; // black: fallback for shadow
+windowShadowFgFallback: ctpMantle; // gray: fallback for shadow without opacity
 windowSubTextFg: ctpSubtext0; // gray: fallback for additional text
 windowSubTextFgOver: ctpSubtext1; // darker gray: fallback for additional text with mouse over
-scrollBarBg: ctpOverlay1Transparent; // default scroll bar current rectangle, the bar itself (like in chats list)
-scrollBarBgOver: ctpSurface2Transparent; // default scroll bar current rectangle with mouse over it
-scrollBg: ctpSurface2Transparent; // default scroll bar background
-scrollBgOver: ctpSurface2Transparent; // default scroll bar background with mouse over the scroll bar
+scrollBarBg: @overlay0@99; // default scroll bar current rectangle, the bar itself (like in chats list)
+scrollBarBgOver: @overlay1@cc; // default scroll bar current rectangle with mouse over it
+scrollBg: @surface1@4d; // default scroll bar background
+scrollBgOver: @surface1@80; // default scroll bar background with mouse over the scroll bar
 shadowFg: ctpCrustShadow; // most shadows (including opacity)
 menuBg: ctpBase; // default popup menu background
 menuBgOver: ctpSurface0; // default popup menu item background with mouse over
 menuBgRipple: ctpSurface1; // default popup menu item ripple effect
-menuFgDisabled: ctpSubtext0; // default popup menu item disabled text (like unavailable items in message field context menu)
-menuIconFg: ctpText; // default popup menu item icon (like main menu)
-menuIconFgOver: ctpSubtext0; // default popup menu item icon with mouse over
+menuFgDisabled: ctpOverlay0; // default popup menu item disabled text (like unavailable items in message field context menu)
+menuIconFg: ctpSubtext0; // default popup menu item icon (like main menu)
+menuIconFgOver: ctpText; // default popup menu item icon with mouse over
 menuSeparatorFg: ctpSurface0; // default popup menu separator (like in message field context menu)
 menuSubmenuArrowFg: ctpText; // default popup menu submenu arrow icon (like in message field context menu in case of RTL system language)
 activeButtonBg: ctpAccent; // default active button background
-activeButtonBgOver: ctpAccent; // default active button background with mouse over
-activeButtonBgRipple: ctpAccent; // default active button ripple effect
-activeButtonFg: ctpCrust; // default active button text
-activeButtonFgOver: ctpCrust; // default active button text with mouse over
-activeButtonSecondaryFg: ctpMantle; // default active button additional text (selected messages counter in forward / delete buttons)
-activeButtonSecondaryFgOver: ctpMantle; // default active button additional text with mouse over
-activeLineFg: ctpOverlay2; // default active line (like code input field bottom border when you log in and field is focused)
+activeButtonBgOver: @accentOver@; // default active button background with mouse over
+activeButtonBgRipple: @accentRipple@; // default active button ripple effect
+activeButtonFg: ctpBase; // default active button text
+activeButtonFgOver: ctpBase; // default active button text with mouse over
+activeButtonSecondaryFg: @base@cc; // default active button additional text (selected messages counter in forward / delete buttons)
+activeButtonSecondaryFgOver: @base@cc; // default active button additional text with mouse over
+activeLineFg: ctpAccent; // default active line (like code input field bottom border when you log in and field is focused)
 activeLineFgError: ctpRed; // default active line for error state (like code input field bottom border when you log in and you've entered incorrect code)
-attentionButtonBgOver: ctpSurface1Transparent; // default attention button background with mouse over
-attentionButtonBgRipple: ctpSurface1; // default attention button ripple effect
-attentionButtonFg: ctpText; // default attention button text (like confirm button on log out)
-attentionButtonFgOver: ctpText; // default attention button text with mouse over
+attentionButtonBgOver: @red@1f; // default attention button background with mouse over
+attentionButtonBgRipple: @red@33; // default attention button ripple effect
+attentionButtonFg: ctpRed; // default attention button text (like confirm button on log out)
+attentionButtonFgOver: ctpRed; // default attention button text with mouse over
 boxBg: ctpBase; // box background
 boxSearchBg: ctpBase; // box search field background (like in contacts box)
 boxTextFg: ctpText; // box text
 boxTextFgError: ctpRed; // rejecting box text (like when choosing username that is occupied)
-boxTextFgGood: ctpText; // accepted box text (like when choosing username that is not occupied)
+boxTextFgGood: ctpGreen; // accepted box text (like when choosing username that is not occupied)
 boxTitleAdditionalFg: ctpSubtext0; // box title additional text (like in create group box when you see chosen members count)
 boxTitleCloseFg: ctpText; // settings close icon and box search cancel icon (like in contacts box)
 boxTitleCloseFgOver: ctpText; // settings close icon and box search cancel icon (like in contacts box) with mouse over
 boxTitleFg: ctpText; // box title text
 cancelIconFg: ctpText; // default for settings close icon and box search cancel icon
 cancelIconFgOver: ctpText; // default for settings close icon and box search cancel icon with mouse over
-checkboxFg: ctpSubtext0; // default unchecked checkbox rounded rectangle (and also emoji category icons)
-lightButtonBg: ctpSurface0; // default light button background (like buttons in boxes)
+checkboxFg: ctpOverlay2; // default unchecked checkbox rounded rectangle (and also emoji category icons)
+lightButtonBg: windowBg; // default light button background (like buttons in boxes)
 lightButtonBgOver: ctpSurface0; // default light button background with mouse over
 lightButtonBgRipple: ctpSurface1; // default light button ripple effect
 lightButtonFg: ctpAccent; // default light button text
 lightButtonFgOver: lightButtonFg; // default light button text with mouse over
-sliderBgActive: ctpSurface1; // default slider active bar (like in Settings when you choose interface scale or custom notifications count)
-sliderBgInactive: ctpSurface0; // default slider not active bar (like in Settings when you choose interface scale or custom notifications count)
+sliderBgActive: ctpAccent; // default slider active bar (like in Settings when you choose interface scale or custom notifications count)
+sliderBgInactive: ctpSurface1; // default slider not active bar (like in Settings when you choose interface scale or custom notifications count)
 toastBg: ctpCrustTransparent; // toast notification background (like when you click on your t.me link when editing your username)
-toastFg: windowFgActive; // toast notification text (like when you click on your t.me link when editing your username)
+toastFg: ctpText; // toast notification text (like when you click on your t.me link when editing your username)
 botKbBg: ctpSurface0; // bot keyboard button background
 botKbDownBg: ctpSurface1; // bot keyboard button ripple effect
 callAnswerBg: ctpGreen; // phone call popup answer button background
@@ -115,7 +116,7 @@ callArrowFg: ctpBlue; // received phone call arrow (in calls list box)
 callArrowMissedFg: ctpRed; // missed phone call arrow (in calls list box)
 callBarBg: ctpGreen; // active phone call bar background
 callBarBgMuted: ctpRed; // phone call bar with muted mic background
-callBarFg: ctpCrust; // phone call bar text and icons
+callBarFg: ctpBase; // phone call bar text and icons
 callBarMuteRipple: ctpGreen; // active phone call bar mute and hangup button ripple effect
 callBg: ctpBaseTransparent; // phone call popup background
 callBgButton: ctpMantleTransparent; // phone call window control buttons bg
@@ -125,36 +126,36 @@ callHangupRipple: ctpPink; // phone call popup hangup button ripple effect
 callIconActiveRipple: ctpBlue; // phone call line busy cancel, muted mic and camera ripple effect
 callIconBg: ctpGreen; // phone call mute mic and camera button background
 callIconBgActive: ctpBlue; // phone call line busy cancel, muted mic and camera button background
-callIconFg: ctpCrust; // phone call popup answer, hangup and mute mic icon
-callIconFgActive: ctpCrust; // phone call line busy cancel, muted mic and camera icon
+callIconFg: ctpBase; // phone call popup answer, hangup and mute mic icon
+callIconFgActive: ctpBase; // phone call line busy cancel, muted mic and camera icon
 callMuteRipple: ctpRed; // phone call popup mute mic ripple effect
 callNameFg: windowFg; // phone call popup name text
 callStatusFg: windowSubTextFg; // phone call popup status text
 contactsBg: ctpBase; // contacts (and some other) box row background
 contactsBgOver: ctpSurface0; // contacts (and some other) box row background with mouse over
 contactsNameFg: windowFg; // contacts (and some other) box row name text
-contactsStatusFg: windowFg; // contacts (and some other) box row additional text (like last seen stamp)
-contactsStatusFgOnline: windowSubTextFg; // contacts (and some other) box row active additional text (like online status)
-contactsStatusFgOver: ctpOverlay0; // contacts (and some other) box row additional text (like last seen stamp) with mouse over
-dialogsBg: windowBg; // chat list background
+contactsStatusFg: windowSubTextFg; // contacts (and some other) box row additional text (like last seen stamp)
+contactsStatusFgOnline: ctpAccent; // contacts (and some other) box row active additional text (like online status)
+contactsStatusFgOver: windowSubTextFgOver; // contacts (and some other) box row additional text (like last seen stamp) with mouse over
+dialogsBg: ctpMantle; // chat list background
 dialogsBgActive: ctpSurface1; // chat list background for current (active) chat
 dialogsBgOver: ctpSurface0; // chat list background with mouse over
 dialogsChatIconFg: windowFg; // chat list group or channel icon
-dialogsChatIconFgActive: windowFgActive; // chat list group or channel icon for current (active) chat
+dialogsChatIconFgActive: windowFg; // chat list group or channel icon for current (active) chat
 dialogsChatIconFgOver: windowBoldFgOver; // chat list group or channel icon with mouse over
 dialogsDateFg: windowSubTextFg; // chat list date text
 dialogsDateFgActive: windowSubTextFg; // chat list date text for current (active) chat
 dialogsDateFgOver: windowSubTextFg; // chat list date text with mouse over
-dialogsDraftFg: windowFg; // chat list draft label
-dialogsDraftFgActive: windowFg; // chat list draft label for current (active) chat
-dialogsDraftFgOver: windowFg; // chat list draft label with mouse over
+dialogsDraftFg: ctpRed; // chat list draft label
+dialogsDraftFgActive: ctpRed; // chat list draft label for current (active) chat
+dialogsDraftFgOver: ctpRed; // chat list draft label with mouse over
 dialogsMenuIconFg: menuIconFg; // main menu and lock telegram icon
 dialogsMenuIconFgOver: menuIconFgOver; // main menu and lock telegram icon with mouse over
 dialogsNameFg: windowFg; // chat list name text
-dialogsNameFgActive: windowFgActive; // chat list name text for current (active) chat
+dialogsNameFgActive: windowFg; // chat list name text for current (active) chat
 dialogsNameFgOver: windowBoldFgOver; // chat list name text with mouse over
-dialogsOnlineBadgeFg: windowFg; // chat list online status
-dialogsOnlineBadgeFgActive: windowFg; // chat list online status for current (active) chat
+dialogsOnlineBadgeFg: ctpGreen; // chat list online status
+dialogsOnlineBadgeFgActive: ctpGreen; // chat list online status for current (active) chat
 dialogsRippleBg: ctpSurface1; // chat list background ripple effect
 dialogsRippleBgActive: ctpSurface2; // chat list background ripple effect for current (active) chat
 dialogsSendingIconFg: windowFg; // chat list sending message icon (clock)
@@ -163,35 +164,35 @@ dialogsSendingIconFgOver: windowFg; // chat list sending message icon (clock) wi
 dialogsSentIconFg: ctpAccent; // chat list sent message tick / double tick icon
 dialogsSentIconFgActive: ctpAccent; // chat list sent message tick / double tick icon for current (active) chat
 dialogsSentIconFgOver: ctpAccent; // chat list sent message tick / double tick icon with mouse over
-dialogsTextFg: windowFg; // chat list message text
-dialogsTextFgActive: windowFgActive; // chat list message text for current (active) chat
-dialogsTextFgOver: windowFg; // chat list message text with mouse over
-dialogsTextFgService: windowFg; // chat list group sender name text (or media message type text)
-dialogsTextFgServiceActive: windowFg; // chat list group sender name text for current (active) chat
-dialogsTextFgServiceOver: windowFg; // chat list group sender name text with mouse over
+dialogsTextFg: windowSubTextFg; // chat list message text
+dialogsTextFgActive: windowSubTextFgOver; // chat list message text for current (active) chat
+dialogsTextFgOver: windowSubTextFg; // chat list message text with mouse over
+dialogsTextFgService: ctpAccent; // chat list group sender name text (or media message type text)
+dialogsTextFgServiceActive: ctpAccent; // chat list group sender name text for current (active) chat
+dialogsTextFgServiceOver: ctpAccent; // chat list group sender name text with mouse over
 dialogsUnreadBg: ctpAccent; // chat list unread badge background for not muted chat
 dialogsUnreadBgActive: ctpAccent; // chat list unread badge background for not muted chat for current (active) chat
-dialogsUnreadBgMuted: ctpText; // chat list unread badge background for muted chat
-dialogsUnreadBgMutedActive: ctpText; // chat list unread badge background for muted chat for current (active) chat
-dialogsUnreadBgMutedOver: ctpText; // chat list unread badge background for muted chat with mouse over
+dialogsUnreadBgMuted: ctpOverlay1; // chat list unread badge background for muted chat
+dialogsUnreadBgMutedActive: ctpOverlay1; // chat list unread badge background for muted chat for current (active) chat
+dialogsUnreadBgMutedOver: ctpOverlay1; // chat list unread badge background for muted chat with mouse over
 dialogsUnreadBgOver: ctpAccent; // chat list unread badge background for not muted chat with mouse over
-dialogsUnreadFg: ctpCrust; // chat list unread badge text
-dialogsUnreadFgActive: ctpCrust; // chat list unread badge text for current (active) chat
-dialogsUnreadFgOver: ctpCrust; // chat list unread badge text with mouse over
+dialogsUnreadFg: ctpBase; // chat list unread badge text
+dialogsUnreadFgActive: ctpBase; // chat list unread badge text for current (active) chat
+dialogsUnreadFgOver: ctpBase; // chat list unread badge text with mouse over
 dialogsVerifiedIconBg: ctpAccent; // chat list verified icon background
 dialogsVerifiedIconBgActive: ctpAccent; // chat list verified icon background for current (active) chat
 dialogsVerifiedIconBgOver: ctpAccent; // chat list verified icon background with mouse over
-dialogsVerifiedIconFg: ctpCrust; // chat list verified icon check
-dialogsVerifiedIconFgActive: ctpCrust; // chat list verified icon check for current (active) chat
-dialogsVerifiedIconFgOver: ctpCrust; // chat list verified icon check with mouse over
-emojiIconFg: windowFg; // emoji category icon
+dialogsVerifiedIconFg: ctpBase; // chat list verified icon check
+dialogsVerifiedIconFgActive: ctpBase; // chat list verified icon check for current (active) chat
+dialogsVerifiedIconFgOver: ctpBase; // chat list verified icon check with mouse over
+emojiIconFg: ctpOverlay1; // emoji category icon
 emojiPanBg: windowBg; // emoji panel background
-emojiPanCategories: windowBg; // emoji panel categories background
+emojiPanCategories: ctpMantle; // emoji panel categories background
 emojiPanHeaderBg: windowBg; // emoji panel section header background
-emojiPanHeaderFg: windowFg; // emoji panel section header text
+emojiPanHeaderFg: ctpSubtext0; // emoji panel section header text
 filterInputActiveBg: windowBg; // default rounded input field active background (like in chats list search field when field is focused)
-filterInputBorderFg: windowBg; // default rounded input field border (like in chats list search field when field is focused)
-filterInputInactiveBg: windowBg; // default rounded input field background (like in chats list search field when field is inactive)
+filterInputBorderFg: ctpAccent; // default rounded input field border (like in chats list search field when field is focused)
+filterInputInactiveBg: ctpSurface0; // default rounded input field background (like in chats list search field when field is inactive)
 groupCallActiveFg: windowFg; // group call active controls text
 groupCallBg: windowBg; // group call popup background
 groupCallForceMuted1: ctpRed; // group call force muted button color 1
@@ -200,7 +201,7 @@ groupCallForceMuted3: ctpRed; // group call force muted button color 3
 groupCallForceMutedBar1: ctpRed; // group call force muted top bar color 1
 groupCallForceMutedBar2: ctpRed; // group call force muted top bar color 2
 groupCallForceMutedBar3: ctpRed; // group call force muted top bar color 3
-groupCallIconFg: ctpCrust; // group call mute / settings / leave icon
+groupCallIconFg: ctpBase; // group call mute / settings / leave icon
 groupCallLeaveBg: ctpRed; // group call leave button background
 groupCallLeaveBgRipple: ctpPink; // group call leave button ripple effect
 groupCallLive1: ctpBlue; // group call live button color 1
@@ -236,8 +237,8 @@ historyComposeButtonBgOver: ctpSurface0; // unblock / join channel / mute channe
 historyComposeButtonBgRipple: ctpSurface1; // unblock / join channel / mute channel button ripple effect
 historyComposeIconFg: menuIconFg; // history compose area icon (like emoji, attach, bot command..)
 historyComposeIconFgOver: menuIconFgOver; // history compose area icon with mouse over
-historyFileInIconFg: ctpCrust; // inbox file without thumbnail (like audio file) download arrow icon
-historyFileInIconFgSelected: ctpCrust; // inbox selected file without thumbnail (like audio file) download arrow icon
+historyFileInIconFg: ctpBase; // inbox file without thumbnail (like audio file) download arrow icon
+historyFileInIconFgSelected: ctpBase; // inbox selected file without thumbnail (like audio file) download arrow icon
 historyFileInRadialFg: windowFg; // inbox file without thumbnail (like audio file) radial download animation line
 historyFileInRadialFgSelected: windowFg; // inbox selected file without thumbnail (like audio file) radial download animation line
 historyFileNameInFg: windowFg; // inbox media filename text
@@ -253,8 +254,8 @@ historyFileThumbIconFgSelected: windowFg; // selected file with thumbnail (or ph
 historyFileThumbRadialFg: windowFg; // file with thumbnail (or photo / video) radial download animation line
 historyFileThumbRadialFgSelected: windowFg; // selected file with thumbnail (or photo / video) radial download animation line
 historyForwardChooseBg: ctpCrustTransparent; // forwarding messages in a large window size "choose recipient" background
-historyForwardChooseFg: windowFgActive; // forwarding messages in a large window size "choose recipient" text
-historyIconFgInverted: windowFgActive; // media message tick / double tick icon (like in sent photo)
+historyForwardChooseFg: ctpText; // forwarding messages in a large window size "choose recipient" text
+historyIconFgInverted: ctpText; // media message tick / double tick icon (like in sent photo)
 historyLinkInFg: ctpBlue; // inbox message link
 historyLinkInFgSelected: ctpSky; // inbox message link in a selected text or message
 historyLinkOutFg: historyLinkInFg; // outbox message link
@@ -295,7 +296,7 @@ historyPeer8UserpicBg2: ctpPeach; // the second orange userpic background
 historyPeer8UserpicBg: ctpPeach; // orange userpic background
 historyPeerSavedMessagesBg2: ctpAccent; // the second saved messages userpic background
 historyPeerSavedMessagesBg: ctpAccent; // saved messages userpic background
-historyPeerUserpicFg: ctpCrust; // default userpic initials
+historyPeerUserpicFg: ctpBase; // default userpic initials
 historyPinnedBg: ctpMantle; // pinned message area background
 historyReplyBg: windowBg; // reply / forward / edit message area background
 historyReplyCancelFg: windowFg; // reply / forward / edit message cancel button
@@ -305,8 +306,8 @@ historyScrollBarBg: scrollBarBg; // scroll bar current rectangle, the bar itself
 historyScrollBarBgOver: scrollBarBgOver; // scroll bar current rectangle with mouse over it in the chat view (adjusted)
 historyScrollBg: scrollBg; // scroll bar background (adjusted)
 historyScrollBgOver: scrollBgOver; // scroll bar background with mouse over the scroll bar (adjusted)
-historySendIconFg: windowFg; // send message icon
-historySendIconFgOver: windowFg; // send message icon with mouse over
+historySendIconFg: ctpAccent; // send message icon
+historySendIconFgOver: ctpAccent; // send message icon with mouse over
 historySendingInIconFg: windowSubTextFg; // inbox sending message icon (clock) (like in sent messages to yourself or in sent messages to a channel)
 historySendingInvertedIconFg: windowSubTextFg; // media sending message icon (clock) (like in sent photo)
 historySendingOutIconFg: windowSubTextFg; // outbox sending message icon (clock)
@@ -322,13 +323,13 @@ historyToDownFgOver: menuIconFgOver; // arrow button icon with mouse over
 historyToDownShadow: ctpCrustTransparent; // arrow button shadow
 historyUnreadBarBg: ctpSurface0; // new unread messages bar background
 historyUnreadBarBorder: shadowFg; // new unread messages bar shadow
-historyUnreadBarFg: ctpOverlay2; // new unread messages bar text
+historyUnreadBarFg: ctpAccent; // new unread messages bar text
 historyVideoMessageProgressFg: windowFg; // radial playback progress in round video messages
 imageBg: ctpCrust; // image background fallback (when photo size is less than minimum allowed)
 imageBgTransparent: windowBg; // image background when displaying an image with opacity where no opacity is needed
 importantTooltipBg: toastBg; // group call important tooltip background color
 importantTooltipFg: toastFg; // group call important tooltip text color
-importantTooltipFgLink: ctpAccent; // group call important tooltip text link color
+importantTooltipFgLink: ctpBlue; // group call important tooltip text link color
 inputBorderFg: ctpOverlay0; // default input field bottom border (like in code input field when you log in and field is not focused)
 introBg: windowBg; // login background
 introCoverBottomBg: ctpSurface2; // intro gradient bottom (to)
@@ -342,9 +343,9 @@ introDescriptionFg: windowFg; // login description text
 introTitleFg: windowFg; // login title text
 layerBg: ctpCrustTransparent; // box and main menu background layer fade
 mainMenuBg: windowBg; // main menu background
-mainMenuCloudBg: ctpSurface2; // main menu top cover saved messages /archive button background
+mainMenuCloudBg: ctpAccent; // main menu top cover saved messages /archive button background
 mainMenuCloudFg: activeButtonFg; // main menu top cover saved messages /archive button icon
-mainMenuCoverBg: ctpSurface2; // main menu top cover background
+mainMenuCoverBg: ctpMantle; // main menu top cover background
 mediaInFg: windowFg; // inbox media message status text (like in file that is being downloaded)
 mediaInFgSelected: windowFg; // inbox selected media message status text (like in file that is being downloaded)
 mediaOutFg: windowFg; // outbox media message status text (like in file that is being downloaded)
@@ -355,9 +356,9 @@ mediaPlayerDisabledFg: windowSubTextFg; // audio file player loading progress (w
 mediaPlayerInactiveFg: sliderBgInactive; // audio file player playback progress upcoming (not played yet) part with mouse over
 mediaviewBg: ctpBaseTransparent; // Media Viewer background
 mediaviewCaptionBg: ctpCrustTransparent; // caption text background (when viewing photo with caption)
-mediaviewCaptionFg: windowFgActive; // caption text
+mediaviewCaptionFg: ctpText; // caption text
 mediaviewControlBg: ctpCrustTransparent; // controls background (like next photo / previous photo)
-mediaviewControlFg: windowFgActive; // controls icon (like next photo / previous photo)
+mediaviewControlFg: ctpText; // controls icon (like next photo / previous photo)
 mediaviewFileBg: windowBg; // file rectangle background (when you view a png file in Media Viewer and go to a previous, not loaded yet, file)
 mediaviewFileBlueCornerFg: ctpBlue; // blue file thumbnail placeholder corner in file rectangle (for a file without thumbnail, like .dmg)
 mediaviewFileExtFg: activeButtonFg; // file extension text in file thumbnail placeholder in file rectangle
@@ -369,7 +370,7 @@ mediaviewFileYellowCornerFg: ctpYellow; // yellow file thumbnail placeholder cor
 mediaviewMenuBg: ctpSurface0; // context menu in Media Viewer background
 mediaviewMenuBgOver: ctpSurface1; // context menu item background with mouse over
 mediaviewMenuBgRipple: ctpSurface2; // context menu item ripple effect
-mediaviewMenuFg: windowFgActive; // context menu item text
+mediaviewMenuFg: ctpText; // context menu item text
 mediaviewPlaybackActive: ctpOverlay1; // video playback progress already played part
 mediaviewPlaybackActiveOver: ctpOverlay2; // video playback progress already played part with mouse over
 mediaviewPlaybackIconFg: mediaviewPlaybackActive; // video playback controls icon
@@ -380,17 +381,17 @@ mediaviewPlaybackProgressFg: windowFg; // video playback progress text
 mediaviewSaveMsgBg: toastBg; // save to file toast message background in Media Viewer
 mediaviewSaveMsgFg: toastFg; // save to file toast message text
 mediaviewTextLinkFg: ctpBlue; // caption text link
-mediaviewTransparentBg: ctpRosewater; // transparent filling part (when viewing a transparent .png file in Media Viewer)
-mediaviewTransparentFg: ctpMauve; // another transparent filling part
+mediaviewTransparentBg: ctpSurface0; // transparent filling part (when viewing a transparent .png file in Media Viewer)
+mediaviewTransparentFg: ctpSurface1; // another transparent filling part
 mediaviewVideoBg: imageBg; // Media Viewer background when viewing a video in full screen
 membersAboutLimitFg: windowFg; // text in channel members box about the limit (max 200 last members are shown)
-msgBotKbIconFg: windowFgActive; // bot inline keyboard button icon in the top-right corner (like in @vote bot when a poll is ready to be shared)
+msgBotKbIconFg: ctpText; // bot inline keyboard button icon in the top-right corner (like in @vote bot when a poll is ready to be shared)
 msgBotKbOverBgAdd: ctpSurface1; // this is painted over a bot inline keyboard button (which has msgServiceBg background) when mouse is over that button
 msgBotKbRippleBg: ctpSurface2; // bot inline keyboard button ripple effect
 msgDateImgBg: ctpCrustTransparent; // media message time bubble background (like time bubble in a sent photo) or file with thumbnail download icon circle background
 msgDateImgBgOver: ctpCrustTransparent; // media message download icon circle background with mouse over (like file with thumbnail download icon)
 msgDateImgBgSelected: ctpSurface1Transparent; // selected media message time bubble background
-msgDateImgFg: windowFgActive; // media message time text (like time text in a sent photo)
+msgDateImgFg: ctpText; // media message time text (like time text in a sent photo)
 msgFile1Bg: ctpBlue; // blue shared links / files without image square thumbnail
 msgFile1BgDark: ctpBlue; // blue shared files without image download circle background
 msgFile1BgOver: ctpBlue; // blue shared files without image download circle background with mouse over
@@ -410,13 +411,13 @@ msgFile4BgSelected: ctpYellow; // yellow shared files without image download cir
 msgFileInBg: ctpSky; // inbox audio file download circle background
 msgFileInBgOver: ctpSky; // inbox audio file download circle background with mouse over
 msgFileInBgSelected: ctpSky; // inbox selected audio file download circle background
-msgFileOutBg: ctpTeal; // outbox audio file download circle background
-msgFileOutBgSelected: ctpTeal; // outbox selected audio file download circle background
+msgFileOutBg: ctpAccent; // outbox audio file download circle background
+msgFileOutBgSelected: ctpAccent; // outbox selected audio file download circle background
 msgFileThumbLinkInFg: lightButtonFg; // inbox media file message with thumbnail download / open with button text
 msgFileThumbLinkInFgSelected: lightButtonFgOver; // inbox selected media file message with thumbnail download / open with button text
 msgFileThumbLinkOutFg: windowFg; // outbox media file message with thumbnail download / open with button text
 msgFileThumbLinkOutFgSelected: windowFg; // outbox selected media file message with thumbnail download / open with button text
-msgImgReplyBarColor: windowFgActive; // sticker message reply outline
+msgImgReplyBarColor: ctpText; // sticker message reply outline
 msgInBg: ctpSurface0; // inbox message background
 msgInBgSelected: ctpSurface1; // inbox selected message background (and background of selected text in those messages)
 msgInDateFg: windowSubTextFg; // inbox message time text
@@ -429,8 +430,8 @@ msgInServiceFg: windowActiveTextFg; // inbox message information text (like info
 msgInServiceFgSelected: windowActiveTextFg; // inbox selected message information text (like information about a forwarded message original sender)
 msgInShadow: ctpCrustShadow; // inbox message shadow (below the bubble)
 msgInShadowSelected: ctpCrustShadow; // inbox selected message shadow (below the bubble)
-msgOutBg: msgInBg; // outbox message background
-msgOutBgSelected: msgInBgSelected; // outbox selected message background (and background of selected text in those messages)
+msgOutBg: @bubbleOut@; // outbox message background
+msgOutBgSelected: @bubbleOutSelected@; // outbox selected message background (and background of selected text in those messages)
 msgOutDateFg: msgInDateFg; // outbox message time text
 msgOutDateFgSelected: msgInDateFgSelected; // outbox selected message time text
 msgOutMonoFg: msgInMonoFg; // outbox message monospace text
@@ -441,11 +442,11 @@ msgOutServiceFg: msgInServiceFg; // outbox message information text (like inform
 msgOutServiceFgSelected: msgInServiceFgSelected; // outbox message information text (like information about a forwarded message original sender)
 msgOutShadow: msgInShadow; // outbox message shadow (below the bubble)
 msgOutShadowSelected: msgInShadowSelected; // outbox selected message shadow (below the bubble)
-msgSelectOverlay: ctpOverlay2Transparent; // overlay which is filling the media parts of selected messages (like in selected photo message)
+msgSelectOverlay: @overlay2@4c; // overlay which is filling the media parts of selected messages (like in selected photo message)
 msgServiceBg: ctpSurface0Transparent; // service message background (like in a service message about group title being changed) (adjusted)
 msgServiceBgSelected: ctpSurface1; // service message selected text background (like in a service message about group title being changed) (adjusted)
-msgServiceFg: windowFgActive; // service message text (like date dividers or service message about the group title being changed)
-msgStickerOverlay: ctpOverlay2Transparent; // overlay which is filling the selected sticker message
+msgServiceFg: ctpText; // service message text (like date dividers or service message about the group title being changed)
+msgStickerOverlay: @overlay2@4c; // overlay which is filling the selected sticker message
 msgWaveformInActive: ctpAccent; // inbox voice message active waveform lines (like played part of currently playing voice message)
 msgWaveformInActiveSelected: ctpAccent; // inbox selected voice message active waveform lines (like played part of currently playing voice message)
 msgWaveformInInactive: ctpOverlay0; // inbox voice message inactive waveform lines (like upcoming part of currently playing voice message)
@@ -463,29 +464,29 @@ notificationsBoxMonitorFg: windowFg; // custom notifications settings box monito
 notificationsBoxScreenBg: dialogsBgActive; // custom notifications settings box monitor screen background
 overviewCheckBg: ctpCrustTransparent; // shared files / links checkbox background for not selected rows when some rows are selected
 overviewCheckBorder: windowFg; // shared media round checkbox border
-overviewCheckFgActive: ctpCrust; // shared files / links checkbox icon for selected rows
-overviewPhotoSelectOverlay: ctpOverlay2Transparent; // shared photos / videos / links fill for selected rows
+overviewCheckFgActive: ctpBase; // shared files / links checkbox icon for selected rows
+overviewPhotoSelectOverlay: @overlay2@4c; // shared photos / videos / links fill for selected rows
 photoCropFadeBg: layerBg; // avatar crop box fade background (when choosing a new photo in Settings or for a group)
 photoCropPointFg: ctpRosewaterTransparent; // avatar crop box corner rectangles (when choosing a new photo in Settings or for a group)
-placeholderFg: ctpSubtext0; // default input field placeholder when field is not focused (like in phone input field when you log in)
-placeholderFgActive: ctpSubtext1; // default input field placeholder when field is focused
+placeholderFg: ctpOverlay1; // default input field placeholder when field is not focused (like in phone input field when you log in)
+placeholderFgActive: ctpOverlay0; // default input field placeholder when field is focused
 profileAdminStartFg: ctpAccent; // group members list admin star icon
 profileStatusFgOver: windowSubTextFg; // group members list in group profile user last seen text with mouse over
 profileVerifiedCheckBg: ctpAccent; // profile verified check icon background
-profileVerifiedCheckFg: ctpCrust; // profile verified check icon tick
+profileVerifiedCheckFg: ctpBase; // profile verified check icon tick
 radialBg: ctpCrustTransparent; // default radial loader background (like in Media Viewer when loading a photo)
-radialFg: windowFgActive; // default radial loader line (like in Media Viewer when loading a photo)
+radialFg: ctpText; // default radial loader line (like in Media Viewer when loading a photo)
 searchedBarBg: ctpSurface0; // search results bar background (in chats list, contacts box..)
 searchedBarFg: windowFg; // search results bar text (in chats list, contacts box..)
-sideBarBadgeBg: ctpOverlay2; // filters side bar badge background
+sideBarBadgeBg: ctpAccent; // filters side bar badge background
 sideBarBadgeBgMuted: ctpOverlay1; // filters side bar unimportant badge background
-sideBarBg: ctpMantle; // filters side bar background
+sideBarBg: ctpCrust; // filters side bar background
 sideBarBgActive: ctpSurface0; // filters side bar active background
-sideBarBgRipple: ctpBase; // filters side bar ripple effect
+sideBarBgRipple: ctpSurface1; // filters side bar ripple effect
 sideBarIconFg: windowFg; // filters side bar icon
-sideBarIconFgActive: windowFg; // filters side bar active item icon
+sideBarIconFgActive: ctpAccent; // filters side bar active item icon
 sideBarTextFg: windowFg; // filters side bar text
-sideBarTextFgActive: windowFg; // filters side bar active item text
+sideBarTextFgActive: ctpAccent; // filters side bar active item text
 slideFadeOutBg: ctpCrustTransparent; // slide animation (chat to profile) fade out filling
 slideFadeOutShadowFg: windowShadowFg; // slide animation (chat to profile) fade out right section shadow
 smallCloseIconFg: ctpSubtext0; // small X icon (like in Show all sessions box to the right for sessions termination)
@@ -493,42 +494,42 @@ smallCloseIconFgOver: ctpSubtext1; // small X icon with mouse over
 statisticsChartActive: ctpSurface2Transparent; // sides in footer of statistic charts
 statisticsChartInactive: ctpSurface0Transparent; // inactive area in footer of statistic charts
 stickerPanDeleteBg: ctpCrustTransparent; // delete X button background for custom sent stickers in stickers panel (legacy)
-stickerPanDeleteFg: windowFgActive; // delete X button icon for custom sent stickers in stickers panel (legacy)
+stickerPanDeleteFg: ctpText; // delete X button icon for custom sent stickers in stickers panel (legacy)
 stickerPreviewBg: ctpCrustTransparent; // sticker and GIF preview background (when you press and hold on a sticker)
-titleBg: ctpSurface0; // custom window title background when window is inactive
+titleBg: ctpMantle; // custom window title background when window is inactive
 titleBgActive: titleBg; // custom window title background when window is active
 titleButtonBg: titleBg; // custom window title minimize/maximize/restore button background when window is inactive (Windows only)
 titleButtonBgActive: titleButtonBg; // custom window title minimize/maximize/restore button background when window is active (Windows only)
-titleButtonBgActiveOver: ctpSurface1; // custom window title minimize/maximize/restore button background with mouse over when window is active (Windows only)
-titleButtonBgOver: ctpSurface1; // custom window title minimize/maximize/restore button background with mouse over when window is inactive (Windows only)
+titleButtonBgActiveOver: ctpSurface0; // custom window title minimize/maximize/restore button background with mouse over when window is active (Windows only)
+titleButtonBgOver: ctpSurface0; // custom window title minimize/maximize/restore button background with mouse over when window is inactive (Windows only)
 titleButtonCloseBg: titleButtonBg; // custom window title close button background when window is inactive (Windows only)
 titleButtonCloseBgActive: titleButtonCloseBg; // custom window title close button background when window is active (Windows only)
-titleButtonCloseBgActiveOver: ctpSurface2; // custom window title close button background with mouse over when window is active (Windows only)
-titleButtonCloseBgOver: ctpSurface2; // custom window title close button background with mouse over when window is inactive (Windows only)
-titleButtonCloseFg: ctpOverlay1; // custom window title close button icon when window is inactive (Windows only)
+titleButtonCloseBgActiveOver: ctpRed; // custom window title close button background with mouse over when window is active (Windows only)
+titleButtonCloseBgOver: ctpRed; // custom window title close button background with mouse over when window is inactive (Windows only)
+titleButtonCloseFg: ctpText; // custom window title close button icon when window is inactive (Windows only)
 titleButtonCloseFgActive: ctpText; // custom window title close button icon when window is active (Windows only)
-titleButtonCloseFgActiveOver: ctpText; // custom window title close button icon with mouse over when window is active (Windows only)
-titleButtonCloseFgOver: ctpText; // custom window title close button icon with mouse over when window is inactive (Windows only)
+titleButtonCloseFgActiveOver: ctpBase; // custom window title close button icon with mouse over when window is active (Windows only)
+titleButtonCloseFgOver: ctpBase; // custom window title close button icon with mouse over when window is inactive (Windows only)
 titleButtonFg: ctpText; // custom window title minimize/maximize/restore button icon when window is inactive (Windows only)
 titleButtonFgActive: ctpText; // custom window title minimize/maximize/restore button icon when window is active (Windows only)
 titleButtonFgActiveOver: ctpText; // custom window title minimize/maximize/restore button icon with mouse over when window is active (Windows only)
 titleButtonFgOver: ctpText; // custom window title minimize/maximize/restore button icon with mouse over when window is inactive (Windows only)
-titleFg: windowFg; // custom window title text when window is inactive (macOS only)
+titleFg: ctpSubtext0; // custom window title text when window is inactive (macOS only)
 titleFgActive: windowFg; // custom window title text when window is active (macOS only)
 titleShadow: ctpCrustTransparent; // one pixel line shadow at the bottom of custom window title
 tooltipBg: ctpSurface0; // tooltip background (like when you put mouse over the message timestamp and wait)
 tooltipBorderFg: ctpSurface1; // tooltip border
 tooltipFg: ctpSubtext1; // tooltip text
 topBarBg: ctpBase; // top bar background (in chat view, media overview..)
-trayCounterBg: ctpGreen; // tray icon counter background
-trayCounterBgMacInvert: ctpGreen; // tray icon counter background when tray icon is pressed or when dark theme of macOS is used (macOS only)
-trayCounterBgMute: ctpBlue; // tray icon counter background if all unread messages are muted
-trayCounterFg: ctpCrust; // tray icon counter text
-trayCounterFgMacInvert: ctpCrust; // tray icon counter text when tray icon is pressed or when dark theme of macOS is used (macOS only)
+trayCounterBg: ctpAccent; // tray icon counter background
+trayCounterBgMacInvert: ctpAccent; // tray icon counter background when tray icon is pressed or when dark theme of macOS is used (macOS only)
+trayCounterBgMute: ctpOverlay1; // tray icon counter background if all unread messages are muted
+trayCounterFg: ctpBase; // tray icon counter text
+trayCounterFgMacInvert: ctpBase; // tray icon counter text when tray icon is pressed or when dark theme of macOS is used (macOS only)
 videoPlayIconBg: ctpCrustTransparent; // other video play icon background (like when a link to a vimeo video with a webpage preview is sent)
 videoPlayIconFg: ctpRosewater; // other video play icon arrow (like when a link to a vimeo video with a webpage preview is sent)
 youtubePlayIconBg: ctpAccent; // youtube play icon background (when a link to a youtube video with a webpage preview is sent)
-youtubePlayIconFg: ctpCrust; // youtube play icon arrow (when a link to a youtube video with a webpage preview is sent)
+youtubePlayIconFg: ctpBase; // youtube play icon arrow (when a link to a youtube video with a webpage preview is sent)
 
 // Keys Telegram added after the port (June 2025), which would keep their
 // light-theme defaults
@@ -554,22 +555,22 @@ mediaviewPipPlaybackInactive: @text@26; // picture-in-picture unplayed part
 mediaviewPlaybackIconRipple: @text@14; // media viewer playback icon ripple
 outdateSoonBg: ctpPeach; // "update soon" bar background
 outdatedBg: ctpRed; // "outdated" bar background
-outdatedFg: ctpCrust; // "outdated" bar text
+outdatedFg: ctpBase; // "outdated" bar text
 paymentsTipActive: ctpGreen; // selected payment tip
 photoEditorItemBaseHandleFg: ctpSky; // photo editor item handles
 premiumButtonBg1: ctpBlue; // premium button gradient start
 premiumButtonBg2: ctpMauve; // premium button gradient middle
 premiumButtonBg3: ctpPink; // premium button gradient end
-premiumButtonFg: ctpCrust; // premium button text
+premiumButtonFg: ctpBase; // premium button text
 premiumIconBg1: ctpPeach; // premium icon gradient start
 premiumIconBg2: ctpRed; // premium icon gradient middle
 premiumIconBg3: ctpGreen; // premium icon gradient end
 rankAdminFg: ctpGreen; // admin rank text
 rankOwnerFg: ctpMauve; // owner rank text
 searchedTextCurrentMatchBg: ctpPeach; // current in-chat search match background
-searchedTextCurrentMatchFg: ctpCrust; // current in-chat search match text
+searchedTextCurrentMatchFg: ctpBase; // current in-chat search match text
 searchedTextMatchBg: ctpYellow; // in-chat search match background
-searchedTextMatchFg: ctpCrust; // in-chat search match text
+searchedTextMatchFg: ctpBase; // in-chat search match text
 secretChatFg: ctpGreen; // secret chat lock and title
 settingsIconBg1: ctpRed; // settings icon backgrounds
 settingsIconBg2: ctpGreen;
@@ -579,8 +580,8 @@ settingsIconBg5: ctpLavender;
 settingsIconBg6: ctpMauve;
 settingsIconBg8: ctpPeach;
 settingsIconBgArchive: ctpOverlay1;
-settingsIconFg: ctpCrust; // settings icon glyphs
-sideBarBadgeFg: ctpCrust; // filters side bar badge text
+settingsIconFg: ctpBase; // settings icon glyphs
+sideBarBadgeFg: ctpBase; // filters side bar badge text
 songCoverOverlayFg: @crust@66; // song cover overlay
 statisticsChartLineBlue: ctpBlue; // statistics chart lines
 statisticsChartLineCyan: ctpSky;
