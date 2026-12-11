@@ -83,10 +83,10 @@ jobs:
       - name: Build and test flake
         id: build
         run: |
-          # Two plain evals: iets runs them natively (`--apply` falls back to Nix,
-          # ~4x slower) and the second reuses the first's work
+          # Plain evals run natively in iets (`--apply` falls back to Nix, ~4x
+          # slower). It writes no .drv, so the build takes the attribute and
+          # reuses this eval from its cache
           system=".#nixosConfigurations.$HOST.config.system.build.toplevel"
-          drv=$(nix eval --raw "$system.drvPath")
           out=$(nix eval --raw "$system.outPath")
           echo "out=$out" >>"$GITHUB_OUTPUT"
 
@@ -96,7 +96,7 @@ jobs:
             exit 0
           fi
 
-          nix build -L "$drv^*"
+          nix build -L "$system"
 
       # Writes this host's section of the package diff comment (see report-changes)
       - name: Diff closure against base branch
