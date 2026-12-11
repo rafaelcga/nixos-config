@@ -31,13 +31,13 @@ in
     monospace = {
       family = lib.mkOption {
         type = lib.types.str;
-        default = "CommitMono Nerd Font";
+        default = "MonaspiceNe Nerd Font";
         description = "Monospace font";
       };
 
       package = lib.mkOption {
         type = lib.types.package;
-        default = pkgs.nerd-fonts.commit-mono;
+        default = pkgs.nerd-fonts.monaspace;
         description = "Monospace font's package";
       };
     };
