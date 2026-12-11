@@ -7,13 +7,13 @@
 }:
 let
   cfg = config.modules.home-manager.zed-editor;
-  font = osConfig.modules.nixos.fonts.monospace;
+  inherit (osConfig.modules.nixos) fonts;
 
   userSettings = {
     # UI settings
-    ui_font_family = font.family;
+    ui_font_family = fonts.sansSerif.family;
     ui_font_size = 18;
-    buffer_font_family = font.family;
+    buffer_font_family = fonts.monospace.family;
     buffer_font_size = 16;
     preferred_line_length = 80;
     wrap_guides = [ 80 ];
@@ -134,7 +134,7 @@ in
         nixfmt
         shellcheck
         powershell
-        font.package
+        fonts.monospace.package
       ];
       extensions = [
         "ini"

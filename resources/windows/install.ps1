@@ -155,7 +155,7 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
   Remove-Item -Recurse -Force $tmp
   Write-Host ''
   Write-Host 'Done. Not handled here:'
-  Write-Host '  - Zed tools: the font in its settings, and ruff, ty, nixd, shfmt, caddy on PATH'
+  Write-Host '  - Zed tools: the fonts in its settings, and ruff, ty, nixd, shfmt, caddy on PATH'
   Write-Host '  - Firefox extensions: sign in to Firefox Sync; Zotero Connector from zotero.org'
   Write-Host '  - Firefox theme, for a profile created before: enable Alpenglow once in about:addons > Themes'
   Write-Host '  - Accent on the taskbar or title bars: Settings > Personalization > Colors'

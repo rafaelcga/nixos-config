@@ -13,6 +13,12 @@ in
   config = lib.mkIf config.modules.nixos.cosmic.enable {
     qt.style = "kvantum"; # qt5ct (COSMIC default) + Kvantum, themed below
 
+    # Export the theme to GTK and match the GTK icon theme
+    modules.nixos.cosmic.toolkit = {
+      apply_theme_global = "true";
+      icon_theme = ''"${config.home-manager.users.${userName}.gtk.iconTheme.name}"'';
+    };
+
     # KDE/Kirigami apps (e.g. EasyEffects) take colours from KColorScheme, which
     # outside Plasma falls back to Breeze unless [UiSettings] names a scheme
     environment = {
@@ -49,17 +55,6 @@ in
           if [ "$current" != "$expected" ]; then
             run ${lib.getExe' pkgs.cosmic-settings "cosmic-settings"} appearance import "${theme}"
           fi
-
-          # Toolkit: export the theme to GTK and match the GTK icon theme
-          tk=${cosmicDir}/com.system76.CosmicTk/v1
-          setTk() {
-            if [ "$(cat "$tk/$1" 2>/dev/null)" != "$2" ]; then
-              run mkdir -p "$tk"
-              run sh -c 'printf %s "$1" > "$2"' _ "$2" "$tk/$1"
-            fi
-          }
-          setTk apply_theme_global true
-          setTk icon_theme '"${iconTheme}"'
         '';
       };
   };
