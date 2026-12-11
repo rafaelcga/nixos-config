@@ -27,17 +27,32 @@ in
       };
     };
 
-    # Also the terminal's and the editor's
+    serif = {
+      family = lib.mkOption {
+        type = lib.types.str;
+        default = "Noto Serif";
+        description = "Serif font";
+      };
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = pkgs.noto-fonts;
+        description = "Serif font's package";
+      };
+    };
+
+    # Also the terminal's and the editor's. Upstream's Nerd Font build: every weight,
+    # which Nerd Fonts' own patch drops some of
     monospace = {
       family = lib.mkOption {
         type = lib.types.str;
-        default = "MonaspiceNe Nerd Font";
+        default = "Monaspace Neon NF";
         description = "Monospace font";
       };
 
       package = lib.mkOption {
         type = lib.types.package;
-        default = pkgs.nerd-fonts.monaspace;
+        default = pkgs.monaspace;
         description = "Monospace font's package";
       };
     };
@@ -46,18 +61,22 @@ in
   config = lib.mkIf cfg.enable {
     fonts = {
       fontDir.enable = true;
+      # DejaVu, FreeFont, TeX Gyre, Liberation, Unifont, Noto CJK and Noto Color Emoji
+      enableDefaultPackages = true;
       packages = with pkgs; [
         corefonts
         vista-fonts
-        liberation_ttf
         noto-fonts
-        noto-fonts-cjk-sans
-        noto-fonts-cjk-serif
-        noto-fonts-color-emoji
         noto-fonts-monochrome-emoji
         cfg.sansSerif.package
+        cfg.serif.package
         cfg.monospace.package
       ];
+      fontconfig.defaultFonts = {
+        sansSerif = [ cfg.sansSerif.family ];
+        serif = [ cfg.serif.family ];
+        monospace = [ cfg.monospace.family ];
+      };
     };
 
     systemd.services.copy-link-fonts = {
