@@ -40,12 +40,17 @@
         "io.ente.auth"
         "org.telegram.desktop"
         "com.discordapp.Discord"
-        "com.spotify.Client"
         "com.vysp3r.ProtonPlus"
         "org.kde.krita"
         "org.kde.haruna"
         "org.gnome.Calendar"
+        {
+          appId = "io.github.nolight132.sonora";
+          origin = "sonora";
+        }
       ];
+      # Not on Flathub: Sonora publishes its own repo
+      remotes.sonora = "https://sonorahq.github.io/sonora/sonora.flatpakrepo";
     };
     # Apps
     steam = {
