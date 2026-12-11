@@ -22,7 +22,7 @@ env:
 
 jobs:
   publish:
-    name: Publish Zed, Firefox and Catppuccin settings for Windows
+    name: Publish Zed, Firefox, Telegram, font and Catppuccin settings for Windows
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           out=$(nix build --no-link --print-out-paths .#windows-bundle)
-          notes="Zed, Firefox, Windows Terminal and Windows colour settings from $GITHUB_SHA. Install or update on Windows:
+          notes="Zed, Firefox, Telegram, Windows Terminal, font and Windows colour settings from $GITHUB_SHA. Install or update on Windows:
 
           \`\`\`powershell
           irm https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.ps1 | iex

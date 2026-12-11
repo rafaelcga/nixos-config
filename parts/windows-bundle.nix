@@ -3,12 +3,16 @@
   perSystem =
     { pkgs, ... }:
     let
-      # Host whose Zed, Firefox and Catppuccin settings are provisioned to unmanaged
-      # Windows machines
+      # Host whose Zed, Firefox, Telegram, font and Catppuccin settings are provisioned
+      # to unmanaged Windows machines
       host = inputs.self.nixosConfigurations.fractal.config;
       hm = host.home-manager.users.rafael;
       zed = hm.programs.zed-editor;
       firefox = hm.programs.firefox;
+
+      # modules/nixos/external/catppuccin/telegram
+      telegramTheme = host.modules.nixos.catppuccin.telegram.theme;
+      inherit (host.modules.nixos) fonts;
 
       zedTheme = hm.xdg.configFile."zed/themes/catppuccin.json".source or null;
       # Catppuccin stylesheets (modules/nixos/external/catppuccin/firefox.nix)
@@ -141,7 +145,15 @@
           ];
         };
 
-      fingerprint = builtins.hashString "sha256" (builtins.toJSON files);
+      # Binary files, copied in at build time; fingerprinted by what they hold
+      binaries = {
+        telegram = telegramTheme.content;
+      }
+      // lib.optionalAttrs fonts.enable {
+        fonts = "${fonts.sansSerif.family} ${fonts.sansSerif.package.name}";
+      };
+
+      fingerprint = builtins.hashString "sha256" (builtins.toJSON (files // binaries));
     in
     {
       packages.windows-bundle =
@@ -165,6 +177,18 @@
             find bundle -name '*.json' | while IFS= read -r file; do
               jq . "$file" >"$file.tmp" && mv "$file.tmp" "$file"
             done
+
+            install -Dm644 ${telegramTheme} "bundle/telegram/${telegramTheme.name}"
+            ${lib.optionalString fonts.enable ''
+              # Static TrueType files where there are some, OpenType otherwise: no variable
+              # fonts, which Windows apps list unevenly
+              dir=${fonts.sansSerif.package}/share/fonts/truetype
+              [[ -d "$dir" ]] || dir=${fonts.sansSerif.package}/share/fonts/opentype
+              mkdir -p bundle/fonts
+              find "$dir" -maxdepth 1 -type f \( -name '*.ttf' -o -name '*.otf' \) ! -name '*\[*' \
+                -exec cp -t bundle/fonts {} +
+              [[ -n "$(ls bundle/fonts)" ]]
+            ''}
 
             (cd bundle && zip -qrX "$out/windows-bundle.zip" .)
             cp bundle/install.ps1 "$out/"
