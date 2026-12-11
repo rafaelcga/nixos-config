@@ -49,6 +49,11 @@ pattern = '^[^/]+ // [^/]+ // (?P<desc>.+)$'
 # Optional `type` limits a rule to "withdrawal", "deposit" or "transfer".
 # Bizum reimbursements share their expense's category, netting it out.
 
+# First: always Shopping, whatever else they mention (Prime still gets its tag below)
+[[rule]]
+match = 'amazon|amzn|aliexpress|decathlon|leroy merlin'
+category = "Shopping"
+
 [[rule]]
 match = 'n[oó]mina'
 type = "deposit"
@@ -132,8 +137,10 @@ category = "Memberships"
 match = '(?m)^gastos\b|limpieza'
 category = "Home"
 
+# Last: they also sell food (supermarkets, restaurants), and "grandes superficies" is
+# BBVA's category for hypermarkets such as Carrefour
 [[rule]]
-match = 'amazon|amzn|aliexpress|el corte ingl[eé]s|decathlon|ikea|leroy merlin|grandes superficies'
+match = 'el corte ingl[eé]s|ikea|grandes superficies'
 category = "Shopping"
 
 # Moving money to own accounts and cards
