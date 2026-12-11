@@ -9,11 +9,19 @@
     };
 
   perSystem =
-    { pkgs, ... }:
+    { pkgs, system, ... }:
     let
       flakePkgs = import "${inputs.self}/pkgs" { inherit pkgs; };
     in
     {
-      packages = flakePkgs.local // removeAttrs flakePkgs [ "local" ];
+      packages =
+        flakePkgs.local
+        // removeAttrs flakePkgs [ "local" ]
+        // {
+          # iets under Nix's command names, falling back to Nix; CI puts it on PATH
+          nix-classic =
+            inputs.iets.lib.mkClassic pkgs inputs.iets.packages.${system}.default
+              pkgs.nixVersions.latest;
+        };
     };
 }

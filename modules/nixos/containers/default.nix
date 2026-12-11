@@ -592,6 +592,8 @@ in
           autoStart = true;
           privateNetwork = true;
           privateUsers = "identity";
+          # nix-impl.nix imports from inputs
+          specialArgs = { inherit inputs; };
 
           hostBridge = cfg.bridge.name;
           localAddress = "${containerConfig.address}/${toString cfg.bridge.ipv4.mask}";

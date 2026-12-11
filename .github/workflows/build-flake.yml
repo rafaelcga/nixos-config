@@ -83,13 +83,11 @@ jobs:
       - name: Build and test flake
         id: build
         run: |
-          # shellcheck disable=SC2016 # `${...}` below is Nix interpolation, not shell
-          # Assigned first so eval errors fail the step; `<<<` adds the newline
-          # `--raw` omits (else `read` returns 1)
-          paths=$(nix eval --raw \
-            ".#nixosConfigurations.$HOST.config.system.build.toplevel" \
-            --apply 'system: "${system.drvPath} ${system.outPath}"')
-          read -r drv out <<<"$paths"
+          # Two plain evals: iets runs them natively (`--apply` falls back to Nix,
+          # ~4x slower) and the second reuses the first's work
+          system=".#nixosConfigurations.$HOST.config.system.build.toplevel"
+          drv=$(nix eval --raw "$system.drvPath")
+          out=$(nix eval --raw "$system.outPath")
           echo "out=$out" >>"$GITHUB_OUTPUT"
 
           # Cached = this exact system was built: skip it and its ~2000-path closure

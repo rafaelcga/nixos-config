@@ -70,5 +70,8 @@
     };
 
     nix-flatpak.url = "github:gmodena/nix-flatpak";
+
+    # Own nixpkgs on purpose: keeps cache.numtide.com hits
+    iets.url = "github:numtide/iets";
   };
 }

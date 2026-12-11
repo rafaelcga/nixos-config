@@ -1,6 +1,6 @@
 #!/usr/bin/env nix-shell
 # shellcheck shell=bash
-#!nix-shell --quiet -i bash -p coreutils gnugrep "nix-update.override { nix = lix; }"
+#!nix-shell --quiet -i bash -p coreutils gnugrep nix-update
 
 set -euo pipefail
 

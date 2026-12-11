@@ -1,5 +1,5 @@
 name: Set up Nix
-description: Install Lix with tuned substitution settings and configure the Cachix cache
+description: Install Nix (with iets in front) with tuned substitution settings and configure the Cachix cache
 
 inputs:
   github-token:
@@ -16,17 +16,26 @@ runs:
       shell: bash
       run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
-    - name: Install Lix
-      uses: samueldr/lix-gha-installer-action@v2026-06-15
+    # Upstream Nix, as on the hosts; the installer's hash is checked
+    - name: Install Nix
+      uses: cachix/install-nix-action@v32
       with:
         github_access_token: ${{ inputs.github-token }}
         # Between Nix's default and 64 to spare Cachix; fallback builds failed downloads
+        # Numtide's cache serves iets
         extra_nix_config: |
           max-substitution-jobs = 32
           http-connections = 40
           fallback = true
+          extra-substituters = https://cache.numtide.com
+          extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
 
-    - uses: cachix/cachix-action@v17
+    - uses: cachix/cachix-action@v18
       with:
         name: rafaelcga
         authToken: ${{ inputs.cachix-auth-token }}
+
+    # The flake's iets + Nix, as on the hosts; needs the checkout
+    - name: Put iets in front of Nix
+      shell: bash
+      run: nix build --no-link --print-out-paths .#nix-classic | sed 's|$|/bin|' >>"$GITHUB_PATH"
