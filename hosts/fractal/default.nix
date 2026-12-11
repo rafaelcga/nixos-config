@@ -42,7 +42,6 @@
         "com.discordapp.Discord"
         "com.vysp3r.ProtonPlus"
         "org.kde.krita"
-        "org.kde.haruna"
         "org.gnome.Calendar"
       ];
     };
