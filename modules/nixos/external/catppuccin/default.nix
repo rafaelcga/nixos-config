@@ -21,6 +21,7 @@ in
     ./papirus.nix
     ./qbittorrent.nix
     ./sonora.nix
+    ./telegram
     ./trilium
   ];
 
