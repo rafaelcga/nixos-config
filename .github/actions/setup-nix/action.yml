@@ -32,12 +32,16 @@ runs:
         name: rafaelcga
         authToken: ${{ inputs.cachix-auth-token }}
 
-    # The flake's iets + Nix, as on the hosts; needs the checkout. Numtide's cache
-    # is passed here: cachix-action's `substituters` replaces nix.conf's list
-    - name: Put iets in front of Nix
+    # Every host's caches (`lib.hostCaches`, from their nix.settings), so a cache a
+    # module adds needs no change here. Through NIX_CONFIG, read after cachix-action's
+    # config, whose `substituters` replaces nix.conf's list; needs the checkout
+    - name: Add the hosts' caches
       shell: bash
       run: |
-        nix build --no-link --print-out-paths .#nix-classic \
-          --option extra-substituters https://cache.numtide.com \
-          --option extra-trusted-public-keys niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= |
-          sed 's|$|/bin|' >>"$GITHUB_PATH"
+        caches=$(nix eval --raw .#lib.hostCaches)
+        printf 'NIX_CONFIG<<EOF\n%s\nEOF\n' "$caches" >>"$GITHUB_ENV"
+
+    # The flake's iets + Nix, as on the hosts; needs the checkout
+    - name: Put iets in front of Nix
+      shell: bash
+      run: nix build --no-link --print-out-paths .#nix-classic | sed 's|$|/bin|' >>"$GITHUB_PATH"
