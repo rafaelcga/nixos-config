@@ -22,20 +22,22 @@ runs:
       with:
         github_access_token: ${{ inputs.github-token }}
         # Between Nix's default and 64 to spare Cachix; fallback builds failed downloads
-        # Numtide's cache serves iets
         extra_nix_config: |
           max-substitution-jobs = 32
           http-connections = 40
           fallback = true
-          extra-substituters = https://cache.numtide.com
-          extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
 
     - uses: cachix/cachix-action@v18
       with:
         name: rafaelcga
         authToken: ${{ inputs.cachix-auth-token }}
 
-    # The flake's iets + Nix, as on the hosts; needs the checkout
+    # The flake's iets + Nix, as on the hosts; needs the checkout. Numtide's cache
+    # is passed here: cachix-action's `substituters` replaces nix.conf's list
     - name: Put iets in front of Nix
       shell: bash
-      run: nix build --no-link --print-out-paths .#nix-classic | sed 's|$|/bin|' >>"$GITHUB_PATH"
+      run: |
+        nix build --no-link --print-out-paths .#nix-classic \
+          --option extra-substituters https://cache.numtide.com \
+          --option extra-trusted-public-keys niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g= |
+          sed 's|$|/bin|' >>"$GITHUB_PATH"
