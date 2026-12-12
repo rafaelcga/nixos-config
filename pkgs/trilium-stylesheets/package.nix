@@ -8,14 +8,14 @@
 # $out/share/trilium-stylesheets/theme-next-{dark,light}.css, ...
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "trilium-stylesheets";
-  version = "0.108.0";
+  version = "0.108.1";
 
   src = fetchFromGitHub {
     owner = "TriliumNext";
     repo = "Trilium";
     tag = "v${finalAttrs.version}";
     sparseCheckout = [ "apps/client/src/stylesheets" ];
-    hash = "sha256-kE+Kln6CIUTc2YeGMOCQLzQvknVX8Uq+2mVMKLz+uu4=";
+    hash = "sha256-B9Wp8DTsGfk6OhIG1kmelFvBMsjL6LpIJYIYCpb7PBM=";
   };
 
   dontConfigure = true;
