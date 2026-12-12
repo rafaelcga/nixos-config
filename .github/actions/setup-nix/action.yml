@@ -41,6 +41,14 @@ runs:
         caches=$(nix eval --raw .#lib.hostCaches)
         printf 'NIX_CONFIG<<EOF\n%s\nEOF\n' "$caches" >>"$GITHUB_ENV"
 
+    # <nixpkgs> for the scripts' nix-shell shebangs: the flake's locked nixpkgs, as
+    # the hosts' `nixpkgs=flake:nixpkgs`. This installer sets no NIX_PATH
+    - name: Point NIX_PATH at the flake's nixpkgs
+      shell: bash
+      run: |
+        nixpkgs=$(nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath')
+        echo "NIX_PATH=nixpkgs=$nixpkgs" >>"$GITHUB_ENV"
+
     # The flake's iets + Nix, as on the hosts; needs the checkout
     - name: Put iets in front of Nix
       shell: bash
