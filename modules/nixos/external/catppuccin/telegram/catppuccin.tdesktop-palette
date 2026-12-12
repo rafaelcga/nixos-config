@@ -1,6 +1,6 @@
 // Catppuccin for Telegram Desktop, rendered by default.nix: each palette colour's
 // name between at signs becomes its #rrggbb, "accent" the configured accent, and
-// accentOver, accentRipple, bubbleOut and bubbleOutSelected mixes default.nix computes.
+// the accentOver, accentRipple and bubble* colours default.nix computes.
 // Derived from github.com/catppuccin/telegram (MIT, (c) Catppuccin), last updated
 // June 2025; the keys Telegram added since are at the end.
 
@@ -137,8 +137,8 @@ contactsNameFg: windowFg; // contacts (and some other) box row name text
 contactsStatusFg: windowSubTextFg; // contacts (and some other) box row additional text (like last seen stamp)
 contactsStatusFgOnline: ctpAccent; // contacts (and some other) box row active additional text (like online status)
 contactsStatusFgOver: windowSubTextFgOver; // contacts (and some other) box row additional text (like last seen stamp) with mouse over
-dialogsBg: ctpMantle; // chat list background
-dialogsBgActive: ctpSurface1; // chat list background for current (active) chat
+dialogsBg: windowBg; // chat list background
+dialogsBgActive: @bubbleOut@; // chat list background for current (active) chat
 dialogsBgOver: ctpSurface0; // chat list background with mouse over
 dialogsChatIconFg: windowFg; // chat list group or channel icon
 dialogsChatIconFgActive: windowFg; // chat list group or channel icon for current (active) chat
@@ -157,7 +157,7 @@ dialogsNameFgOver: windowBoldFgOver; // chat list name text with mouse over
 dialogsOnlineBadgeFg: ctpGreen; // chat list online status
 dialogsOnlineBadgeFgActive: ctpGreen; // chat list online status for current (active) chat
 dialogsRippleBg: ctpSurface1; // chat list background ripple effect
-dialogsRippleBgActive: ctpSurface2; // chat list background ripple effect for current (active) chat
+dialogsRippleBgActive: @bubbleOutSelected@; // chat list background ripple effect for current (active) chat
 dialogsSendingIconFg: windowFg; // chat list sending message icon (clock)
 dialogsSendingIconFgActive: windowFg; // chat list sending message icon (clock) for current (active) chat
 dialogsSendingIconFgOver: windowFg; // chat list sending message icon (clock) with mouse over
@@ -190,7 +190,7 @@ emojiPanBg: windowBg; // emoji panel background
 emojiPanCategories: ctpMantle; // emoji panel categories background
 emojiPanHeaderBg: windowBg; // emoji panel section header background
 emojiPanHeaderFg: ctpSubtext0; // emoji panel section header text
-filterInputActiveBg: windowBg; // default rounded input field active background (like in chats list search field when field is focused)
+filterInputActiveBg: ctpSurface0; // default rounded input field active background (like in chats list search field when field is focused)
 filterInputBorderFg: ctpAccent; // default rounded input field border (like in chats list search field when field is focused)
 filterInputInactiveBg: ctpSurface0; // default rounded input field background (like in chats list search field when field is inactive)
 groupCallActiveFg: windowFg; // group call active controls text
@@ -418,8 +418,8 @@ msgFileThumbLinkInFgSelected: lightButtonFgOver; // inbox selected media file me
 msgFileThumbLinkOutFg: windowFg; // outbox media file message with thumbnail download / open with button text
 msgFileThumbLinkOutFgSelected: windowFg; // outbox selected media file message with thumbnail download / open with button text
 msgImgReplyBarColor: ctpText; // sticker message reply outline
-msgInBg: ctpSurface0; // inbox message background
-msgInBgSelected: ctpSurface1; // inbox selected message background (and background of selected text in those messages)
+msgInBg: @bubbleIn@; // inbox message background
+msgInBgSelected: @bubbleInSelected@; // inbox selected message background (and background of selected text in those messages)
 msgInDateFg: windowSubTextFg; // inbox message time text
 msgInDateFgSelected: windowSubTextFg; // inbox selected message time text
 msgInMonoFg: windowFg; // inbox message monospace text (like a message sent with `test` text)

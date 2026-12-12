@@ -37,6 +37,10 @@ let
     accent = palette.colors.${accent}.hex;
     accentOver = mix accent "overlay0" 0.35;
     accentRipple = mix accent "overlay0" 0.5;
+    # Bubbles stand above the crust chat background: surfaces in dark flavours,
+    # base in light ones, whose surfaces are darker than it
+    bubbleIn = palette.colors.${if palette.dark then "surface0" else "base"}.hex;
+    bubbleInSelected = palette.colors.${if palette.dark then "surface1" else "surface0"}.hex;
     bubbleOut = mix "base" accent 0.2;
     bubbleOutSelected = mix "surface0" accent 0.25;
   };
@@ -45,10 +49,10 @@ let
     builtins.readFile ./catppuccin.tdesktop-palette
   );
 
-  # A zipped theme, so it carries a plain base-coloured chat background; a bare
-  # palette keeps Telegram's default wallpaper. Fails on a placeholder left
-  # unrendered (a colour the palette doesn't have) or an entry without its `;`,
-  # which makes Telegram reject the whole file
+  # A zipped theme, so it carries a plain chat background: crust, the darkest, as in
+  # Telegram's Night. A bare palette keeps Telegram's default wallpaper. Fails on a
+  # placeholder left unrendered (a colour the palette doesn't have) or an entry
+  # without its `;`, which makes Telegram reject the whole file
   theme =
     pkgs.runCommand "${name}.tdesktop-theme"
       {
@@ -59,7 +63,7 @@ let
         inherit text;
         passAsFile = [ "text" ];
         # What the file holds, without store paths: the Windows bundle's fingerprint
-        passthru.content = text + colors.base;
+        passthru.content = text + colors.crust;
       }
       ''
         if grep -n '@[A-Za-z0-9]*@' "$textPath" ||
@@ -67,7 +71,7 @@ let
           exit 1
         fi
         cp "$textPath" colors.tdesktop-theme
-        magick -size 64x64 'xc:${colors.base}' tiled.png
+        magick -size 64x64 'xc:${colors.crust}' tiled.png
         touch -d @1 colors.tdesktop-theme tiled.png
         zip -qX $out colors.tdesktop-theme tiled.png
       '';
