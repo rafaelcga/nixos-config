@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO_DIR="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
-FLAKE="$REPO_DIR/flake.nix"
+FLAKE="$REPO_DIR/modules/flake/meta.nix"
 UPDATE_COOLDOWN=14
 
 echo "Fetching latest Linux kernel releases from endoflife.date..."
