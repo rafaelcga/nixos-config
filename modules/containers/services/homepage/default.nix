@@ -1,0 +1,368 @@
+{
+  flake.modules.nixos.containers =
+    {
+      config,
+      lib,
+      ...
+    }:
+    let
+      userName = config.modules.nixos.user.name;
+      localLib = config.lib.local;
+      cfg_containers = config.modules.nixos.containers.services;
+      cfg = cfg_containers.homepage;
+      inherit (config.modules.nixos) caddy home-vpn;
+      inherit (config.modules.nixos.containers) bridge mediaDir;
+
+      hostLocalIp = config.modules.nixos.networking.staticIp;
+      serviceData = import ./_service-data.nix { inherit lib localLib; };
+
+      needsSecret =
+        data:
+        let
+          isEnabled = cfg_containers.${data.container}.enable;
+          hasSecret = data.apiAuth != null;
+        in
+        isEnabled && hasSecret;
+
+      getSecretName =
+        service:
+        let
+          inherit (serviceData.${service}) container apiAuth;
+          secretName = {
+            key = "${container}/${service}";
+            password = "passwords/services";
+          };
+        in
+        secretName.${apiAuth};
+
+      getEnvVarName =
+        service:
+        let
+          inherit (serviceData.${service}) apiAuth;
+          suffix = {
+            key = "API_KEY";
+            password = "PASSWORD";
+          };
+        in
+        "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
+
+      # Layout tweaks (theme: external/catppuccin/homepage.nix)
+      customCSS = ''
+        /* Center the header widgets; the right-aligned slot is empty unless
+           search, weather or datetime widgets are added */
+        #widgets-wrap {
+          justify-content: center;
+        }
+
+        #information-widgets-right:empty {
+          display: none;
+        }
+
+        /* Phones: center wrapped resource stats and their labels */
+        @media (max-width: 639px) {
+          #widgets-wrap > .widget-container > .flex-row {
+            justify-content: center;
+          }
+
+          .information-widget-resource {
+            margin: 0 0.375rem;
+          }
+
+          #widgets-wrap > .widget-container > .ml-6 {
+            margin-left: 0;
+          }
+
+          /* Logo sits alone on its line; drop the spacing meant for the stats */
+          .information-widget-logo > .mr-3 {
+            margin-right: 0;
+          }
+        }
+
+        /* Wrap widget fields onto a new line instead of clipping them */
+        .service-container {
+          flex-wrap: wrap;
+        }
+
+        .service-block {
+          flex: 1 1 auto;
+        }
+      '';
+    in
+    lib.mkMerge [
+      {
+        modules.nixos.containers.services.homepage = {
+          uid = 1;
+          containerPort = 8082;
+          dataDir = "/etc/homepage-dashboard";
+          # Disk usage widget
+          userMounts."/media" = {
+            hostPath = mediaDir;
+            isReadOnly = true;
+          };
+
+          secrets = lib.concatMapAttrs (
+            service: data:
+            lib.optionalAttrs (needsSecret data) {
+              ${getSecretName service} = { };
+            }
+          ) serviceData;
+
+          templates."homepage-env".content =
+            let
+              mkEnvVar =
+                service: data:
+                lib.optionalString (needsSecret data) ''
+                  ${getEnvVarName service}=${config.sops.placeholder.${getSecretName service}}
+                '';
+              allowedHosts = [
+                hostLocalIp
+              ]
+              ++ lib.optionals home-vpn.enable [
+                (localLib.addToLastOctet home-vpn.network.address 1) # Wireguard VPN server IP
+              ];
+            in
+            lib.concatStringsSep "\n" (
+              lib.mapAttrsToList mkEnvVar serviceData
+              ++ [
+                "HOMEPAGE_ALLOWED_HOSTS=${
+                  lib.concatMapStringsSep "," (host: "${host}:${toString cfg.hostPort}") allowedHosts
+                }"
+              ]
+              ++ lib.optionals caddy.enable [
+                "HOMEPAGE_VAR_DOMAIN=${config.sops.placeholder."web_domain"}"
+              ]
+            );
+        };
+      }
+      (lib.mkIf cfg.enable {
+        networking.firewall.interfaces."${bridge.name}" = {
+          allowedTCPPorts = lib.optionals caddy.enable [ caddy.adminProxyPort ];
+        };
+
+        # Expose only the widget's read-only endpoint of the loopback admin API to bridge
+        services.caddy.virtualHosts."http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}" =
+          lib.mkIf caddy.enable
+            {
+              logFormat = "output discard";
+              extraConfig = ''
+                @denied not remote_ip ${bridge.ipv4.cidr}
+                abort @denied
+
+                @upstreams {
+                  method GET
+                  path /reverse_proxy/upstreams
+                }
+                handle @upstreams {
+                  reverse_proxy 127.0.0.1:${toString caddy.adminPort} {
+                    # The admin API rejects requests whose Host is not loopback
+                    header_up Host 127.0.0.1:${toString caddy.adminPort}
+                  }
+                }
+
+                respond 403
+              '';
+            };
+
+        containers.homepage = {
+          config = {
+            services.homepage-dashboard = {
+              enable = true;
+
+              listenPort = cfg.containerPort;
+              environmentFiles = [ config.sops.templates."homepage-env".path ];
+              inherit customCSS;
+
+              settings = {
+                title = "${config.networking.hostName}/Homepage";
+                iconStyle = "gradient";
+                headerStyle = "boxed";
+                useEqualHeights = true;
+                disableCollapse = true;
+                hideVersion = true;
+                disableUpdateCheck = true;
+                statusStyle = "dot";
+
+                # A list keeps group order (attrsets sort keys); first tab is the default
+                layout =
+                  let
+                    mkLayout = tab: name: icon: columns: {
+                      ${name} = {
+                        inherit tab icon columns;
+                        style = "row";
+                      };
+                    };
+                  in
+                  [
+                    (mkLayout "Media" "Library" "mdi-multimedia" 4)
+                    (mkLayout "Media" "Downloads" "mdi-download" 4)
+                    (mkLayout "Media" "Streaming" "mdi-broadcast" 4)
+                    (mkLayout "Media" "Release Calendar" "mdi-calendar" 1)
+                    (mkLayout "Home" "Network" "mdi-router-network-wireless" 4)
+                    (mkLayout "Home" "Apps" "mdi-apps" 4)
+                  ];
+              };
+
+              services =
+                let
+                  mkService =
+                    service: data:
+                    let
+                      containerConfig = cfg_containers.${data.container};
+                      hostPort = toString containerConfig.hostPorts.${service};
+                      containerPort = toString containerConfig.containerPorts.${service};
+
+                      serviceUrl = "${data.protocol}://${containerConfig.address}:${containerPort}";
+                    in
+                    {
+                      "${data.displayName}" = {
+                        inherit (data) icon description;
+
+                        href = "http://${hostLocalIp}:${hostPort}" + data.extraUrlPath;
+                        siteMonitor = lib.mkIf (data.protocol == "http") serviceUrl;
+
+                        widget =
+                          let
+                            authConfig = lib.optionalAttrs (data.apiAuth != null) {
+                              "${data.apiAuth}" = "{{" + (getEnvVarName service) + "}}";
+                              username = lib.mkIf (data.apiAuth == "password") userName;
+                            };
+                          in
+                          lib.mkIf (data.widgetFields != [ ]) (
+                            lib.mkMerge [
+                              {
+                                inherit (data) type;
+                                url = serviceUrl;
+                                fields = data.widgetFields;
+                              }
+                              authConfig
+                              data.extraConfig
+                            ]
+                          );
+                      };
+                    };
+
+                  # Keep the given order (attrsets would sort by name). Disabled services are
+                  # dropped: an empty `{}` entry would crash Homepage
+                  mkGroup =
+                    names:
+                    map (name: mkService name serviceData.${name}) (
+                      lib.filter (name: cfg_containers.${serviceData.${name}.container}.enable) names
+                    );
+                in
+                [
+                  {
+                    "Library" = mkGroup [
+                      "radarr"
+                      "sonarr"
+                      "bazarr"
+                      "unmanic"
+                      "soulsync"
+                    ];
+                  }
+                  {
+                    "Downloads" = mkGroup [
+                      "prowlarr"
+                      "qbittorrent"
+                      "slskd"
+                    ];
+                  }
+                  {
+                    "Streaming" = mkGroup [
+                      "jellyfin"
+                      "navidrome"
+                    ];
+                  }
+                ]
+                ++ lib.optional cfg_containers.servarr.enable {
+                  "Release Calendar" = [
+                    {
+                      "" = {
+                        widget = {
+                          type = "calendar";
+                          firstDayInWeek = "monday";
+                          view = "monthly";
+                          maxEvents = 10;
+                          showTime = true;
+                          integrations =
+                            let
+                              template = service: {
+                                type = service;
+                                service_group = "Library";
+                                service_name = localLib.capitalizeFirst service;
+                                params = {
+                                  unmonitored = false;
+                                };
+                              };
+                            in
+                            lib.map template [
+                              "radarr"
+                              "sonarr"
+                            ];
+                        };
+                      };
+                    }
+                  ];
+                }
+                ++ [
+                  {
+                    "Network" =
+                      lib.optional caddy.enable {
+                        "Caddy" = {
+                          icon = "caddy.svg";
+                          description = "Web server with automatic HTTPS";
+                          siteMonitor = "https://health.{{HOMEPAGE_VAR_DOMAIN}}";
+                          widget = {
+                            type = "caddy";
+                            url = "http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}";
+                          };
+                        };
+                      }
+                      ++ (mkGroup [
+                        "adguard"
+                        "ddns-updater"
+                        "ntfy"
+                      ]);
+                  }
+                  {
+                    "Apps" = mkGroup [
+                      "trilium"
+                      "firefly-iii"
+                      "firefly-iii-importer"
+                      "trawl"
+                    ];
+                  }
+                ];
+
+              # The logo comes first (external/catppuccin/homepage.nix)
+              widgets = [
+                {
+                  resources = {
+                    label = "System";
+                    cpu = true;
+                    memory = true;
+                    cputemp = true;
+                    tempmax = 100;
+                    units = "metric";
+                  };
+                }
+                {
+                  resources = {
+                    label = "Storage";
+                    disk = [ "/" ] ++ lib.unique (lib.attrNames cfg.userMounts);
+                  };
+                }
+              ];
+            };
+
+            systemd.tmpfiles.settings = {
+              "10-homepage-cache-symlink" = {
+                "${cfg.dataDir}/cache".L = {
+                  argument = "/var/cache/homepage-dashboard";
+                };
+              };
+            };
+          };
+        };
+      })
+    ];
+}

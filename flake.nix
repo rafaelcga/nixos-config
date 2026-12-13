@@ -1,40 +1,16 @@
 {
   description = "The horrors are never ending, yet I remain silly";
 
+  # Dendritic: every file under modules/ is a flake-parts module, imported
+  # automatically (except paths with `/_`)
   outputs =
-    inputs@{ flake-parts, ... }:
-    let
-      flakeMeta = {
-        users = {
-          rafael = {
-            description = "Rafa Giménez";
-          };
-        };
-
-        hosts = {
-          fractal = {
-            user = "rafael";
-            system = "x86_64-linux";
-          };
-          beelink = {
-            user = "rafael";
-            system = "x86_64-linux";
-          };
-        };
-
-        linuxVersion = "7.3";
-        stateVersion = "26.11";
-      };
-    in
-    flake-parts.lib.mkFlake
-      {
-        inherit inputs;
-        specialArgs = { inherit flakeMeta; };
-      }
-      {
-        imports = [ ./parts ];
-        systems = [ "x86_64-linux" ];
-      };
+    inputs@{ flake-parts, import-tree, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        (import-tree ./modules)
+      ];
+      systems = [ "x86_64-linux" ];
+    };
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -43,6 +19,8 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
+
+    import-tree.url = "github:vic/import-tree";
 
     home-manager = {
       url = "github:nix-community/home-manager";
