@@ -12,13 +12,13 @@
 # $out/share/catppuccin-userstyles/<style>.css
 stdenvNoCC.mkDerivation {
   pname = "catppuccin-userstyles";
-  version = "all-userstyles-export-unstable-2026-12-05";
+  version = "all-userstyles-export-unstable-2026-12-11";
 
   src = fetchFromGitHub {
     owner = "catppuccin";
     repo = "userstyles";
-    rev = "27d68f7c2acc12a0a1b15f2d5a959dd6628f5d04";
-    hash = "sha256-Xi1ubtBnvYSQAfWidyGRYeBodki1sAJynnYQsKHw2sw=";
+    rev = "d53d64cd619b1378d9aeef7f3101007022b6416b";
+    hash = "sha256-WzPHBIa50PZW9kIwqSqrIYRTeV9DhEt4I00gdvQ2AlM=";
   };
 
   nativeBuildInputs = [ lessc ];
