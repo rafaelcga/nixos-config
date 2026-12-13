@@ -15,6 +15,7 @@ in
     "catppuccin-jellyfin"
     "catppuccin-userstyles"
     "caddy-with-plugins"
+    "cobalt-web"
     "theme-park"
     "trilium-stylesheets"
     "unmanic"

@@ -14,6 +14,11 @@
       flakePkgs = import "${inputs.self}/pkgs" { inherit pkgs; };
     in
     {
+      _module.args.pkgs = import inputs.nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+
       packages =
         flakePkgs.local
         // removeAttrs flakePkgs [ "local" ]

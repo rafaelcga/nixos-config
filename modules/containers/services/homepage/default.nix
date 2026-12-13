@@ -262,8 +262,10 @@
                   {
                     "Downloads" = mkGroup [
                       "prowlarr"
+                      "trawl"
                       "qbittorrent"
                       "slskd"
+                      "cobalt"
                     ];
                   }
                   {
@@ -328,7 +330,6 @@
                       "trilium"
                       "firefly-iii"
                       "firefly-iii-importer"
-                      "trawl"
                     ];
                   }
                 ];

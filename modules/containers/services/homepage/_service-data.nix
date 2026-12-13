@@ -151,4 +151,8 @@ lib.mapAttrs mkServiceData {
     description = "Self-hosted scraping engine";
     extraUrlPath = "/dashboard";
   };
+
+  cobalt = {
+    description = "Media downloader";
+  };
 }

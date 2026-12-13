@@ -96,6 +96,14 @@
         enable = true;
         hostPort = 8018;
       };
+      cobalt = {
+        enable = true;
+        hostPort = 8017;
+      };
+      cobalt-api = {
+        enable = true;
+        hostPort = 8019;
+      };
     };
   };
 }
