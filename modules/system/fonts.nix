@@ -43,6 +43,14 @@
           };
         };
 
+        # Points, as a string (Nix prints floats with six decimals). COSMIC's 14 px at 96 DPI,
+        # so GTK, Qt, Firefox's UI, the terminal and the editor match libcosmic's apps
+        size = lib.mkOption {
+          type = lib.types.str;
+          default = "10.5";
+          description = "UI and monospace font size, in points";
+        };
+
         # Also the terminal's and the editor's. Upstream's Nerd Font build: every weight,
         # which Nerd Fonts' own patch drops some of
         monospace = {

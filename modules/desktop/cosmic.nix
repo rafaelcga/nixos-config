@@ -38,7 +38,7 @@
           cosmic-store
         ];
 
-        # Qt (qtct) asks fontconfig; GTK gets the fonts through dconf (below)
+        # GTK and Qt (qtct) get the fonts and their size below
         modules.nixos.cosmic.toolkit = lib.mkIf fonts.enable (
           lib.mapAttrs
             (_: font: ''(family: "${font.family}", weight: Normal, stretch: Normal, style: Normal)'')
@@ -63,10 +63,22 @@
             };
 
             # GTK (and Flatpaks, through the settings portal) read these, which COSMIC only
-            # syncs when the font is changed in Settings
+            # syncs when the font is changed in Settings (keeping the size). Firefox sizes its
+            # UI from font-name too
             dconf.settings."org/gnome/desktop/interface" = lib.mkIf fonts.enable {
-              font-name = "${fonts.sansSerif.family} 12";
-              monospace-font-name = "${fonts.monospace.family} 12";
+              font-name = "${fonts.sansSerif.family} ${fonts.size}";
+              monospace-font-name = "${fonts.monospace.family} ${fonts.size}";
+            };
+
+            # Qt 5's and 6's font strings: family, point size, then Qt's defaults (normal
+            # weight), quoted for QSettings
+            qt.qt5ctSettings.Fonts = lib.mkIf fonts.enable {
+              general = ''"${fonts.sansSerif.family},${fonts.size},-1,5,50,0,0,0,0,0"'';
+              fixed = ''"${fonts.monospace.family},${fonts.size},-1,5,50,0,0,0,0,0"'';
+            };
+            qt.qt6ctSettings.Fonts = lib.mkIf fonts.enable {
+              general = ''"${fonts.sansSerif.family},${fonts.size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"'';
+              fixed = ''"${fonts.monospace.family},${fonts.size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"'';
             };
 
             # Only on change: COSMIC reacts to each write

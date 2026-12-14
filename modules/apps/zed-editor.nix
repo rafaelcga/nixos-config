@@ -14,9 +14,10 @@
       userSettings = {
         # UI settings
         ui_font_family = fonts.sansSerif.family;
-        ui_font_size = 18;
+        # Labels are 0.875 of it: 14 px, as COSMIC's
+        ui_font_size = 16;
         buffer_font_family = fonts.monospace.family;
-        buffer_font_size = 16;
+        buffer_font_size = 14;
         preferred_line_length = 80;
         wrap_guides = [ 80 ];
         terminal.dock = "right";
