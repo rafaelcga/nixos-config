@@ -32,9 +32,16 @@ in
         };
       }
       (lib.mkIf cfg.enable {
+        # Transcodes yield the CPU to the other containers (default weight: 100).
+        # No IOWeight: NVMe's `none` I/O scheduler ignores it
+        systemd.services.${cfg.serviceName}.serviceConfig.CPUWeight = 20;
+
         containers.unmanic = {
           config = {
             imports = [ nixosModules.unmanic ];
+
+            # Inherited by its ffmpeg workers, as Cobalt's `PROCESSING_PRIORITY`
+            systemd.services.unmanic.serviceConfig.Nice = 10;
 
             modules.nixos.unmanic = {
               enable = true;
