@@ -45,14 +45,16 @@
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
       // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles
-      # Read when the profile loads: the stylesheets are loaded before policies apply.
+      # Read when the profile loads (home-manager's settings): the stylesheets are loaded
+      # before policies apply.
       # No skeleton UI: the placeholder window Firefox draws on Windows before its own,
       # in stock colours, flashes before the Catppuccin ones
       // lib.optionalAttrs (firefoxStyles != { }) {
-        "firefox/user.js" = ''
-          user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
-          user_pref("browser.startup.preXulSkeletonUI", false);
-        '';
+        "firefox/user.js" = lib.concatLines (
+          lib.mapAttrsToList (name: value: "user_pref(${builtins.toJSON name}, ${builtins.toJSON value});") (
+            firefox.profiles.default.settings // { "browser.startup.preXulSkeletonUI" = false; }
+          )
+        );
       };
 
       # Catppuccin's flavor and accent, as on NixOS

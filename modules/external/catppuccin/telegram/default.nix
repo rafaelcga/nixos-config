@@ -14,7 +14,7 @@
 
       name = "catppuccin-${flavor}-${accent}";
 
-      color = import ./_color.nix lib;
+      color = import ../_color.nix lib;
       inherit (color) towards tint;
       c = lib.mapAttrs (_: color: color.rgb) palette.colors;
       named = lib.attrNames (
