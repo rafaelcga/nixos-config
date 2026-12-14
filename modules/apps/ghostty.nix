@@ -8,7 +8,7 @@
     }:
     let
       cfg = config.modules.home-manager.ghostty;
-      font = osConfig.modules.nixos.fonts.monospace;
+      inherit (osConfig.modules.nixos) fonts;
     in
     {
       options.modules.home-manager.ghostty = {
@@ -19,7 +19,8 @@
         programs.ghostty = {
           enable = true;
           settings = {
-            font-family = font.family;
+            font-family = fonts.monospace.family;
+            font-size = fonts.size;
             window-padding-x = 10;
             window-padding-y = 10;
             shell-integration-features = true;

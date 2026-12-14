@@ -1,14 +1,8 @@
 {
   flake.modules.homeManager.firefox =
-    {
-      config,
-      lib,
-      osConfig,
-      ...
-    }:
+    { config, lib, ... }:
     let
       cfg = config.modules.home-manager.firefox;
-      inherit (osConfig.modules.nixos) fonts;
     in
     {
       options.modules.home-manager.firefox = {
@@ -20,30 +14,7 @@
           enable = true;
 
           # Extensions come from Sync; Catppuccin through stylesheets (./catppuccin.nix)
-          profiles.default.settings = lib.mkIf fonts.enable (
-            # The UI's system fonts at Windows' size (Segoe UI 9 pt, 12 px; the same x-height
-            # as Atkinson Hyperlegible Next) instead of GTK's (16 px at COSMIC's 12 pt).
-            # Firefox sizes much of its UI from them: menus, panels, vertical tabs. Sizes are
-            # CSS px, as strings: Firefox reads them as floats, which prefs store as strings.
-            # Not the form controls' (-moz-button, -moz-field, -moz-list): web pages use
-            # those. Not provisioned to Windows (modules/flake/windows-bundle.nix)
-            lib.mergeAttrsList (
-              map
-                (id: {
-                  "ui.font.${id}" = fonts.sansSerif.family;
-                  "ui.font.${id}.size" = "12";
-                })
-                [
-                  "caption"
-                  "icon"
-                  "menu"
-                  "message-box"
-                  "small-caption"
-                  "status-bar"
-                  "-moz-pull-down-menu"
-                ]
-            )
-          );
+          profiles.default = { };
 
           # https://mozilla.github.io/policy-templates/
           policies = {
