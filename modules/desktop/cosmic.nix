@@ -51,9 +51,8 @@
         home-manager.users.${userName} =
           { config, lib, ... }:
           {
-            # cosmic-settings-daemon only selects adw-gtk3 (which its GTK 3 colour exports
-            # target) when it is under /usr/share/themes. GTK 4 is left unmanaged: the
-            # daemon writes its gtk.css
+            # The daemon only picks adw-gtk3 (its GTK 3 exports' target) from
+            # /usr/share/themes; GTK 4 is left to it (it writes gtk.css)
             gtk = {
               enable = true;
               gtk3.theme = {
@@ -62,16 +61,13 @@
               };
             };
 
-            # GTK (and Flatpaks, through the settings portal) read these, which COSMIC only
-            # syncs when the font is changed in Settings (keeping the size). Firefox sizes its
-            # UI from font-name too
+            # GTK, Flatpaks and Firefox's UI; COSMIC only syncs these on font change
             dconf.settings."org/gnome/desktop/interface" = lib.mkIf fonts.enable {
               font-name = "${fonts.sansSerif.family} ${fonts.size}";
               monospace-font-name = "${fonts.monospace.family} ${fonts.size}";
             };
 
-            # Qt 5's and 6's font strings: family, point size, then Qt's defaults (normal
-            # weight), quoted for QSettings
+            # Family, size, then Qt's defaults (normal weight); quoted for QSettings
             qt.qt5ctSettings.Fonts = lib.mkIf fonts.enable {
               general = ''"${fonts.sansSerif.family},${fonts.size},-1,5,50,0,0,0,0,0"'';
               fixed = ''"${fonts.monospace.family},${fonts.size},-1,5,50,0,0,0,0,0"'';
@@ -94,31 +90,32 @@
               )}
             '';
 
-            # COSMIC's dconf profile reads its own database (user-db:cosmic) over Home
-            # Manager's (user-db:user): clear the keys Home Manager sets from it, on the
-            # session's bus so running apps follow
-            home.activation.cosmicDconf = lib.hm.dag.entryAfter [ "dconfSettings" ] ''
-              keys="$newGenPath/state/dconf-keys.json"
-              bus=/run/user/$(id -u)/bus
-              if [ -z "''${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "$bus" ]; then
-                export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
-              fi
-              # Without a session (first boot), COSMIC's database doesn't exist yet
-              if [ -f "$keys" ] && [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
-                profile=$(mktemp)
-                echo user-db:cosmic > "$profile"
-                for key in $(${lib.getExe pkgs.jq} -r '.[]' "$keys"); do
-                  if [ -n "$(DCONF_PROFILE="$profile" ${lib.getExe pkgs.dconf} read "$key")" ]; then
-                    run env DCONF_PROFILE="$profile" ${lib.getExe pkgs.dconf} reset "$key"
-                  fi
-                done
-                rm -f "$profile"
-              fi
-            '';
+            # COSMIC's dconf profile reads its own database before Home Manager's: clear
+            # Home Manager's keys from it (on the session bus, so running apps follow)
+            home.activation.cosmicDconf =
+              let
+                dconf = lib.getExe pkgs.dconf;
+                profile = pkgs.writeText "dconf-profile-cosmic-db" "user-db:cosmic\n";
+                keys = lib.concatLists (
+                  lib.mapAttrsToList (dir: lib.mapAttrsToList (key: _: "/${dir}/${key}")) config.dconf.settings
+                );
+              in
+              lib.hm.dag.entryAfter [ "dconfSettings" ] ''
+                bus=''${DBUS_SESSION_BUS_ADDRESS:-}
+                if [ -z "$bus" ] && [ -S "/run/user/$(id -u)/bus" ]; then
+                  bus="unix:path=/run/user/$(id -u)/bus"
+                fi
+                if [ -n "$bus" ]; then
+                  for key in ${lib.escapeShellArgs keys}; do
+                    if [ -n "$(DBUS_SESSION_BUS_ADDRESS="$bus" DCONF_PROFILE=${profile} ${dconf} read "$key")" ]; then
+                      run env DBUS_SESSION_BUS_ADDRESS="$bus" DCONF_PROFILE=${profile} ${dconf} reset "$key"
+                    fi
+                  done
+                fi
+              '';
           };
 
-        # The daemon exposes its GTK exports to Flatpaks through `flatpak override`,
-        # which nix-flatpak prunes: declare them instead
+        # The daemon's `flatpak override` for GTK exports is pruned by nix-flatpak
         services.flatpak = lib.mkIf config.modules.nixos.flatpak.enable {
           packages = [ "org.gtk.Gtk3theme.adw-gtk3-dark" ];
           overrides.settings.global.Context.filesystems = [

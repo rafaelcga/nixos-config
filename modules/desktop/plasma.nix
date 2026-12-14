@@ -9,8 +9,7 @@
     let
       cfg = config.modules.nixos.plasma;
       inherit (config.modules.nixos) fonts;
-      # Qt 6's font string: family, point size, then Qt's defaults (normal weight). The
-      # smallest readable size is Plasma's own
+      # Qt 6 font string: family, size, then Qt's defaults (normal weight)
       qtFont = font: size: "${font.family},${size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
     in
     {

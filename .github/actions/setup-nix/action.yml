@@ -32,9 +32,8 @@ runs:
         name: rafaelcga
         authToken: ${{ inputs.cachix-auth-token }}
 
-    # Every host's caches (`lib.hostCaches`, from their nix.settings), so a cache a
-    # module adds needs no change here. Through NIX_CONFIG, read after cachix-action's
-    # config, whose `substituters` replaces nix.conf's list; needs the checkout
+    # Every host's caches (`lib.hostCaches`), as NIX_CONFIG: read after cachix-action's
+    # config, whose `substituters` replaces nix.conf's. Needs the checkout
     - name: Add the hosts' caches
       shell: bash
       run: |

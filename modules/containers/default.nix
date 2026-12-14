@@ -261,9 +261,8 @@ in
             };
 
             services = lib.mkMerge [
-              # The only image updates (containers start with `pull = "missing"`): pull daily and
-              # restart the containers whose image changed (`podman auto-update` would need
-              # per-container labels)
+              # The only image updates (`pull = "missing"`): daily, restarting changed
+              # containers (`podman auto-update` would need per-container labels)
               (lib.mkIf (ociContainers != { }) {
                 "podman-update-images" = {
                   description = "Pull newer OCI images and restart their containers";
@@ -439,8 +438,7 @@ in
                 {
                   imports = cfg.nspawnModules;
 
-                  # systemd-resolved, working around
-                  # https://github.com/NixOS/nixpkgs/issues/162686
+                  # systemd-resolved; works around NixOS/nixpkgs#162686
                   networking.useHostResolvConf = lib.mkForce false;
                   services.resolved.enable = true;
 

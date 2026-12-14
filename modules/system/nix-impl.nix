@@ -68,12 +68,7 @@ let
               "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
             ];
           };
-          # Uses programs.nh.clean as garbage collector instead
-          # gc = {
-          #   automatic = true;
-          #   dates = "weekly";
-          #   options = "--delete-older-than 7d";
-          # };
+          # GC: programs.nh.clean
 
           # Weekly hard-linking instead of `auto-optimise-store`, which slows every build
           optimise = {

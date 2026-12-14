@@ -1,10 +1,6 @@
-# Catppuccin for Firefox as userChrome.css/userContent.css instead of Firefox Color:
-# stylesheets apply before the first window is drawn, an extension only once its
-# startup is over. Same colours (catppuccin/firefox's Firefox Color themes).
-#
-# They recolour Alpenglow, the built-in theme Firefox treats like an installed one
-# (`[lwtheme]`, unlike Light/Dark's `[theme-in-app]`), so its stylesheets style the
-# window as for a real Catppuccin theme: pixel-identical on Firefox 161
+# Catppuccin as userChrome/userContent.css rather than Firefox Color: stylesheets apply
+# before the first window draws. They recolour Alpenglow, which Firefox treats as an
+# installed theme (`[lwtheme]`), so the window is styled as for a real one
 {
   flake.modules.homeManager.firefox =
     { config, lib, ... }:
@@ -18,10 +14,8 @@
       rgb = lib.mapAttrs (_: c: c.rgb) flavorColors;
       color = import ../../external/catppuccin/_color.nix lib;
       dark = flavor != "latte";
-      # Colours with text on them (buttons, selections, labels): the hue, moved towards
-      # the text colour until the flavor's darkest (lightest for Latte) reads on it
-      # at 4.5:1, and it reads on the pages' background (links). Only Latte's hues and
-      # the dark flavors' greys need it
+      # Colours with text on them: the hue moved towards the text colour until it reads
+      # at 4.5:1 on the flavor's darkest (lightest for Latte) and on pages (links)
       onFillRgb = if dark then rgb.crust else rgb.base;
       onFill = color.toHex onFillRgb;
       fillRgb = hue: color.towards rgb.text 4.5 [ onFillRgb rgb.mantle ] rgb.${hue};
@@ -178,10 +172,8 @@
         ) hues
       );
 
-      # Firefox's own pages (settings, add-ons...), dialogs and PDF viewer: themes don't
-      # reach them, but they share these design tokens. As in Firefox's design, the page
-      # is darker than the toolbar (mantle), its boxes lighter (base), and buttons filled
-      # only on hover
+      # Firefox's own pages, dialogs and PDF viewer: themes don't reach them, these
+      # tokens do. Page on mantle, boxes on base, buttons filled only on hover
       pageTokens =
         with palette;
         {
@@ -336,9 +328,8 @@
           '';
         };
 
-        # Policies, so that the Windows bundle gets them too. Not the pref enabling the
-        # stylesheets: as a policy it is set too late for existing profiles, so it goes in
-        # user.js (home-manager adds it there; modules/flake/windows-bundle.nix does too)
+        # Policies, so the Windows bundle gets them too. The stylesheets' pref goes in
+        # user.js: as a policy it's set too late for existing profiles
         policies.Preferences = {
           # Read only when Firefox (re)installs its built-in themes, so for new profiles:
           # existing ones need Alpenglow enabled once in about:addons > Themes

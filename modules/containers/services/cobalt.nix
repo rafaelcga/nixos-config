@@ -1,7 +1,5 @@
-# cobalt media downloader: the API (official image) and its web frontend (built
-# from source, pointed at the API's LAN port). Processing (merging, converting) runs
-# on the API by default, at low priority; over plain HTTP the browser could only do
-# it single-threaded and in memory
+# cobalt: the API (official image) and its web frontend (built from source). Processing
+# runs on the API at low priority: over plain HTTP, browsers only do it in memory
 {
   flake.modules.nixos.containers =
     {

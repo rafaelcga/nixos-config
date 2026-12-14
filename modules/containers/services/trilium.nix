@@ -10,9 +10,8 @@
       cfg = config.modules.nixos.containers.services.trilium;
       passwordSecret = "passwords/services";
 
-      # The password also encrypts the protected notes' key, so it's only ever set or changed
-      # through Trilium (old to new), never overwritten. The last one applied is kept to change
-      # from on rotation
+      # Also encrypts the protected notes' key: only changed through Trilium (old to new),
+      # never overwritten. The last applied one is kept to rotate from
       setPassword = pkgs.writeShellApplication {
         name = "trilium-password";
         runtimeInputs = with pkgs; [

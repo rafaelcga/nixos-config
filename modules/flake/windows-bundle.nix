@@ -3,8 +3,7 @@
   perSystem =
     { pkgs, ... }:
     let
-      # Host whose Zed, Firefox, Telegram, font and Catppuccin settings are provisioned
-      # to unmanaged Windows machines
+      # Host whose settings are provisioned to unmanaged Windows machines
       host = inputs.self.nixosConfigurations.fractal.config;
       hm = host.home-manager.users.rafael;
       zed = hm.programs.zed-editor;
@@ -45,10 +44,8 @@
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
       // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles
-      # Read when the profile loads (home-manager's settings): the stylesheets are loaded
-      # before policies apply.
-      # No skeleton UI: the placeholder window Firefox draws on Windows before its own,
-      # in stock colours, flashes before the Catppuccin ones
+      # user.js, read before policies apply. No skeleton UI: Windows' pre-start placeholder
+      # flashes stock colours
       // lib.optionalAttrs (firefoxStyles != { }) {
         "firefox/user.js" = lib.concatLines (
           lib.mapAttrsToList (name: value: "user_pref(${builtins.toJSON name}, ${builtins.toJSON value});") (
@@ -107,9 +104,8 @@
             ];
       };
 
-      # Windows: the flavor's light/dark mode and the accent. Its palette runs from
-      # lightest to darkest; the shades Windows puts text on (Light 2 in dark mode, Dark 1
-      # in light mode) are the accent itself
+      # The flavor's light/dark mode and accent. The shades Windows puts text on (Light 2 in
+      # dark mode, Dark 1 in light) are the accent itself
       windowsColors =
         let
           accentHex = palette.${accent};

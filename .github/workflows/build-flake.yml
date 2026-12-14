@@ -83,9 +83,8 @@ jobs:
       - name: Build and test flake
         id: build
         run: |
-          # Plain evals run natively in iets (`--apply` falls back to Nix, ~4x
-          # slower). It writes no .drv, so the build takes the attribute and
-          # reuses this eval from its cache
+          # Plain eval: native in iets (`--apply` falls back to Nix, ~4x slower); the
+          # build reuses it from the cache
           system=".#nixosConfigurations.$HOST.config.system.build.toplevel"
           out=$(nix eval --raw "$system.outPath")
           echo "out=$out" >>"$GITHUB_OUTPUT"
