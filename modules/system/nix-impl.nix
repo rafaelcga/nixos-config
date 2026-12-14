@@ -43,7 +43,8 @@ let
 
         nix = {
           settings = {
-            auto-optimise-store = true; # Optimizes store after every build
+            # Default (64 MiB) fills up on large cache downloads, stalling them
+            download-buffer-size = 256 * 1024 * 1024;
 
             experimental-features = [
               "nix-command"
@@ -73,6 +74,12 @@ let
           #   dates = "weekly";
           #   options = "--delete-older-than 7d";
           # };
+
+          # Weekly hard-linking instead of `auto-optimise-store`, which slows every build
+          optimise = {
+            automatic = !config.boot.isContainer;
+            dates = [ "weekly" ];
+          };
         };
 
         programs.nh = lib.mkIf (!config.boot.isContainer) {
