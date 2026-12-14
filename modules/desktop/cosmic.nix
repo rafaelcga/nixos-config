@@ -93,6 +93,28 @@
                 '') cfg.toolkit
               )}
             '';
+
+            # COSMIC's dconf profile reads its own database (user-db:cosmic) over Home
+            # Manager's (user-db:user): clear the keys Home Manager sets from it, on the
+            # session's bus so running apps follow
+            home.activation.cosmicDconf = lib.hm.dag.entryAfter [ "dconfSettings" ] ''
+              keys="$newGenPath/state/dconf-keys.json"
+              bus=/run/user/$(id -u)/bus
+              if [ -z "''${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -S "$bus" ]; then
+                export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
+              fi
+              # Without a session (first boot), COSMIC's database doesn't exist yet
+              if [ -f "$keys" ] && [ -n "''${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+                profile=$(mktemp)
+                echo user-db:cosmic > "$profile"
+                for key in $(${lib.getExe pkgs.jq} -r '.[]' "$keys"); do
+                  if [ -n "$(DCONF_PROFILE="$profile" ${lib.getExe pkgs.dconf} read "$key")" ]; then
+                    run env DCONF_PROFILE="$profile" ${lib.getExe pkgs.dconf} reset "$key"
+                  fi
+                done
+                rm -f "$profile"
+              fi
+            '';
           };
 
         # The daemon exposes its GTK exports to Flatpaks through `flatpak override`,
