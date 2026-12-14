@@ -125,6 +125,21 @@
           };
 
           users.users.${userName}.extraGroups = [ "networkmanager" ];
+
+          # BBR (paced by fq): higher throughput on lossy/long paths (uploads over WAN).
+          # New network namespaces (containers) inherit the congestion control
+          boot.kernelModules = [
+            "tcp_bbr"
+            "sch_fq"
+          ];
+          boot.kernel.sysctl = {
+            "net.core.default_qdisc" = "fq";
+            "net.ipv4.tcp_congestion_control" = "bbr";
+            # Recovers from PMTU black holes (e.g. behind WireGuard tunnels)
+            "net.ipv4.tcp_mtu_probing" = 1;
+            # Idle keep-alive connections (HTTP/2, streams) keep their window
+            "net.ipv4.tcp_slow_start_after_idle" = 0;
+          };
         }
         (lib.mkIf (cfg.staticIp != null) {
           # networkd only: both managing it left NetworkManager holding stale IPv6
