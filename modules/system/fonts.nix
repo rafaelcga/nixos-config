@@ -43,8 +43,7 @@
           };
         };
 
-        # Points, as a string (Nix prints floats with six decimals). COSMIC's 14 px at 96 DPI,
-        # so GTK, Qt, Firefox's UI, the terminal and the editor match libcosmic's apps
+        # Points, as a string (Nix prints floats with 6 decimals): COSMIC's 14 px
         size = lib.mkOption {
           type = lib.types.str;
           default = "10.5";

@@ -7,7 +7,7 @@
 #
 #   provision_proton_vpn.sh <name> <proton.conf> [secrets file]
 #       From a config downloaded from Proton's dashboard (delete it afterwards).
-#       Port-forwarding VPNs (qbittorrent, slskd) need a P2P server and NAT-PMP on
+#       Port-forwarding VPNs (qbittorrent, slskd) need a P2P server with NAT-PMP on.
 #
 # Values are only passed through stdin. Secrets file defaults to secrets/beelink.yaml
 

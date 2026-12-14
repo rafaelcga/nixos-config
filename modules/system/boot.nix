@@ -31,9 +31,8 @@
               inherit (cfg) configurationLimit;
               edk2-uefi-shell.enable = true;
 
-              # Highlight the last booted entry (`@saved`), set to the new generation after
-              # a rebuild. Runs in a systemd-run unit (nh >= 4.5) with a minimal PATH: use
-              # store paths for every tool
+              # Highlight the last booted entry (`@saved`), the new generation after a
+              # rebuild. systemd-run (nh >= 4.5) gives a minimal PATH: store paths only
               extraInstallCommands =
                 let
                   sed = lib.getExe pkgs.gnused;

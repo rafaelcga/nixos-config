@@ -34,11 +34,9 @@
         ]
       );
 
-      # Backgrounds first; each tint stops where `text` would drop below 6:1, or 4.5:1
-      # (WCAG AA) on selections, which need the room to stand out. Bubbles stand above
-      # the crust chat background: surface0 in dark flavours, base in light ones, whose
-      # surfaces are darker than it. Latte's accents darken, so its outgoing bubble is
-      # tinted less, to stay lighter than that background
+      # Backgrounds first; each tint stops where `text` drops below 6:1 (4.5:1 on
+      # selections). Bubbles stand above the crust chat background (surface0 dark, base
+      # light); Latte's outgoing bubble is tinted less to stay lighter than it
       bubbleIn = if palette.dark then c.surface0 else c.base;
       bubbleOut = tint c.text 6 (if palette.dark then 0.2 else 0.1) c.${accent} c.base;
       bubbleInSelected = tint c.text 4.5 0.35 c.${accent} bubbleIn;
@@ -59,10 +57,8 @@
         bubbleInSelected
         bubbleOutSelected
       ];
-      # Colours move as little as reaches 4.5:1 for text or 3:1 for icons, lines and
-      # placeholders (WCAG AA): neutrals towards `text`, their own family; hues towards
-      # white in dark flavours and black in Latte, which keeps them recognisable
-      # (towards `text` they grey out)
+      # Colours move as little as reaches 4.5:1 (text) or 3:1 (icons, lines):
+      # neutrals towards `text`; hues towards white (black in Latte), not to grey out
       ink = lib.genAttrs color.channels (_: if palette.dark then 255 else 0);
       hue = against: {
         text = towards ink 4.5 against;
@@ -135,10 +131,8 @@
         builtins.readFile ./catppuccin.tdesktop-palette
       );
 
-      # A zipped theme, so it carries a plain chat background: crust, the darkest, as in
-      # Telegram's Night. A bare palette keeps Telegram's default wallpaper. Fails on a
-      # placeholder left unrendered (a colour the palette doesn't have) or an entry
-      # without its `;`, which makes Telegram reject the whole file
+      # Zipped, to carry a plain crust background (a bare palette keeps the wallpaper).
+      # Fails on unrendered placeholders or entries missing `;` (Telegram rejects those)
       theme =
         pkgs.runCommand "${name}.tdesktop-theme"
           {
@@ -173,11 +167,9 @@
         description = "Telegram Desktop theme in the flavor and accent (also for the Windows bundle)";
       };
 
-      # Telegram keeps the applied theme in its own data: apply this file once with
-      # Settings > Chat Settings > Chat wallpaper > Choose from file, then "Keep changes"
-      # (again when flavor or accent change). The theme editor's import reverts on close.
-      # A theme can't carry fonts: pick the sans-serif one, which the Flatpak sees in
-      # ~/.local/share/fonts, under Chat Settings > Font family
+      # Telegram keeps its own copy: apply this once (and on flavor/accent changes) via Chat
+      # Settings > Chat wallpaper > Choose from file, "Keep changes" (the theme editor's
+      # import reverts). Fonts aren't themable: pick one under Chat Settings > Font family
       config = lib.mkIf telegram {
         home-manager.users.${userName} =
           { config, lib, ... }:

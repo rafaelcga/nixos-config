@@ -12,9 +12,8 @@
 
       inherit (config.modules.nixos.catppuccin) palette;
 
-      # Over the Next theme, from the release's stylesheets (`catppuccin.py`): its colour
-      # variables remapped to the flavor, its saturating backdrops toned down, the accent.
-      # The official port only covers the legacy theme
+      # Generated from the release's Next theme (`catppuccin.py`): colours remapped to
+      # the flavor, backdrops toned down. The official port only covers the legacy theme
       themeBase = if palette.dark then "next-dark" else "next-light";
       css =
         pkgs.runCommand "trilium-catppuccin-${flavor}.css" { nativeBuildInputs = [ pkgs.python3 ]; }
