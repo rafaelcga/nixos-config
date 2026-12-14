@@ -1,69 +1,217 @@
-# Each container's options: `modules.nixos.containers.services.<name>`
+# All container options: `modules.nixos.containers.*` (services, vpns, bridge, backup...)
 {
   flake.modules.nixos.containers =
     { config, lib, ... }:
     let
-      hostConfig = config;
+      cfg = config.modules.nixos.containers;
+      localLib = config.lib.local;
+      # The submodules below shadow `config`
+      userGroup = config.users.users.${config.modules.nixos.user.name}.group;
 
-      containerOpts =
+      subnetOpts =
+        { config, ... }:
         {
-          config,
-          lib,
-          name,
-          ...
-        }:
-        let
-          localLib = hostConfig.lib.local;
-          cfg = hostConfig.modules.nixos.containers;
-
-          mountOpts =
-            { name, ... }:
-            {
-              options = {
-                hostPath = lib.mkOption {
-                  type = lib.types.str;
-                  default = name;
-                  defaultText = lib.literalExpression "<mount point>";
-                  description = "Location of the host path to be mounted. Defaults to the mount point.";
-                };
-
-                isReadOnly = lib.mkOption {
-                  type = lib.types.bool;
-                  default = true;
-                  description = "Determine whether the mounted path will be accessed in read-only mode.";
-                };
-              };
+          options = {
+            address = lib.mkOption {
+              type = lib.types.str;
+              description = "IPv4 or IPv6 address of the subnet";
             };
 
-          ownerOption = lib.mkOption {
-            type = lib.types.enum [
-              "root"
-              "container"
-            ];
-            default = "root";
-            description = ''
-              Owner of the file on the host: root (sops-nix default; e.g. for systemd credentials)
-              or the shared container user
+            mask = lib.mkOption {
+              type = lib.types.int;
+              description = "Subnet mask in CIDR notation";
+            };
+
+            host = lib.mkOption {
+              type = lib.types.str;
+              default = localLib.addToAddress config.address 1;
+              readOnly = true;
+              internal = true;
+              description = "Address of the host machine within the container bridge";
+            };
+
+            cidr = lib.mkOption {
+              type = lib.types.str;
+              default = "${config.address}/${toString config.mask}";
+              readOnly = true;
+              internal = true;
+              description = "The subnet in CIDR notation";
+            };
+          };
+        };
+
+      bridgeOpts = {
+        options = {
+          name = lib.mkOption {
+            type = lib.types.str;
+            default = "br-containers";
+            description = "Container network bridge interface name";
+          };
+
+          ipv4 = lib.mkOption {
+            type = lib.types.submodule subnetOpts;
+            default = {
+              address = "172.22.0.0";
+              mask = 24;
+            };
+            description = "IPv4 subnet configuration";
+          };
+
+          ipv6 = lib.mkOption {
+            type = lib.types.submodule subnetOpts;
+            # Random ULA prefix (RFC 4193): fc00::/8 is reserved, not for local use
+            default = {
+              address = "fde8:a774:9476::";
+              mask = 64;
+            };
+            description = "IPv6 subnet configuration";
+          };
+        };
+      };
+
+      userOpts =
+        { config, ... }:
+        {
+          options = {
+            name = lib.mkOption {
+              type = lib.types.str;
+              default = "container";
+              description = "User name for containers UID in host system";
+            };
+
+            user = lib.mkOption {
+              type = lib.types.str;
+              default = config.name;
+              readOnly = true;
+              internal = true;
+              description = "Alias of `name`: `inherit (user) user group;` sets a service's owner";
+            };
+
+            uid = lib.mkOption {
+              type = lib.types.int;
+              default = 2000;
+              description = "Container's main user account UID";
+            };
+
+            group = lib.mkOption {
+              type = lib.types.str;
+              default = userGroup;
+              readOnly = true;
+              internal = true;
+              description = "Container's main user account group";
+            };
+          };
+        };
+
+      vpnOpts =
+        { config, name, ... }:
+        {
+          options = {
+            uid = lib.mkOption {
+              type = lib.types.int;
+              description = "Unique ID of the VPN container (see `services.<name>.uid`)";
+            };
+
+            containerName = lib.mkOption {
+              type = lib.types.str;
+              default = "vpn-${name}";
+              readOnly = true;
+              internal = true;
+              description = "Name of the VPN container (`services.<containerName>`)";
+            };
+
+            secretsPrefix = lib.mkOption {
+              type = lib.types.str;
+              default = "wireguard/proton/${name}";
+              readOnly = true;
+              internal = true;
+              description = "sops path of the WireGuard config's `public_key`, `private_key` and `endpoint`";
+            };
+
+            portForwarding = lib.mkEnableOption ''
+              NAT-PMP port forwarding (Proton P2P servers) to the one container using the VPN.
+              It gets the port in `forwardedPort.file` and must listen on it
             '';
-          };
 
-          secretOpts = {
-            options = {
-              owner = ownerOption;
-              mount = lib.mkEnableOption "mounting it read-only at the same path, for the container to read";
+            portDir = lib.mkOption {
+              type = lib.types.str;
+              default = "/run/vpn-ports/${name}";
+              readOnly = true;
+              internal = true;
+              description = "Host directory sharing the forwarded port with the container using the VPN";
+            };
+
+            users = lib.mkOption {
+              type = lib.types.attrsOf lib.types.raw;
+              # `vpn` first: VPN containers' `enable` depends on this
+              default = lib.filterAttrs (
+                _: containerConfig: containerConfig.vpn == name && containerConfig.enable
+              ) cfg.services;
+              readOnly = true;
+              internal = true;
+              description = "Enabled containers routed through the VPN";
+            };
+
+            enable = lib.mkOption {
+              type = lib.types.bool;
+              default = config.users != { };
+              readOnly = true;
+              internal = true;
+              description = "Whether the VPN container runs: only while a container uses it";
             };
           };
+        };
 
-          templateOpts = {
-            options = {
-              owner = ownerOption;
-              content = lib.mkOption {
-                type = lib.types.lines;
-                description = "Template content, with `config.sops.placeholder` values";
-              };
+      mountOpts =
+        { name, ... }:
+        {
+          options = {
+            hostPath = lib.mkOption {
+              type = lib.types.str;
+              default = name;
+              defaultText = lib.literalExpression "<mount point>";
+              description = "Location of the host path to be mounted. Defaults to the mount point.";
+            };
+
+            isReadOnly = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = "Determine whether the mounted path will be accessed in read-only mode.";
             };
           };
-        in
+        };
+
+      ownerOption = lib.mkOption {
+        type = lib.types.enum [
+          "root"
+          "container"
+        ];
+        default = "root";
+        description = ''
+          Owner of the file on the host: root (sops-nix default; e.g. for systemd credentials)
+          or the shared container user
+        '';
+      };
+
+      secretOpts = {
+        options = {
+          owner = ownerOption;
+          mount = lib.mkEnableOption "mounting it read-only at the same path, for the container to read";
+        };
+      };
+
+      templateOpts = {
+        options = {
+          owner = ownerOption;
+          content = lib.mkOption {
+            type = lib.types.lines;
+            description = "Template content, with `config.sops.placeholder` values";
+          };
+        };
+      };
+
+      serviceOpts =
+        { config, name, ... }:
         {
           options = {
             enable = lib.mkEnableOption "Enable container@${name}";
@@ -130,7 +278,7 @@
 
             ociNetwork = lib.mkOption {
               type = lib.types.str;
-              default = if config.behindVpn then "containers-vpn" else "containers";
+              default = if config.vpn != null then "containers-vpn-${config.vpn}" else "containers";
               readOnly = true;
               internal = true;
               description = "Podman network on the bridge (see `modules.nixos.containers.ociNetworks`)";
@@ -258,10 +406,50 @@
               '';
             };
 
-            behindVpn = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = "Whether to protect the container behind a VPN";
+            vpn = lib.mkOption {
+              type = lib.types.nullOr (lib.types.enum (lib.attrNames cfg.vpns));
+              default = null;
+              description = "VPN (`modules.nixos.containers.vpns`) routing the container's traffic";
+            };
+
+            forwardedPort = {
+              file = lib.mkOption {
+                type = lib.types.str;
+                default = "/run/forwarded-port/port";
+                readOnly = true;
+                internal = true;
+                description = ''
+                  With a port-forwarding `vpn`: file holding the forwarded port, inside the
+                  container. Absent until the VPN gets one
+                '';
+              };
+
+              restartUnits = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ "qbittorrent.service" ];
+                description = ''
+                  nspawn: units in the container to restart when the forwarded port changes.
+                  OCI containers restart whole
+                '';
+              };
+
+              command = lib.mkOption {
+                type = lib.types.lines;
+                default = "";
+                example = ''curl -d "port=$PORT" http://127.0.0.1:8080/api/port'';
+                description = ''
+                  nspawn: shell commands run in the container when the forwarded port changes,
+                  with it in `$PORT`, e.g. to apply it live instead of through `restartUnits`
+                '';
+              };
+
+              environmentVariable = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                example = "TORRENTING_PORT";
+                description = "OCI: environment variable set to the forwarded port, for images taking it so";
+              };
             };
 
             enableBackup = lib.mkOption {
@@ -349,19 +537,141 @@
             };
           };
 
-          config = lib.mkMerge [
-            (lib.mkIf (config.containerPort != null) {
-              hostPorts."${name}" = lib.mkDefault config.hostPort;
-              containerPorts."${name}" = lib.mkDefault config.containerPort;
-            })
-          ];
+          config = lib.mkIf (config.containerPort != null) {
+            hostPorts.${name} = lib.mkDefault config.hostPort;
+            containerPorts.${name} = lib.mkDefault config.containerPort;
+          };
         };
     in
     {
-      options.modules.nixos.containers.services = lib.mkOption {
-        type = lib.types.attrsOf (lib.types.submodule containerOpts);
-        default = { };
-        description = "Enabled containers";
+      options.modules.nixos.containers = {
+        bridge = lib.mkOption {
+          type = lib.types.submodule bridgeOpts;
+          default = { };
+          description = "Container bridge network configuration";
+        };
+
+        dataDir = lib.mkOption {
+          type = lib.types.str;
+          default = "/srv/containers";
+          description = "Default host directory where container data will be saved";
+        };
+
+        cleanAge = lib.mkOption {
+          type = lib.types.str;
+          default = "7d";
+          description = "Age after which unused files in the containers' `cleanDirs` are deleted";
+        };
+
+        mediaDir = lib.mkOption {
+          type = lib.types.str;
+          example = "/mnt/media";
+          description = ''
+            Host directory of the media library (Movies, Shows, Music), mounted by the
+            containers that use it. No default: it depends on the host's disks
+          '';
+        };
+
+        user = lib.mkOption {
+          type = lib.types.submodule userOpts;
+          default = { };
+          description = "Container user configuration";
+        };
+
+        services = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.submodule serviceOpts);
+          default = { };
+          description = "Enabled containers";
+        };
+
+        vpns = lib.mkOption {
+          type = lib.types.attrsOf (lib.types.submodule vpnOpts);
+          default = { };
+          description = ''
+            Proton VPN WireGuard tunnels, each in a container (`vpn-<name>`) gatewaying those with
+            `services.<name>.vpn` set to it. Started only while one of them is enabled
+          '';
+        };
+
+        nspawnModules = lib.mkOption {
+          type = lib.types.listOf lib.types.deferredModule;
+          default = [ ];
+          description = "NixOS modules every nspawn container imports (e.g. the host's Nix setup)";
+        };
+
+        lanSubnets = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [
+            config.modules.nixos.home-vpn.network.subnet
+            "172.16.0.0/12"
+            "192.168.0.0/16"
+            cfg.bridge.ipv6.cidr
+          ];
+          description = "Subnets considered local: allowed to query DNS and, IPv4 ones, bypassing the VPN";
+        };
+
+        ociNetworks = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submodule {
+              options = {
+                gateway = lib.mkOption {
+                  type = lib.types.str;
+                  description = "IPv4 default gateway of the network's containers";
+                };
+                ipv6 = lib.mkOption {
+                  type = lib.types.bool;
+                  default = true;
+                  description = "Whether containers get their IPv6 address, routed via the bridge host";
+                };
+              };
+            }
+          );
+          default = { };
+          internal = true;
+          description = ''
+            Podman networks on the container bridge, by name. Unmanaged: podman only plugs
+            containers in (no bridge changes, NAT or port publishing), like nspawn
+          '';
+        };
+
+        gpuDevices = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [
+            "/dev/dri/card0"
+            "/dev/dri/renderD128"
+          ];
+          description = "List of available GPU devices";
+        };
+
+        backup = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Enable restic automatic backup of containers' data";
+          };
+
+          remotePath = lib.mkOption {
+            type = lib.types.str;
+            default = "proton:backups/containers-restic";
+            description = "rclone remote and path holding the restic repository";
+          };
+
+          extraExcludes = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "Additional restic patterns, relative to dataDir, to exclude from the backup";
+          };
+
+          forgetArgs = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [
+              "--keep-daily=7"
+              "--keep-weekly=4"
+              "--keep-monthly=6"
+            ];
+            description = "Retention policy passed to `restic forget`";
+          };
+        };
       };
     };
 }
