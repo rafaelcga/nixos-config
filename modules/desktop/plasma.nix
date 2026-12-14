@@ -10,7 +10,9 @@
       cfg = config.modules.nixos.plasma;
       inherit (config.modules.nixos) fonts;
       # Qt 6's font string: family, point size, then Qt's defaults (normal weight). Sizes
-      # are Plasma's
+      # are Plasma's (10 and 8 in Noto Sans, 10 in Hack) a point up: Atkinson Hyperlegible
+      # Next's x-height is 0.496 em to Noto Sans's 0.536, Monaspace Neon's 0.513 to
+      # Hack's 0.547
       qtFont = font: size: "${font.family},${toString size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1";
     in
     {
@@ -53,18 +55,18 @@
             TerminalApplication=ghostty
             TerminalService=com.mitchellh.ghostty.desktop
             ${lib.optionalString fonts.enable ''
-              font=${qtFont fonts.sansSerif 10}
-              fixed=${qtFont fonts.monospace 10}
-              menuFont=${qtFont fonts.sansSerif 10}
-              toolBarFont=${qtFont fonts.sansSerif 10}
-              smallestReadableFont=${qtFont fonts.sansSerif 8}
+              font=${qtFont fonts.sansSerif 11}
+              fixed=${qtFont fonts.monospace 11}
+              menuFont=${qtFont fonts.sansSerif 11}
+              toolBarFont=${qtFont fonts.sansSerif 11}
+              smallestReadableFont=${qtFont fonts.sansSerif 9}
             ''}
             [KScreen]
             XwaylandClientsScale[$i]=${lib.boolToString cfg.x11AppsScaleThemselves}
             ${lib.optionalString fonts.enable ''
 
               [WM]
-              activeFont=${qtFont fonts.sansSerif 10}
+              activeFont=${qtFont fonts.sansSerif 11}
             ''}
           '';
         };

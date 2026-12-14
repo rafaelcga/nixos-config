@@ -52,7 +52,9 @@
       // lib.optionalAttrs (firefoxStyles != { }) {
         "firefox/user.js" = lib.concatLines (
           lib.mapAttrsToList (name: value: "user_pref(${builtins.toJSON name}, ${builtins.toJSON value});") (
-            firefox.profiles.default.settings // { "browser.startup.preXulSkeletonUI" = false; }
+            # Not the UI fonts' overrides: they copy Windows' own size (modules/apps/firefox)
+            lib.filterAttrs (name: _: !lib.hasPrefix "ui.font." name) firefox.profiles.default.settings
+            // { "browser.startup.preXulSkeletonUI" = false; }
           )
         );
       };
