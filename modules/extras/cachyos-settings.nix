@@ -12,22 +12,25 @@
     in
     {
       options.modules.nixos.cachyos-settings = {
-        enable = lib.mkEnableOption "Enable CachyOS optimizations";
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = !config.boot.isContainer;
+          description = "Enable CachyOS optimizations";
+        };
       };
 
       config = lib.mkIf cfg.enable {
-        services = {
-          udev = {
-            enable = true;
-            packages = [ cachyos-settings ];
-          };
-
-          ananicy = {
-            enable = true;
-            package = pkgs.ananicy-cpp;
-            rulesProvider = pkgs.ananicy-rules-cachyos;
-          };
+        # No ananicy-cpp: its renicing skews sched_ext's own latency heuristics
+        services.udev = {
+          enable = true;
+          packages = [ cachyos-settings ];
         };
+
+        # Fewer THP allocation stalls (compaction deferred to kcompactd)
+        systemd.tmpfiles.rules = [ "w! /sys/kernel/mm/transparent_hugepage/defrag - - - - defer+madvise" ];
+
+        # Split locks are throttled by default, stuttering some (often Windows) games
+        boot.kernel.sysctl."kernel.split_lock_mitigate" = 0;
 
         environment = {
           etc = {
