@@ -46,6 +46,63 @@
         in
         "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
 
+      # Service groups of `serviceData` entries; Network also gets Caddy (with a widget)
+      groups = {
+        Library = [
+          "radarr"
+          "sonarr"
+          "bazarr"
+          "unmanic"
+          "soulsync"
+        ];
+        Downloads = [
+          "prowlarr"
+          "trawl"
+          "qbittorrent"
+          "slskd"
+          "cobalt"
+        ];
+        Streaming = [
+          "jellyfin"
+          "navidrome"
+        ];
+        Network = [
+          "adguard"
+          "ddns-updater"
+          "ntfy"
+        ];
+        Apps = [
+          "trilium"
+          "firefly-iii"
+          "firefly-iii-importer"
+        ];
+      };
+      extraWidgetCards.Network = lib.optional caddy.enable "caddy";
+
+      hasWidget = name: serviceData.${name}.widgetFields != [ ];
+
+      # Enabled ones (an empty `{}` entry would crash Homepage), widget cards first, else
+      # in the given order. Equal heights stretch each row to its tallest card
+      groupMembers =
+        group:
+        let
+          enabled = lib.filter (name: cfg_containers.${serviceData.${name}.container}.enable) groups.${group};
+          byWidget = lib.partition hasWidget enabled;
+        in
+        byWidget.right ++ byWidget.wrong;
+
+      # One row per kind of card: as many columns as widget cards (up to 4), so plain
+      # cards aren't stretched next to widget ones
+      groupColumns =
+        group:
+        let
+          members = groupMembers group;
+          extra = lib.length (extraWidgetCards.${group} or [ ]);
+          widgets = extra + lib.count hasWidget members;
+          total = extra + lib.length members;
+        in
+        if widgets == 0 || widgets == total then 4 else lib.min 4 widgets;
+
       # Layout tweaks (theme: external/catppuccin/homepage.nix)
       customCSS = ''
         /* Center the header widgets; the right-aligned slot is empty unless
@@ -193,12 +250,12 @@
                     };
                   in
                   [
-                    (mkLayout "Media" "Library" "mdi-multimedia" 4)
-                    (mkLayout "Media" "Downloads" "mdi-download" 4)
-                    (mkLayout "Media" "Streaming" "mdi-broadcast" 4)
+                    (mkLayout "Media" "Library" "mdi-multimedia" (groupColumns "Library"))
+                    (mkLayout "Media" "Downloads" "mdi-download" (groupColumns "Downloads"))
+                    (mkLayout "Media" "Streaming" "mdi-broadcast" (groupColumns "Streaming"))
                     (mkLayout "Media" "Release Calendar" "mdi-calendar" 1)
-                    (mkLayout "Home" "Network" "mdi-router-network-wireless" 4)
-                    (mkLayout "Home" "Apps" "mdi-apps" 4)
+                    (mkLayout "Home" "Network" "mdi-router-network-wireless" (groupColumns "Network"))
+                    (mkLayout "Home" "Apps" "mdi-apps" (groupColumns "Apps"))
                   ];
               };
 
@@ -241,38 +298,18 @@
                       };
                     };
 
-                  # Keep the given order (attrsets would sort by name). Disabled services are
-                  # dropped: an empty `{}` entry would crash Homepage
-                  mkGroup =
-                    names:
-                    map (name: mkService name serviceData.${name}) (
-                      lib.filter (name: cfg_containers.${serviceData.${name}.container}.enable) names
-                    );
+                  # A list keeps the order (attrsets would sort by name)
+                  mkGroup = group: map (name: mkService name serviceData.${name}) (groupMembers group);
                 in
                 [
                   {
-                    "Library" = mkGroup [
-                      "radarr"
-                      "sonarr"
-                      "bazarr"
-                      "unmanic"
-                      "soulsync"
-                    ];
+                    "Library" = mkGroup "Library";
                   }
                   {
-                    "Downloads" = mkGroup [
-                      "prowlarr"
-                      "trawl"
-                      "qbittorrent"
-                      "slskd"
-                      "cobalt"
-                    ];
+                    "Downloads" = mkGroup "Downloads";
                   }
                   {
-                    "Streaming" = mkGroup [
-                      "jellyfin"
-                      "navidrome"
-                    ];
+                    "Streaming" = mkGroup "Streaming";
                   }
                 ]
                 ++ lib.optional cfg_containers.servarr.enable {
@@ -319,18 +356,10 @@
                           };
                         };
                       }
-                      ++ (mkGroup [
-                        "adguard"
-                        "ddns-updater"
-                        "ntfy"
-                      ]);
+                      ++ mkGroup "Network";
                   }
                   {
-                    "Apps" = mkGroup [
-                      "trilium"
-                      "firefly-iii"
-                      "firefly-iii-importer"
-                    ];
+                    "Apps" = mkGroup "Apps";
                   }
                 ];
 

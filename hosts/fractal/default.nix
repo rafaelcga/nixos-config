@@ -2,6 +2,7 @@
 {
   modules.nixos = {
     # System
+    scheduler.mode = "Gaming";
     fonts.enable = true;
     # Hardware
     audio.enable = true;
@@ -32,7 +33,6 @@
     cursor.enable = true;
     papirus.enable = true;
     # Features
-    cachyos-settings.enable = true;
     flatpak = {
       enable = true;
       packages = [

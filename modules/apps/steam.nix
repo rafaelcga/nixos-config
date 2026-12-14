@@ -35,6 +35,8 @@
 
       config = lib.mkIf cfg.enable {
         hardware.steam-hardware.enable = true; # Steam controllers and such
+        # For PROTON_USE_NTSYNC: a module that nothing autoloads
+        boot.kernelModules = lib.mkIf (!config.boot.isContainer) [ "ntsync" ];
         programs.steam = {
           enable = true;
           package = lib.mkIf (!cfg.preferNonDefaultGpu) (

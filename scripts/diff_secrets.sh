@@ -94,7 +94,7 @@ CHECKS = [  # (path regex, value regex or callable, description)
     (r"porkbun/api_secret_key", r"sk1_[A-Za-z0-9]{20,}", "sk1_…"),
     (r"servarr/.*", r"[0-9a-f]{32}", "32 hex"),
     (r"wireguard/.*/(private|public)_key", B64_KEY, "WireGuard key"),
-    (r"wireguard/proton/endpoint", r"[0-9.]+|[0-9a-fA-F:]+", "IP, no port"),
+    (r"wireguard/proton/[^/]+/endpoint", r"[0-9.]+|[0-9a-fA-F:]+", "IP, no port"),
     (r"passwords/user", r"\$(y|gy|7|6|5|2[aby])\$.+", "crypt hash (mkpasswd)"),
     (r"qbittorrent/password_hash", r"@ByteArray\([A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+\)", "@ByteArray(salt:hash)"),
     (r"passwords/services_bcrypt", r"\$2[aby]\$\d\d\$.{53}", "bcrypt"),

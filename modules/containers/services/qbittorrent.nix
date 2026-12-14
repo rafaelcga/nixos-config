@@ -3,6 +3,7 @@
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
@@ -14,14 +15,30 @@
       # Replaced at service start with the PBKDF2 hash from sops
       passwordSecret = config.sops.secrets."qbittorrent/password_hash".path;
       passwordPlaceholder = "@QBITTORRENT_PASSWORD_HASH@";
+      # Replaced with the VPN's forwarded port, or dropped (a random one) until it has one
+      portPlaceholder = "@QBITTORRENT_PORT@";
     in
     lib.mkMerge [
       {
+        modules.nixos.containers.vpns.qbittorrent = {
+          uid = 14;
+          portForwarding = true;
+        };
+
         modules.nixos.containers.services.qbittorrent = {
           uid = 6;
           containerPort = 8080;
           dataDir = "/var/lib/qBittorrent";
-          behindVpn = true;
+          vpn = "qbittorrent";
+          # Applied live; read at start too (see `portPlaceholder`)
+          forwardedPort.command = ''
+            if systemctl is-active --quiet qbittorrent.service; then
+              ${lib.getExe pkgs.curl} --fail --silent --show-error \
+                --retry 10 --retry-connrefused --retry-delay 3 \
+                --data-urlencode "json={\"listen_port\":$PORT}" \
+                http://127.0.0.1:${toString cfg.containerPort}/api/v2/app/setPreferences
+            fi
+          '';
           excludeFromBackup = [
             "downloads/**"
             "qBittorrent/data/logs/**"
@@ -39,14 +56,24 @@
             let
               savePath = "${cfg.dataDir}/downloads";
               tempPath = "${savePath}/incomplete";
+              recycleBin = "${savePath}/.RecycleBin";
               configFile = "${config.services.qbittorrent.profileDir}/qBittorrent/config/qBittorrent.conf";
             in
             {
               # Runs after the module has installed qBittorrent.conf from `serverConfig`
               systemd.services.qbittorrent.serviceConfig.ExecStartPre = lib.mkAfter [
-                (pkgs.writeShellScript "qbittorrent-set-password" ''
+                (pkgs.writeShellScript "qbittorrent-fill-config" ''
                   hash="$(< "${passwordSecret}")"
-                  ${lib.getExe pkgs.gnused} -i "s|${passwordPlaceholder}|$hash|" "${configFile}"
+                  port_file="${cfg.forwardedPort.file}"
+                  if [[ -r $port_file ]]; then
+                    port_expr="s|${portPlaceholder}|$(< "$port_file")|"
+                  else
+                    port_expr="/${portPlaceholder}/d"
+                  fi
+                  ${lib.getExe pkgs.gnused} -i \
+                    -e "s|${passwordPlaceholder}|$hash|" \
+                    -e "$port_expr" \
+                    "${configFile}"
                 '')
               ];
 
@@ -56,8 +83,6 @@
 
                 webuiPort = cfg.containerPort;
                 profileDir = cfg.dataDir;
-                # The torrenting port
-                openFirewall = true;
 
                 serverConfig = {
                   LegalNotice.Accepted = true;
@@ -70,6 +95,7 @@
                     SlowTorrentsDownloadRate = 100;
                     SlowTorrentsUploadRate = 100;
                     AnonymousModeEnabled = true;
+                    Port = portPlaceholder;
                     DefaultSavePath = savePath;
                     Preallocation = true;
                     TempPath = tempPath;
@@ -87,12 +113,85 @@
                       Password_PBKDF2 = passwordPlaceholder;
                       HostHeaderValidation = false;
                       CSRFProtection = false;
+                      # The forwarded port's live update (`forwardedPort.command`) and qbit-manage
+                      LocalHostAuth = false;
                     }
                     # The *arr apps (servarr container) skip the login
                     // lib.optionalAttrs servarr.enable {
                       AuthSubnetWhitelistEnabled = true;
                       AuthSubnetWhitelist = "${servarr.address}/32";
                     };
+                  };
+                };
+              };
+
+              # Weekly cleanup, in case a torrent's files are left behind
+              services.qbit-manage = {
+                enable = true;
+                inherit (user) user group;
+
+                settings = {
+                  qbt = {
+                    host = "127.0.0.1:${toString cfg.containerPort}";
+                    user = null;
+                    pass = null;
+                  };
+                  directory = {
+                    root_dir = savePath;
+                    recycle_bin = recycleBin;
+                    orphaned_dir = "${savePath}/orphaned_data";
+                  };
+                  cat = { };
+                  # Either must be non-empty; tags are only applied with `tagUpdate`
+                  tracker.other.tag = "other";
+
+                  # Seeding goal: ratio 2 or 14 days, then stopped by qBittorrent and
+                  # removed with its files (to the recycle bin) on the next run
+                  share_limits.default = {
+                    priority = 1;
+                    max_ratio = 2.0;
+                    max_seeding_time = "14d";
+                    cleanup = true;
+                    share_limit_action = "Stop";
+                    add_group_to_tag = false;
+                  };
+
+                  recyclebin = {
+                    enabled = true;
+                    empty_after_x_days = 7;
+                    save_torrents = false;
+                  };
+
+                  # Files no torrent references: moved to `orphaned_dir`, deleted a week later
+                  orphaned = {
+                    empty_after_x_days = 7;
+                    min_file_age_minutes = 24 * 60;
+                    exclude_patterns = [ "${recycleBin}/**" ];
+                    # Larger runs are skipped: review those by hand
+                    max_orphaned_files_to_delete = 50;
+                  };
+                };
+
+                commands = {
+                  remOrphaned = true;
+                  remUnregistered = true;
+                  shareLimits = true;
+                };
+              };
+
+              systemd = {
+                services.qbit-manage = {
+                  # Only from the timer, not at boot or on switch
+                  wantedBy = lib.mkForce [ ];
+                  after = [ "qbittorrent.service" ];
+                  requires = [ "qbittorrent.service" ];
+                };
+                timers.qbit-manage = {
+                  wantedBy = [ "timers.target" ];
+                  timerConfig = {
+                    OnCalendar = "weekly";
+                    Persistent = true;
+                    RandomizedDelaySec = "1h";
                   };
                 };
               };

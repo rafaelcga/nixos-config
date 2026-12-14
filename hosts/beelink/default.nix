@@ -1,6 +1,7 @@
 {
   modules.nixos = {
     # System
+    scheduler.mode = "Server";
     networking = {
       staticIp = "192.168.1.2";
       defaultInterface = "enp1s0";
