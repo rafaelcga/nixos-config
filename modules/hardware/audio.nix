@@ -1,9 +1,9 @@
-{ inputs, ... }:
 {
   flake.modules.nixos.audio =
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
@@ -11,28 +11,46 @@
       cfg = config.modules.nixos.audio;
     in
     {
-      imports = [ inputs.musnix.nixosModules.musnix ];
-
       options.modules.nixos.audio = {
         enable = lib.mkEnableOption "Enable audio through PipeWire";
 
         sampleRate = lib.mkOption {
           type = lib.types.int;
           default = 48000;
-          description = "Audio sample rate in Hz";
+          description = "Default audio sample rate in Hz";
         };
 
         bufferSize = lib.mkOption {
           type = lib.types.int;
-          default = 128;
-          description = "Audio buffer size (number of sample)";
+          default = 256;
+          description = "Default buffer size (quantum, in samples); apps like DAWs may request down to 64";
         };
       };
 
       config = lib.mkIf cfg.enable {
-        musnix.enable = true;
         security.rtkit.enable = true;
+        # JACK apps (DAWs) via `pw-jack <app>`
+        environment.systemPackages = [ pkgs.pipewire.jack ];
         users.users.${userName}.extraGroups = [ "audio" ];
+
+        # Realtime priority and locked memory for JACK/PipeWire clients (DAWs)
+        security.pam.loginLimits = [
+          {
+            domain = "@audio";
+            item = "rtprio";
+            type = "-";
+            value = "95";
+          }
+          {
+            domain = "@audio";
+            item = "memlock";
+            type = "-";
+            value = "unlimited";
+          }
+        ];
+
+        # Lower scheduling latency than the default lazy preemption, at a small throughput cost
+        boot.kernelParams = lib.mkIf (!config.boot.isContainer) [ "preempt=full" ];
 
         services.pipewire = {
           enable = true;
@@ -54,38 +72,20 @@
             };
           };
 
-          extraConfig = {
-            pipewire."92-low-latency" = {
-              "context.properties" = {
-                "default.clock.rate" = cfg.sampleRate;
-                "default.clock.quantum" = cfg.bufferSize;
-                "default.clock.min-quantum" = cfg.bufferSize;
-                "default.clock.max-quantum" = cfg.bufferSize;
-              };
+          extraConfig.pipewire."92-recording" = {
+            "context.properties" = {
+              "default.clock.rate" = cfg.sampleRate;
+              # Follows the project's rate instead of resampling
+              "default.clock.allowed-rates" = [
+                44100
+                48000
+                88200
+                96000
+              ];
+              "default.clock.quantum" = cfg.bufferSize;
+              "default.clock.min-quantum" = 64;
+              "default.clock.max-quantum" = 2048;
             };
-            pipewire-pulse."92-low-latency" =
-              let
-                latency = "${toString cfg.bufferSize}/${toString cfg.sampleRate}";
-              in
-              {
-                "context.properties" = [
-                  {
-                    name = "libpipewire-module-protocol-pulse";
-                    args = { };
-                  }
-                ];
-                "pulse.properties" = {
-                  "pulse.min.req" = latency;
-                  "pulse.default.req" = latency;
-                  "pulse.max.req" = latency;
-                  "pulse.min.quantum" = latency;
-                  "pulse.max.quantum" = latency;
-                };
-                "stream.properties" = {
-                  "node.latency" = latency;
-                  "resample.quality" = 1;
-                };
-              };
           };
         };
       };

@@ -145,26 +145,6 @@
         "type": "github"
       }
     },
-    "musnix": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796172368,
-        "narHash": "sha256-q2EkieIm+aIHSPPFAoTdWichIOdN6XBlxJ/HY+cBuRA=",
-        "owner": "musnix",
-        "repo": "musnix",
-        "rev": "bd08173d4865aacb19f131bcdd6e159b1975716b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "musnix",
-        "repo": "musnix",
-        "type": "github"
-      }
-    },
     "nix-flatpak": {
       "locked": {
         "lastModified": 1791644268,
@@ -236,7 +216,6 @@
         "home-manager": "home-manager",
         "iets": "iets",
         "import-tree": "import-tree",
-        "musnix": "musnix",
         "nix-flatpak": "nix-flatpak",
         "nixpkgs": "nixpkgs_2",
         "sonora": "sonora",
