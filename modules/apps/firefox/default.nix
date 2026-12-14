@@ -1,6 +1,11 @@
 {
   flake.modules.homeManager.firefox =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.modules.home-manager.firefox;
     in
@@ -12,6 +17,12 @@
       config = lib.mkIf cfg.enable {
         programs.firefox = {
           enable = true;
+          # Offered for PDFs (built-in viewer): nixpkgs' entry doesn't declare them
+          package = pkgs.firefox.overrideAttrs (old: {
+            buildCommand = old.buildCommand + ''
+              sed -i '/^MimeType=/ s|;*$|;application/pdf;|' $out/share/applications/firefox.desktop
+            '';
+          });
 
           # Extensions come from Sync; Catppuccin through stylesheets (./catppuccin.nix)
           profiles.default = { };
