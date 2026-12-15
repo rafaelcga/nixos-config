@@ -12,14 +12,21 @@
       themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
 
       # Jellyfin's logo (jellyfin-ux@69a2b7b branding/SVG) rendered over the stock PNGs,
-      # which the web client loads by hashed names; gradient: the accent and the hue two on
+      # which the web client loads by hashed names; gradient: the accent and the accent whose
+      # OKLCH hue is nearest the stock step (#aa5cc3 → #00a4dc: 86°), either way (mauve → sapphire)
       jellyfinWeb =
         let
           accents = lib.filter (c: c.accent) (lib.attrValues palette.colors);
           first = palette.colors.${accent};
-          second = lib.findFirst (
-            c: c.order == lib.mod (first.order + 2) (builtins.length accents)
-          ) first accents;
+          abs = x: if x < 0 then -x else x;
+          hueGap =
+            c:
+            let
+              d = abs (c.oklch.h - first.oklch.h);
+            in
+            if d > 180 then 360 - d else d;
+          miss = c: abs (hueGap c - 86);
+          second = lib.foldl' (best: c: if miss c < miss best then c else best) first accents;
         in
         pkgs.runCommand pkgs.jellyfin-web.name
           {
@@ -63,6 +70,13 @@
 
         .textarea-mono {
           font-family: monospace;
+        }
+
+        /* The React header (MUI AppBar) fills once scrolled; the port only themes .skinHeader */
+        .MuiAppBar-colorDefault {
+          color: var(--main-text) !important;
+          background-color: var(--second-background) !important;
+          background-image: none !important;
         }
       '';
 
