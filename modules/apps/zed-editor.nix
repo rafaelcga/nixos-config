@@ -29,7 +29,8 @@
           };
         };
         agent = {
-          # Unsandboxed so the agent can work outside the repo; tool_permissions is the only guard.
+          # Unsandboxed: bwrap blocks Unix sockets, so nix can't reach its daemon. tool_permissions
+          # is the only guard.
           # Regexes catch mistakes and naive injections, not a model set on bypassing them
           # (`uv run python -c`, scripts it writes), and read_file/grep aren't gated at all.
           sandbox_permissions.allow_unsandboxed = true;
@@ -88,6 +89,7 @@
                 delete_path = fileTool;
                 move_path = fileTool;
                 copy_path = fileTool;
+                create_directory = fileTool;
                 # Unsandboxed fetch reaches any host: prompt outside docs and local servers
                 fetch = {
                   default = "confirm";
@@ -169,6 +171,7 @@
                 display_name = llama-cpp.model.displayName;
                 max_tokens = llama-cpp.model.ctxSize;
                 supports_tools = llama-cpp.model.supportsTools;
+                supports_thinking = llama-cpp.model.supportsThinking;
                 supports_images = llama-cpp.model.vision;
               }
             ];

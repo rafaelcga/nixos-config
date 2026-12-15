@@ -60,6 +60,12 @@
             description = "Whether the model can call tools (needed for Zed's agent)";
           };
 
+          supportsThinking = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Whether the model emits reasoning, which Zed then keeps across tool calls";
+          };
+
           vision = mkOption {
             type = types.bool;
             default = false; # Keeps VRAM for experts
