@@ -312,8 +312,14 @@
               )
             }}
 
-            @-moz-document regexp("about:(?!blank|newtab|home)[^?#]*([?#].*)?") {
+            /* Also chrome:// documents in content frames, such as the settings' dialogs:
+               userChrome.css doesn't reach them */
+            @-moz-document regexp("about:(?!blank|newtab|home)[^?#]*([?#].*)?"), url-prefix("chrome://") {
             ${rule ":root" pageTokens}
+            ${rule ":root:is(window, dialog)" {
+              background-color = "var(--background-color-box)";
+              color = "var(--text-color)";
+            }}
             ${identityRules}}
 
             /* PDF viewer: its document has the PDF's URL, so matched by its markup. Its

@@ -25,7 +25,22 @@
           });
 
           # Extensions come from Sync; Catppuccin through stylesheets (./catppuccin.nix)
-          profiles.default = { };
+          profiles.default = {
+            # Sync: bookmarks, add-ons and settings only. Not policy prefs (`services.` isn't
+            # allowed): user.js, reapplied on every start
+            settings = {
+              # Else another device's choices re-enable engines here until the next start
+              "services.sync.perDeviceEngineChoices" = true;
+              "services.sync.engine.bookmarks" = true;
+              "services.sync.engine.addons" = true;
+              "services.sync.engine.prefs" = true;
+              "services.sync.engine.history" = false;
+              "services.sync.engine.tabs" = false;
+              "services.sync.engine.passwords" = false;
+              "services.sync.engine.addresses" = false;
+              "services.sync.engine.creditcards" = false;
+            };
+          };
 
           # https://mozilla.github.io/policy-templates/
           policies = {
