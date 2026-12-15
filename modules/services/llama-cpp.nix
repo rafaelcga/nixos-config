@@ -26,7 +26,7 @@
             type = types.str;
             # Directional ablation with published evals (refusals 97 → 2/100, MMLU unchanged)
             default = "bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF";
-            description = "Hugging Face GGUF repo, downloaded on first start";
+            description = "Hugging Face GGUF repo, downloaded on first load";
           };
 
           quant = mkOption {
@@ -107,24 +107,28 @@
         services.llama-cpp = {
           enable = true;
           package = pkgs.pkgsCuda.llama-cpp;
+          # Router mode (no model on the command line): the model loads on the first request
+          # naming it, not at boot, so the GPU stays free until then. Its flags pass on to it
           settings = {
             inherit (cfg) port;
-            hf-repo = "${cfg.model.repo}:${cfg.model.quant}";
-            alias = cfg.model.name;
+            models-preset = pkgs.writeText "llama-cpp-models.ini" (
+              lib.generators.toINIWithGlobalSection { } {
+                globalSection.version = 1;
+                sections = {
+                  # Hides the cache's copy of it, else listed as a second model
+                  "*".dedup-cache-models = true;
+                  # The section name is the model ID; loaded at startup only with load-on-startup
+                  ${cfg.model.name}.hf-repo = "${cfg.model.repo}:${cfg.model.quant}";
+                };
+              }
+            );
             ctx-size = cfg.model.ctxSize;
-            # Unload after 5 min idle, freeing VRAM for games
+            # Sleeps after 5 min idle, freeing VRAM for games (its CUDA context stays, ~250 MiB)
             sleep-idle-seconds = 300;
           }
           // lib.optionalAttrs (!cfg.model.vision) { no-mmproj = true; }
           // cfg.model.sampling
           // cfg.settings;
-        };
-        systemd.services.llama-cpp = {
-          # -hf resolves the repo online at start; at boot it'd load no model
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
-          # Model download on first start can't time out
-          serviceConfig.TimeoutStartSec = "infinity";
         };
       };
     };
