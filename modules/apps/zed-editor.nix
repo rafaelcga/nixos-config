@@ -61,7 +61,8 @@
                 "\\.claude/\\.credentials"
                 "(cookies|logins|key4|cert9)\\.(sqlite|json|db)"
                 "(^|[\\s/'\"=])\\.env\\b"
-                "\\.(pem|key|p12|pfx)\\b"
+                # After a name, so jq's `.key` passes
+                "\\w\\.(pem|key|p12|pfx)\\b"
               ];
               # File tools: deny credentials and sops data, prompt on files that run code later
               fileTool = {
@@ -123,12 +124,15 @@
                       "find\\b.*\\s-delete\\b"
                       "(chmod|chown|chgrp)\\b.*\\s(-[a-z]*r|--recursive)"
                       "git\\s+(push|clean|restore|rebase|filter-branch|filter-repo)\\b"
-                      "git\\s+(reset\\s+.*--hard|checkout\\s+(.*\\s)?(--|-f)(\\s|$)|stash\\s+(drop|clear)|branch\\s+.*-D|tag\\s+-d|reflog\\s+(expire|delete)|update-ref\\s+-d|worktree\\s+remove|gc\\s+.*--prune)"
+                      "git\\s+(reset\\s+.*--hard|checkout\\s+(.*\\s)?(--|-f)(\\s|$)|stash\\s+(drop|clear)|branch\\s+.*(?-i:-D)|tag\\s+-d|reflog\\s+(expire|delete)|update-ref\\s+-d|worktree\\s+remove|gc\\s+.*--prune)"
                       "git\\s+config\\s+.*--(global|system)"
                       "sops\\b"
                       "ssh-keygen\\b"
                       # System and user state
-                      "(nixos-rebuild|nh|home-manager|nix-env|nix-channel|nix-collect-garbage)\\b"
+                      "(nix-env|nix-collect-garbage)\\b"
+                      # Only activation and cleanup: builds, searches and listings run freely
+                      "(nixos-rebuild(-ng)?|nh|home-manager)\\b.*\\s(switch|boot|test|dry-activate|rollback|--rollback|clean|remove-generations|expire-generations|uninstall|init|edit)\\b"
+                      "nix-channel\\b.*\\s--(add|remove|update|rollback)\\b"
                       "nix-store\\s+.*--(delete|gc)"
                       "nix\\s+(store\\s+(delete|gc|optimise)|profile\\s+(install|add|remove|upgrade|rollback|wipe-history)|registry\\s+(add|remove|pin)|copy)\\b"
                       "systemctl\\b.*\\s(start|stop|restart|try-restart|reload|enable|disable|mask|unmask|kill|isolate|daemon-reload|daemon-reexec|reset-failed|edit|set-property|set-default|revert|link|preset|poweroff|reboot|halt|suspend|hibernate|soft-reboot)\\b"
@@ -138,12 +142,14 @@
                       "(podman|docker)\\b.*\\s(rm|rmi|stop|kill|restart|prune|reset|secret)\\b"
                       "(kill|pkill|killall)\\b"
                       "(crontab|chsh|passwd)\\b"
-                      "flatpak\\s+(install|uninstall|remove|update|override|permission|remote)"
+                      "flatpak\\b.*\\s(install|uninstall|remove|update|override|permission-(set|remove|reset)|remote-(add|delete|modify)|repair)\\b"
                       "(dconf\\s+(write|reset|load)|gsettings\\s+(set|reset))"
                       # Network: upload, remote shells, account writes
                       "(curl|wget|xh|https?|nc|ncat|netcat|socat|telnet|ssh|scp|sftp|ftp)\\b"
                       "rsync\\b.*\\S:"
-                      "gh\\s+(pr\\s+(create|merge|close|reopen|comment|edit|review|ready)|issue\\s+(create|close|reopen|comment|edit|delete|transfer)|release|repo\\s+(create|delete|edit|fork|rename|archive|sync)|api|secret|variable|workflow\\s+(run|enable|disable)|run\\s+(cancel|rerun|delete)|gist|ssh-key|gpg-key|auth|label|cache\\s+delete)\\b"
+                      "gh\\s+(pr\\s+(create|merge|close|reopen|comment|edit|review|ready)|issue\\s+(create|close|reopen|comment|edit|delete|transfer)|release\\s+(create|delete|delete-asset|edit|upload)|repo\\s+(create|delete|edit|fork|rename|archive|sync)|(secret|variable)\\s+(set|delete)|workflow\\s+(run|enable|disable)|run\\s+(cancel|rerun|delete)|gist\\s+(create|delete|edit|rename)|(ssh|gpg)-key\\s+(add|delete)|auth\\s+(login|logout|refresh|setup-git|switch)|label\\s+(create|delete|edit|clone)|cache\\s+delete)\\b"
+                      # GET is read-only; a method or field makes it a write
+                      "gh\\s+api\\b.*\\s(-x|-f|--method|--field|--raw-field|--input)"
                       # Hidden commands
                       "(ba|z|fi|da|k|c|tc)?sh\\s+-c\\b"
                       "(eval|source)\\b"

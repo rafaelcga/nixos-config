@@ -112,8 +112,8 @@
             hf-repo = "${cfg.model.repo}:${cfg.model.quant}";
             alias = cfg.model.name;
             ctx-size = cfg.model.ctxSize;
-            # Unload after 10 min idle, freeing VRAM for games
-            sleep-idle-seconds = 600;
+            # Unload after 5 min idle, freeing VRAM for games
+            sleep-idle-seconds = 300;
           }
           // lib.optionalAttrs (!cfg.model.vision) { no-mmproj = true; }
           // cfg.model.sampling
