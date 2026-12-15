@@ -113,8 +113,13 @@
           // cfg.model.sampling
           // cfg.settings;
         };
-        # Model download on first start can't time out
-        systemd.services.llama-cpp.serviceConfig.TimeoutStartSec = "infinity";
+        systemd.services.llama-cpp = {
+          # -hf resolves the repo online at start; at boot it'd load no model
+          wants = [ "network-online.target" ];
+          after = [ "network-online.target" ];
+          # Model download on first start can't time out
+          serviceConfig.TimeoutStartSec = "infinity";
+        };
       };
     };
 }
