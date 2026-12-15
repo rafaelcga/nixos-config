@@ -53,6 +53,8 @@
       preferNonDefaultGpu = false; # Monitors are on the NVIDIA card
     };
     uv.enable = true;
+    # Services
+    llama-cpp.enable = true; # Local LLM for Zed
   };
 
   # Native NixOS modules and stand-alone configurations

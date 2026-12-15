@@ -1,0 +1,120 @@
+{
+  flake.modules.nixos.llama-cpp =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = config.modules.nixos.llama-cpp;
+      inherit (lib) mkOption types;
+    in
+    {
+      options.modules.nixos.llama-cpp = {
+        enable = lib.mkEnableOption "Enable a local llama.cpp server (CUDA)";
+
+        port = mkOption {
+          type = types.port;
+          default = 8012; # 8080 is taken by containers' defaults
+          description = "Port llama-server listens on (localhost only)";
+        };
+
+        # Model-specific defaults: swap them all when a new model drops
+        model = {
+          repo = mkOption {
+            type = types.str;
+            # Directional ablation with published evals (refusals 97 → 2/100, MMLU unchanged)
+            default = "bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF";
+            description = "Hugging Face GGUF repo, downloaded on first start";
+          };
+
+          quant = mkOption {
+            type = types.str;
+            # Fits 16 GB VRAM + RAM: n-gram table stays on disk, ~23.5 GB resident
+            default = "Q4_K_M";
+            description = "Quant tag in the repo (case-insensitive)";
+          };
+
+          name = mkOption {
+            type = types.str;
+            default = "qwen4-35b-a3b-uncensored";
+            description = "Model ID exposed by the API";
+          };
+
+          displayName = mkOption {
+            type = types.str;
+            default = "Qwen4 35B A3B Uncensored";
+            description = "Name shown in Zed's model picker";
+          };
+
+          ctxSize = mkOption {
+            type = types.ints.positive;
+            default = 131072;
+            description = "Context size; pinned so --fit spends VRAM on experts, not context";
+          };
+
+          supportsTools = mkOption {
+            type = types.bool;
+            default = true;
+            description = "Whether the model can call tools (needed for Zed's agent)";
+          };
+
+          vision = mkOption {
+            type = types.bool;
+            default = false; # Keeps VRAM for experts
+            description = "Load the repo's mmproj for image input";
+          };
+
+          sampling = mkOption {
+            type = with types; attrsOf (either int float);
+            # Qwen's thinking-mode sampling
+            default = {
+              temp = 1.0;
+              top-p = 0.95;
+              top-k = 20;
+            };
+            description = "Model-recommended sampling flags for llama-server";
+          };
+        };
+
+        settings = mkOption {
+          type = types.attrs;
+          default = { };
+          example = {
+            spec-type = "draft-mtp";
+          };
+          description = "Extra llama-server flags, overriding the ones above";
+        };
+      };
+
+      config = lib.mkIf cfg.enable {
+        # Prebuilt CUDA packages (pkgsCuda), as cache.nixos.org has none
+        nix.settings = {
+          substituters = [ "https://cache.nixos-cuda.org" ];
+          trusted-substituters = [ "https://cache.nixos-cuda.org" ];
+          trusted-public-keys = [
+            "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
+          ];
+        };
+
+        services.llama-cpp = {
+          enable = true;
+          package = pkgs.pkgsCuda.llama-cpp;
+          settings = {
+            inherit (cfg) port;
+            hf-repo = "${cfg.model.repo}:${cfg.model.quant}";
+            alias = cfg.model.name;
+            ctx-size = cfg.model.ctxSize;
+            # Unload after 10 min idle, freeing VRAM for games
+            sleep-idle-seconds = 600;
+          }
+          // lib.optionalAttrs (!cfg.model.vision) { no-mmproj = true; }
+          // cfg.model.sampling
+          // cfg.settings;
+        };
+        # Model download on first start can't time out
+        systemd.services.llama-cpp.serviceConfig.TimeoutStartSec = "infinity";
+      };
+    };
+}

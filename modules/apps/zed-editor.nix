@@ -9,7 +9,7 @@
     }:
     let
       cfg = config.modules.home-manager.zed-editor;
-      inherit (osConfig.modules.nixos) fonts;
+      inherit (osConfig.modules.nixos) fonts llama-cpp;
 
       userSettings = {
         # UI settings
@@ -29,6 +29,23 @@
           };
         };
         show_edit_predictions = false;
+        # Local fallback for Zed's agent (modules/services/llama-cpp.nix)
+        language_models = lib.optionalAttrs llama-cpp.enable {
+          "llama.cpp" = {
+            api_url = "http://127.0.0.1:${toString llama-cpp.port}";
+            # Listed from the module options, so Zed needs no running server to show it
+            auto_discover = false;
+            available_models = [
+              {
+                inherit (llama-cpp.model) name;
+                display_name = llama-cpp.model.displayName;
+                max_tokens = llama-cpp.model.ctxSize;
+                supports_tools = llama-cpp.model.supportsTools;
+                supports_images = llama-cpp.model.vision;
+              }
+            ];
+          };
+        };
         # Languages
         languages = {
           Python = {
