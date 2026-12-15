@@ -19,6 +19,11 @@
 - Files an app opens through the Flatpak file chooser, or scans itself, must be
   copied from `home.activation` (`install -Dm644`), not symlinked with
   `home.file`/`xdg.*File`. See `modules/external/catppuccin/telegram/default.nix`.
+- Read upstream source before setting options, don't guess: the package's store path,
+  nixpkgs at the pinned rev (local:
+  `nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath'`),
+  other inputs at their `flake.lock` rev. Online, fetch single raw files; never repo
+  trees or API listings, they overflow the context.
 
 ## Style
 
