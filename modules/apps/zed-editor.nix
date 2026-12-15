@@ -93,7 +93,8 @@
                   default = "confirm";
                   always_allow = patterns [
                     "^https?://(localhost|127\\.0\\.0\\.1)(:|/|$)"
-                    "^https://([^/]+\\.)?(github\\.com|githubusercontent\\.com)/"
+                    # Not api.github.com: fetch doesn't truncate, and a tree listing was 11M tokens
+                    "^https://(github\\.com|raw\\.githubusercontent\\.com)/"
                     "^https://([^/]+\\.)?nixos\\.(org|wiki)/"
                     "^https://(zed\\.dev|docs\\.rs|crates\\.io|pypi\\.org|docs\\.python\\.org)/"
                   ];
