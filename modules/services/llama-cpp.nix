@@ -128,4 +128,20 @@
         };
       };
     };
+
+  # llama-server's chat UI as a Firefox web app
+  flake.modules.homeManager.llama-cpp =
+    { lib, osConfig, ... }:
+    let
+      cfg = osConfig.modules.nixos.llama-cpp;
+    in
+    lib.mkIf cfg.enable {
+      modules.home-manager.firefox.webApps.llama-chat = {
+        name = "Llama Chat"; # The UI's manifest name
+        url = "http://127.0.0.1:${toString cfg.port}/";
+        # The icon its manifest names: ggml-org/llama-brand@79dd982,
+        # logo/svg/app/web/pwa-512x512.svg (npm @ggml-org/llama-brand 0.1.0, as llama.cpp v1.1.1)
+        icon = ../../resources/llama-cpp/pwa-512x512.svg;
+      };
+    };
 }

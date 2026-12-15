@@ -127,6 +127,12 @@
               Locked = true;
             };
             DisableSetDesktopBackground = true;
+
+            # Web apps ("Add tab to taskbar" in the URL bar): on by default only on Windows
+            Preferences."browser.taskbarTabs.enabled" = {
+              Value = true;
+              Status = "locked";
+            };
           };
         };
       };
