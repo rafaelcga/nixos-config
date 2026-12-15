@@ -299,22 +299,8 @@
           ];
         };
 
-        home = {
-          sessionVariables = {
-            SOPS_EDITOR = "zeditor --wait";
-          };
-
-          # Claude Agent user instructions: Zed has no setting, but Claude Code loads this
-          file.".claude/CLAUDE.md".text = ''
-            # Environment
-
-            - There is no system `python`/`python3`. Use `uv` instead:
-              - scripts: `uv run script.py` (add deps with `uv run --with <pkg> ...`)
-              - inline snippets: `uv run python -c '...'`
-              - Python CLI tools: `uvx <tool>`
-            - This is NixOS: run other missing tools with
-              `nix shell nixpkgs#<pkg> -c <cmd>` or `nix run nixpkgs#<pkg>`.
-          '';
+        home.sessionVariables = {
+          SOPS_EDITOR = "zeditor --wait";
         };
       };
     };
