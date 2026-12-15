@@ -19,11 +19,24 @@
 - Files an app opens through the Flatpak file chooser, or scans itself, must be
   copied from `home.activation` (`install -Dm644`), not symlinked with
   `home.file`/`xdg.*File`. See `modules/external/catppuccin/telegram/default.nix`.
-- Read upstream source before setting options, don't guess: the package's store path,
-  nixpkgs at the pinned rev (local:
-  `nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath'`),
-  other inputs at their `flake.lock` rev. Online, fetch single raw files; never repo
-  trees or API listings, they overflow the context.
+
+## Research
+
+- Decide from source code, not memory or docs alone. Before setting an option or
+  picking a workaround, read:
+  - the module that defines the option: nixpkgs at the pinned rev (local:
+    `nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).inputs.nixpkgs.outPath'`),
+    home-manager and other inputs at their `flake.lock` rev;
+  - the app's own source at the packaged version (store path, or upstream repo at that
+    tag) for config keys, defaults, paths and env vars;
+  - upstream issues and PRs when something looks broken, for known bugs and accepted
+    fixes.
+- Online, fetch single raw files at a pinned rev or tag:
+  `https://raw.githubusercontent.com/<owner>/<repo>/<rev>/<path>` or
+  `gh api 'repos/<owner>/<repo>/contents/<path>?ref=<rev>' -H 'Accept: application/vnd.github.raw'`.
+  Locate files with `gh search code --repo <owner>/<repo> <term> --limit 10`. Never
+  fetch repo trees or API listings; they overflow the context.
+- When a choice rests on upstream code, name the file and rev in the reply.
 
 ## Style
 
