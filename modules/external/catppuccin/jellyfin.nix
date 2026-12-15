@@ -84,6 +84,14 @@
     in
     {
       config = lib.mkIf config.modules.nixos.containers.services.jellyfin.enable {
+        # Recolored under the stock hashed names, which Jellyfin serves with no Cache-Control and a
+        # 1970 Last-Modified: browsers would keep the old logo for years instead of checking its ETag
+        modules.nixos.caddy.virtualHosts.jellyfin.extraConfig =
+          lib.mkIf config.modules.nixos.caddy.enable ''
+            @logo path_regexp (?i)^/web/(icon-transparent|banner-(light|dark))\.[0-9a-f]+\.png$
+            header @logo Cache-Control no-cache
+          '';
+
         containers.jellyfin.config =
           { config, ... }:
           {
