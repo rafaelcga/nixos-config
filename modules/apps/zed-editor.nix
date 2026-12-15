@@ -28,6 +28,133 @@
             type = "registry";
           };
         };
+        agent = {
+          # Unsandboxed so the agent can work outside the repo; tool_permissions is the only guard.
+          # Regexes catch mistakes and naive injections, not a model set on bypassing them
+          # (`uv run python -c`, scripts it writes), and read_file/grep aren't gated at all.
+          sandbox_permissions.allow_unsandboxed = true;
+          tool_permissions =
+            let
+              patterns = map (pattern: {
+                inherit pattern;
+              });
+              # Matches `c` as a command: at the start, after a separator or substitution, or
+              # behind wrappers (`sudo`, `env X=1`, `timeout 5`, `xargs`), in case Zed doesn't
+              # split pipes and $(...) into sub-commands
+              cmd = map (
+                c:
+                "(^|[;&|({`]\\s*)((sudo|doas|env|command|exec|nohup|nice|time|stdbuf|timeout\\s+\\S+|xargs(\\s+-\\S+)*)\\s+|[a-z_][a-z0-9_]*=\\S*\\s+)*(${c})"
+              );
+              # Credentials and plaintext secrets, matched anywhere in a path or command
+              credentials = [
+                "\\.ssh/?([\\s'\"]|$)"
+                "\\.ssh/id_"
+                "ssh_host_\\w+_key"
+                "sops/age"
+                "/run/secrets"
+                "\\.gnupg"
+                "\\.password-store"
+                "keyrings/"
+                "\\.netrc"
+                "\\.config/gh/hosts"
+                "\\.claude/\\.credentials"
+                "(cookies|logins|key4|cert9)\\.(sqlite|json|db)"
+                "(^|[\\s/'\"=])\\.env\\b"
+                "\\.(pem|key|p12|pfx)\\b"
+              ];
+              # File tools: deny credentials and sops data, prompt on files that run code later
+              fileTool = {
+                # Only prompts outside the project for edit_file/write_file
+                default = "confirm";
+                always_deny = patterns (
+                  credentials
+                  ++ [
+                    "(^|/)secrets/"
+                    "\\.sops\\.yaml$"
+                  ]
+                );
+                always_confirm = patterns [
+                  "(^|/)\\.git/"
+                  "(^|/)\\.envrc$"
+                  "(^|/)\\.github/workflows/"
+                ];
+              };
+            in
+            {
+              default = "allow";
+              tools = {
+                edit_file = fileTool;
+                write_file = fileTool;
+                delete_path = fileTool;
+                move_path = fileTool;
+                copy_path = fileTool;
+                # Unsandboxed fetch reaches any host: prompt outside docs and local servers
+                fetch = {
+                  default = "confirm";
+                  always_allow = patterns [
+                    "^https?://(localhost|127\\.0\\.0\\.1)(:|/|$)"
+                    "^https://([^/]+\\.)?(github\\.com|githubusercontent\\.com)/"
+                    "^https://([^/]+\\.)?nixos\\.(org|wiki)/"
+                    "^https://(zed\\.dev|docs\\.rs|crates\\.io|pypi\\.org|docs\\.python\\.org)/"
+                  ];
+                };
+                terminal = {
+                  always_deny = patterns (
+                    credentials
+                    ++ cmd [
+                      "sops\\b.*\\s(-d|--decrypt|decrypt|exec-env|exec-file|--extract)\\b"
+                      "gh\\s+auth\\s+token"
+                      "secret-tool\\s+(lookup|search)"
+                      "gpg\\b.*--export-secret"
+                      "(mkfs|wipefs|fdisk|sfdisk|parted|shred|blkdiscard|cryptsetup)\\b"
+                      "dd\\b.*\\bof=/dev/"
+                      "(rm|chmod|chown|chgrp)\\b.*\\s(/|~|\\$home|\\$\\{home\\})/?(\\s|$)"
+                    ]
+                  );
+                  always_confirm = patterns (
+                    cmd [
+                      # Privilege
+                      "(sudo|doas|run0|pkexec|su)\\b"
+                      # Data loss
+                      "rm\\b.*\\s(-[a-z]*r|--recursive)"
+                      "find\\b.*\\s-delete\\b"
+                      "(chmod|chown|chgrp)\\b.*\\s(-[a-z]*r|--recursive)"
+                      "git\\s+(push|clean|restore|rebase|filter-branch|filter-repo)\\b"
+                      "git\\s+(reset\\s+.*--hard|checkout\\s+(.*\\s)?(--|-f)(\\s|$)|stash\\s+(drop|clear)|branch\\s+.*-D|tag\\s+-d|reflog\\s+(expire|delete)|update-ref\\s+-d|worktree\\s+remove|gc\\s+.*--prune)"
+                      "git\\s+config\\s+.*--(global|system)"
+                      "sops\\b"
+                      "ssh-keygen\\b"
+                      # System and user state
+                      "(nixos-rebuild|nh|home-manager|nix-env|nix-channel|nix-collect-garbage)\\b"
+                      "nix-store\\s+.*--(delete|gc)"
+                      "nix\\s+(store\\s+(delete|gc|optimise)|profile\\s+(install|add|remove|upgrade|rollback|wipe-history)|registry\\s+(add|remove|pin)|copy)\\b"
+                      "systemctl\\b.*\\s(start|stop|restart|try-restart|reload|enable|disable|mask|unmask|kill|isolate|daemon-reload|daemon-reexec|reset-failed|edit|set-property|set-default|revert|link|preset|poweroff|reboot|halt|suspend|hibernate|soft-reboot)\\b"
+                      "loginctl\\s+(terminate|kill|lock|poweroff|reboot)"
+                      "(reboot|poweroff|shutdown|halt)\\b"
+                      "journalctl\\b.*--(vacuum|rotate|flush)"
+                      "(podman|docker)\\b.*\\s(rm|rmi|stop|kill|restart|prune|reset|secret)\\b"
+                      "(kill|pkill|killall)\\b"
+                      "(crontab|chsh|passwd)\\b"
+                      "flatpak\\s+(install|uninstall|remove|update|override|permission|remote)"
+                      "(dconf\\s+(write|reset|load)|gsettings\\s+(set|reset))"
+                      # Network: upload, remote shells, account writes
+                      "(curl|wget|xh|https?|nc|ncat|netcat|socat|telnet|ssh|scp|sftp|ftp)\\b"
+                      "rsync\\b.*\\S:"
+                      "gh\\s+(pr\\s+(create|merge|close|reopen|comment|edit|review|ready)|issue\\s+(create|close|reopen|comment|edit|delete|transfer)|release|repo\\s+(create|delete|edit|fork|rename|archive|sync)|api|secret|variable|workflow\\s+(run|enable|disable)|run\\s+(cancel|rerun|delete)|gist|ssh-key|gpg-key|auth|label|cache\\s+delete)\\b"
+                      # Hidden commands
+                      "(ba|z|fi|da|k|c|tc)?sh\\s+-c\\b"
+                      "(eval|source)\\b"
+                    ]
+                    # Rewriting Zed's settings would lift these rules until the next switch
+                    ++ [
+                      "\\.config/zed\\b"
+                      "(^|[\\s/'\"=])\\.zed/"
+                    ]
+                  );
+                };
+              };
+            };
+        };
         show_edit_predictions = false;
         # Local fallback for Zed's agent (modules/services/llama-cpp.nix)
         language_models = lib.optionalAttrs llama-cpp.enable {
