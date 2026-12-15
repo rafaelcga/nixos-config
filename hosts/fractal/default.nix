@@ -54,7 +54,10 @@
     };
     uv.enable = true;
     # Services
-    llama-cpp.enable = true; # Local LLM for Zed
+    llama-cpp = {
+      enable = true; # Local LLM for Zed
+      model.vision = true; # Needed for images in Zed agent panels
+    };
   };
 
   # Native NixOS modules and stand-alone configurations
