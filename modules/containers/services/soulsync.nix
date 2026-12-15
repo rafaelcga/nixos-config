@@ -164,7 +164,8 @@
             # Root inside is the host's container user (`ociHostId` = 0)
             PUID = "0";
             PGID = "0";
-            UMASK = "002";
+            # 022, not 002: every container shares this user, so group-write adds nothing
+            UMASK = "022";
             TZ = config.time.timeZone;
             # Its fallback is outside the app folder
             SOULSYNC_CONFIG_PATH = "/app/config/config.json";
