@@ -8,7 +8,48 @@
     }:
     let
       inherit (config.catppuccin) flavor accent;
+      inherit (config.modules.nixos.catppuccin) palette;
       themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
+
+      # Jellyfin's logo (jellyfin-ux@69a2b7b branding/SVG) rendered over the stock PNGs,
+      # which the web client loads by hashed names; gradient: the accent and the hue two on
+      jellyfinWeb =
+        let
+          accents = lib.filter (c: c.accent) (lib.attrValues palette.colors);
+          first = palette.colors.${accent};
+          second = lib.findFirst (
+            c: c.order == lib.mod (first.order + 2) (builtins.length accents)
+          ) first accents;
+        in
+        pkgs.runCommand pkgs.jellyfin-web.name
+          {
+            inherit (pkgs.jellyfin-web) meta;
+            nativeBuildInputs = [ pkgs.librsvg ];
+          }
+          ''
+            cp -rs ${pkgs.jellyfin-web} $out
+            chmod -R +w $out
+            render() {
+              png=$(echo $out/share/jellyfin-web/$1.*.png)
+              rm "$png"
+              sed -e 's/#aa5cc3/${first.hex}/Ig' -e 's/#00a4dc/${second.hex}/Ig' \
+                ${../../../resources/jellyfin}/$1.svg \
+                | rsvg-convert -w $2 -h $3 -o "$png"
+            }
+            render icon-transparent 536 536
+            render banner-light 1302 378
+            render banner-dark 1302 378
+          '';
+
+      # Only the wrapper, repointed: overriding jellyfin-web would rebuild jellyfin from source
+      jellyfin = pkgs.runCommand pkgs.jellyfin.name { inherit (pkgs.jellyfin) meta; } ''
+        mkdir -p $out/bin
+        sed 's|${pkgs.jellyfin-web}|${jellyfinWeb}|' ${lib.getExe pkgs.jellyfin} >$out/bin/jellyfin
+        chmod +x $out/bin/jellyfin
+        # Fail loudly if upstream stops passing --webdir through the wrapper
+        grep -q ${jellyfinWeb} $out/bin/jellyfin
+      '';
+
       overrides = pkgs.writeText "jellyfin-catppuccin-overrides.css" ''
         :root {
           --main-color: var(--${accent});
@@ -46,6 +87,8 @@
         containers.jellyfin.config =
           { config, ... }:
           {
+            services.jellyfin.package = jellyfin;
+
             # Reset on every start
             systemd.services.jellyfin.serviceConfig.ExecStartPre = [
               "${lib.getExe' pkgs.coreutils "install"} -m 640 ${branding} ${config.services.jellyfin.configDir}/branding.xml"
