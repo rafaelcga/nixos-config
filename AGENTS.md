@@ -4,17 +4,36 @@
 
 - NixOS. There is no system `python`/`python3`: use `uv run script.py`,
   `uv run python -c '...'` or `uvx <tool>`.
-- Run any other missing tool with `nix shell nixpkgs#<pkg> -c <cmd>`.
+- Run any other missing tool with `nix shell nixpkgs#<pkg> -c <cmd>`, one-off checks
+  and previews included; don't build a throwaway derivation just to run something.
 - Run slow commands (big downloads, builds) in the background and say what is running.
   Add a timeout to commands that may never exit.
+- Don't repeat a command or search whose result is already known; move on.
+- Put throwaway files (scratch scripts, renders, downloads, logs) in a fresh
+  `mktemp -d` dir, never in the repo; use `mktemp -d -p /var/tmp` for large ones,
+  since `/tmp` is RAM-backed.
 
 ## This repo
 
 - Layout and the module template: `modules/README.md`. Follow it; don't invent new
   patterns.
 - Flakes only see tracked files: `git add` new files before building or evaluating.
-- Check a change by building the affected host:
-  `nix build .#nixosConfigurations.<host>.config.system.build.toplevel --no-link`
+- Hosts are listed in `modules/flake/meta.nix`; each enables its features in
+  `hosts/<host>/default.nix`. Check a change by building every host it touches:
+  `nix build .#nixosConfigurations.<host>.config.system.build.toplevel --no-link`.
+  `--dry-run` it first: if a big package will be built from source, not just your
+  new derivations, find a cheaper route (e.g. patch its wrapper or output instead of
+  overriding its inputs).
+- Building is the check: never `nixos-rebuild`, activate a configuration or restart
+  services; the user deploys.
+- Secrets are `sops` files in `secrets/`: never decrypt or print them, and don't edit
+  the generated `.sops.yaml`. Say which secret is needed; the user adds it.
+- Local packages: `pkgs/<name>/package.nix`, listed in `pkgs/default.nix`, used as
+  `pkgs.local.<name>`. Update them with `scripts/update_pkgs.sh`.
+- Vendored upstream files (`resources/<app>/`): copy them unmodified and name the
+  repo, path and rev where they're used.
+- In builders, everything kept must land under `$out`; store paths are read-only, so
+  stream them (`sed ... src >$out/file`) rather than edit them in place.
 - Format Nix with `nixfmt`, shell with `shfmt -i 2 -ci -bn`.
 - Files an app opens through the Flatpak file chooser, or scans itself, must be
   copied from `home.activation` (`install -Dm644`), not symlinked with
