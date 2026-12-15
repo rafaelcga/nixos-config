@@ -11,8 +11,8 @@
       inherit (config.modules.nixos.catppuccin) palette;
       themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
 
-      # Jellyfin's logo (jellyfin-ux@69a2b7b branding/SVG) rendered over the stock PNGs,
-      # which the web client loads by hashed names; gradient: the accent and the accent whose
+      # Jellyfin's logo (jellyfin-ux@69a2b7b branding/SVG) rendered over the stock images and icons,
+      # under their stock names; gradient: the accent and the accent whose
       # OKLCH hue is nearest the stock step (#aa5cc3 → #00a4dc: 86°), either way (mauve → sapphire)
       jellyfinWeb =
         let
@@ -31,21 +31,40 @@
         pkgs.runCommand pkgs.jellyfin-web.name
           {
             inherit (pkgs.jellyfin-web) meta;
-            nativeBuildInputs = [ pkgs.librsvg ];
+            nativeBuildInputs = [
+              pkgs.librsvg
+              pkgs.icoutils
+            ];
           }
           ''
             # Copies, not symlinks: Jellyfin serves a symlink truncated to the length of its target path
             cp -r --no-preserve=mode ${pkgs.jellyfin-web} $out
-            render() {
-              png=$(echo $out/share/jellyfin-web/$1.*.png)
-              rm "$png"
+            cd $out/share/jellyfin-web
+            svg() {
               sed -e 's/#aa5cc3/${first.hex}/Ig' -e 's/#00a4dc/${second.hex}/Ig' \
-                ${../../../resources/jellyfin}/$1.svg \
-                | rsvg-convert -w $2 -h $3 -o "$png"
+                ${../../../resources/jellyfin}/$1.svg
             }
-            render icon-transparent 536 536
-            render banner-light 1302 378
-            render banner-dark 1302 378
+            # Overwrites the stock file in place: index.html, manifest.json and the bundles name it
+            render() {
+              [ -f "$4" ] || { echo "no stock $4" >&2; exit 1; }
+              svg $1 | rsvg-convert -w $2 -h $3 -o "$4"
+            }
+            render icon-transparent 536 536 icon-transparent.*.png
+            render banner-light 1302 378 banner-light.*.png
+            render banner-dark 1302 378 banner-dark.*.png
+            render icon-transparent 440 440 notificationicon.*.png
+            render icon-transparent 180 180 touchicon.*.png
+            render icon-transparent 144 144 touchicon144.*.png
+            render icon-transparent 180 180 favicons/touchicon.png
+            for s in 72 114 144 512; do
+              render icon-transparent $s $s favicons/touchicon$s.png
+            done
+            for s in 16 32 48; do
+              svg icon-transparent | rsvg-convert -w $s -h $s -o $TMPDIR/$s.png
+            done
+            ico=$(echo favicon.*.ico)
+            [ -f "$ico" ]
+            icotool -c -o "$ico" $TMPDIR/{16,32,48}.png
           '';
 
       # Only the wrapper, repointed: overriding jellyfin-web would rebuild jellyfin from source
@@ -102,7 +121,7 @@
         # 1970 Last-Modified: browsers would keep the old logo for years instead of checking its ETag
         modules.nixos.caddy.virtualHosts.jellyfin.extraConfig =
           lib.mkIf config.modules.nixos.caddy.enable ''
-            @logo path_regexp (?i)^/web/(icon-transparent|banner-(light|dark))\.[0-9a-f]+\.png$
+            @logo path_regexp (?i)^/web/(favicons/)?(icon-transparent|banner-(light|dark)|notificationicon|touchicon[0-9]*|favicon)(\.[0-9a-f]+)?\.(png|ico)$
             header @logo Cache-Control no-cache
           '';
 
