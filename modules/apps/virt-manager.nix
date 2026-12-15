@@ -24,7 +24,7 @@
         users.groups.libvirtd.members = [ userName ];
         networking.firewall.trustedInterfaces = [ "virbr0" ]; # Enables VM networking
 
-        # Automatically add virtualization connection
+        # The system libvirtd, without adding it by hand on first start
         home-manager.users.${userName} = {
           dconf.settings = {
             "org/virt-manager/virt-manager/connections" = {

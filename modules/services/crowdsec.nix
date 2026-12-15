@@ -15,6 +15,8 @@
 
       # Adapted from the `crowdsec-firewall-bouncer-register` service in
       # https://github.com/NixOS/nixpkgs/blob/nixos-unstable/nixos/modules/services/security/crowdsec-firewall-bouncer.nix
+      # for the other bouncers. Each needs its own key: LAPI tracks bouncers by key and
+      # client IP, so local ones sharing a key share a stream cursor and miss decisions
       mkRegisterService =
         _:
         {
@@ -125,6 +127,7 @@
           description = "Port in localhost (127.0.0.1) for AppSec";
         };
 
+        # Bouncers besides the firewall one, each with its own key (see `mkRegisterService`)
         bouncers = lib.mkOption {
           type = lib.types.attrsOf (
             lib.types.submodule (
@@ -216,7 +219,8 @@
             };
           };
 
-          # Registration, logging and the nftables rulesets are handled upstream
+          # Registration, logging and the nftables rulesets are handled upstream; its key
+          # is for this bouncer only (see `mkRegisterService`)
           crowdsec-firewall-bouncer.enable = true;
         };
 

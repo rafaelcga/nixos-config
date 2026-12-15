@@ -41,11 +41,10 @@
         };
       };
 
-      # Upstream's `flavor`/`accent` are the settings. `autoEnable` is set explicitly:
-      # catppuccin/nix warns while it's left to its default
       config = {
         catppuccin = {
           enable = true;
+          # Upstream warns while it's left to its default
           autoEnable = true;
           flavor = lib.mkDefault "frappe";
           accent = lib.mkDefault "teal";

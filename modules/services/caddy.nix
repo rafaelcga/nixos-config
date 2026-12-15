@@ -11,6 +11,7 @@
       cfg = config.modules.nixos.caddy;
       cfgCaddy = config.services.caddy;
 
+      # Own key, not the firewall bouncer's: a shared key shares LAPI's stream cursor
       crowdsecBouncer = crowdsec.bouncers.caddy;
 
       envServiceName = "caddy-env";

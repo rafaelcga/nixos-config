@@ -24,7 +24,7 @@
           enable = true;
           libraries =
             config.hardware.graphics.extraPackages
-            # Link CUDA libraries
+            # The NVIDIA driver package ships libcuda
             ++ lib.optionals (lib.elem "nvidia" config.services.xserver.videoDrivers) [
               config.hardware.nvidia.package
             ];
