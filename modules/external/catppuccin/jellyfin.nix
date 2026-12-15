@@ -27,8 +27,8 @@
             nativeBuildInputs = [ pkgs.librsvg ];
           }
           ''
-            cp -rs ${pkgs.jellyfin-web} $out
-            chmod -R +w $out
+            # Copies, not symlinks: Jellyfin serves a symlink truncated to the length of its target path
+            cp -r --no-preserve=mode ${pkgs.jellyfin-web} $out
             render() {
               png=$(echo $out/share/jellyfin-web/$1.*.png)
               rm "$png"
