@@ -21,10 +21,7 @@
         environment = {
           systemPackages = [ pkgs.haruna ];
 
-          sessionVariables = {
-            NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
-            GSK_RENDERER = "gl"; # Fix GTK not rendering when using Vulkan
-          };
+          sessionVariables.NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
         };
       };
     };
