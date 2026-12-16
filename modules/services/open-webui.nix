@@ -52,6 +52,8 @@
         services.open-webui = {
           enable = true;
           port = cfg.backendPort;
+          # OPENAI_API_KEY: llama-server's key, read by systemd before dropping to its DynamicUser
+          environmentFile = llama.apiKey.envFile;
           environment = {
             # The socket's address, not the backend's (upstream derives it from `port`)
             WEBUI_URL = "http://localhost:${toString cfg.port}";
@@ -151,7 +153,11 @@
           open-webui = {
             wantedBy = lib.mkForce [ ];
             wants = [ "searx.service" ];
-            after = [ "searx.service" ];
+            requires = [ llama.apiKey.unit ];
+            after = [
+              "searx.service"
+              llama.apiKey.unit
+            ];
             unitConfig.StopWhenUnneeded = true;
             serviceConfig = {
               # The proxy starts once this does: hold it until the app accepts connections
