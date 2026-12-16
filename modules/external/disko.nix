@@ -37,6 +37,10 @@
                 type = "filesystem";
                 format = "ext4";
                 inherit mountpoint;
+                mountOptions = [
+                  "defaults"
+                  "noatime" # No inode write on every read
+                ];
               };
             };
           };
