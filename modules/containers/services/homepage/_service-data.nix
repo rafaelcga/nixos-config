@@ -156,9 +156,10 @@ lib.mapAttrs mkServiceData {
     description = "Media downloader";
   };
 
-  convertx = {
-    displayName = "ConvertX";
-    icon = "https://raw.githubusercontent.com/C4illin/ConvertX/main/public/apple-touch-icon.png";
-    description = "Self-hosted online file converter";
+  vert = {
+    displayName = "VERT";
+    # selfhst's 512px icon; VERT ships no SVG and only a 128px favicon
+    icon = "sh-vert";
+    description = "Self-hosted file converter";
   };
 }

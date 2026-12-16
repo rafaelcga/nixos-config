@@ -75,7 +75,7 @@
           "trilium"
           "firefly-iii"
           "firefly-iii-importer"
-          "convertx"
+          "vert"
         ];
       };
       extraWidgetCards.Network = lib.optional caddy.enable "caddy";

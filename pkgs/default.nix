@@ -19,6 +19,8 @@ in
     "theme-park"
     "trilium-stylesheets"
     "unmanic"
+    "vert-web"
+    "vertd"
   ] (name: callPackage name { });
 }
 # Overrides of nixpkgs packages; each gets the original as its `<name>` argument
