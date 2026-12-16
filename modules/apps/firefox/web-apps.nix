@@ -14,21 +14,43 @@
       registryDir = "${profileDir}/taskbartabs";
       # Marks the entries this module owns; Firefox names its own `firefox.webapp-<id>`
       prefix = "firefox-webapp-";
+      # hicolor's fixed sizes (hicolor-icon-theme's index.theme)
+      iconSizes = [
+        16
+        22
+        24
+        32
+        48
+        64
+        96
+        128
+        256
+        512
+      ];
 
       apps = lib.mapAttrs (
         name: app:
         let
           hash = builtins.hashString "sha256" "firefox-web-app-${name}";
           part = start: len: builtins.substring start len hash;
+          # Rendered per size: launchers scale a lone SVG's embedded raster badly
+          icons = pkgs.runCommand "${prefix}${name}-icons" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
+            for size in ${lib.concatMapStringsSep " " toString iconSizes}; do
+              dir=$out/share/icons/hicolor/''${size}x$size/apps
+              mkdir -p $dir
+              rsvg-convert -w $size -h $size ${app.icon} -o $dir/${name}.png
+            done
+          '';
         in
         app
         // {
           # Fixed per app, so the launcher keeps matching its registry entry
           id = "${part 0 8}-${part 8 4}-${part 12 4}-${part 16 4}-${part 20 12}";
           desktopId = "${prefix}${name}";
-          png = pkgs.runCommand "${prefix}${name}.png" {
-            nativeBuildInputs = [ pkgs.librsvg ];
-          } "rsvg-convert -w 256 -h 256 ${app.icon} -o $out";
+          # By name, so an icon theme can replace it (Papirus falls back to hicolor)
+          iconName = name;
+          inherit icons;
+          png = "${icons}/share/icons/hicolor/256x256/apps/${name}.png";
         }
       ) cfg.webApps;
 
@@ -70,7 +92,7 @@
               };
               icon = lib.mkOption {
                 type = lib.types.path;
-                description = "SVG icon";
+                description = "SVG icon, installed as the icon named after the app's attribute";
               };
             };
           }
@@ -80,11 +102,13 @@
       };
 
       config = lib.mkIf cfg.enable {
+        home.packages = lib.mapAttrsToList (_: app: app.icons) apps;
+
         xdg.desktopEntries = lib.mapAttrs' (
           _: app:
           lib.nameValuePair app.desktopId {
             inherit (app) name;
-            icon = "${app.icon}";
+            icon = app.iconName;
             # What Firefox's own launchers run (TaskbarTabsPin.sys.mjs); an ID missing from the
             # registry would be recreated with a new one and a second launcher
             exec = "firefox -taskbar-tab ${app.id} -new-window ${app.url} -profile ${profileDir} -container 0";
