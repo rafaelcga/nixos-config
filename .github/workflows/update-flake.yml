@@ -35,6 +35,9 @@ jobs:
       - name: Check Linux kernel update
         run: ./scripts/update_kernel.sh | tee "$RUNNER_TEMP/kernel.log"
 
+      - name: Check stateVersion update
+        run: ./scripts/update_state_version.sh | tee "$RUNNER_TEMP/state-version.log"
+
       - name: Run local packages update script
         env:
           # Limit Nix concurrency to avoid OOM on standard runners
@@ -48,6 +51,8 @@ jobs:
           inputs="$(awk '/^• /{p=1; print; next} p && /^ /{print; next} {p=0}' "$RUNNER_TEMP/flake.log")"
           pkgs="$(sed -n '/updated:/s/^/- /p' "$RUNNER_TEMP/pkgs.log")"
           kernel="$(grep -F 'Kernel pinned' "$RUNNER_TEMP/kernel.log" || true)"
+          # The bump line and the gated modules it lists; empty when unchanged
+          state="$(sed -n '/stateVersion raised/,$p' "$RUNNER_TEMP/state-version.log")"
 
           {
             echo "Automated update of \`flake.lock\` and local Nix packages."
@@ -63,6 +68,10 @@ jobs:
             echo "${pkgs:-_No changes._}"
             if [[ -n "$kernel" ]]; then
               printf '\n### Linux kernel\n%s\n' "$kernel"
+            fi
+            if [[ -n "$state" ]]; then
+              printf '\n### stateVersion\n%s\n\n%s\n' "$state" \
+                "Stateful defaults of these modules change on every host: check each enabled one before merging."
             fi
           } >"$RUNNER_TEMP/pr-body.md"
 

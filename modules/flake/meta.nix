@@ -54,6 +54,7 @@ in
     };
 
     linuxVersion = "7.3";
-    stateVersion = lib.trivial.release; # Derived from the locked nixpkgs
+    # Raised only by scripts/update_state_version.sh, in the reviewed update PR
+    stateVersion = "27.05";
   };
 }
