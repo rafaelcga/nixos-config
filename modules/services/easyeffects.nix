@@ -3,6 +3,36 @@
     { config, lib, ... }:
     let
       cfg = config.modules.home-manager.easyeffects;
+
+      # Perfect EQ: gain (dB) by band frequency (Hz), the same on both channels
+      gains = {
+        "32" = 4;
+        "64" = 2;
+        "125" = 1;
+        "250" = 0;
+        "500" = -1;
+        "1000" = -2;
+        "2000" = 0;
+        "4000" = 2;
+        "8000" = 3;
+        "16000" = 3;
+      };
+      frequencies = lib.sort lib.lessThan (map lib.toInt (lib.attrNames gains));
+      bands = lib.listToAttrs (
+        lib.imap0 (
+          i: frequency:
+          lib.nameValuePair "band${toString i}" {
+            inherit frequency;
+            gain = gains.${toString frequency};
+            mode = "RLC (BT)";
+            mute = false;
+            q = 1.504760237537245; # EasyEffects' one-octave default
+            slope = "x1";
+            solo = false;
+            type = "Bell";
+          }
+        ) frequencies
+      );
     in
     {
       options.modules.home-manager.easyeffects = {
@@ -20,214 +50,12 @@
                 plugins_order = [ "equalizer" ];
                 equalizer = {
                   input-gain = -2;
-                  left = {
-                    band0 = {
-                      frequency = 32;
-                      gain = 4;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band1 = {
-                      frequency = 64;
-                      gain = 2;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372453;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band2 = {
-                      frequency = 125;
-                      gain = 1;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band3 = {
-                      frequency = 250;
-                      gain = 0;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band4 = {
-                      frequency = 500;
-                      gain = -1;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372453;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band5 = {
-                      frequency = 1000;
-                      gain = -2;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band6 = {
-                      frequency = 2000;
-                      gain = 0;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372449;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band7 = {
-                      frequency = 4000;
-                      gain = 2;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372449;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band8 = {
-                      frequency = 8000;
-                      gain = 3;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372453;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band9 = {
-                      frequency = 16000;
-                      gain = 3;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                  };
-                  mode = "IIR";
-                  num-bands = 10;
                   output-gain = 0;
-                  right = {
-                    band0 = {
-                      frequency = 32;
-                      gain = 4;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band1 = {
-                      frequency = 64;
-                      gain = 2;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372453;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band2 = {
-                      frequency = 125;
-                      gain = 1;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band3 = {
-                      frequency = 250;
-                      gain = 0;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band4 = {
-                      frequency = 500;
-                      gain = -1;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372453;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band5 = {
-                      frequency = 1000;
-                      gain = -2;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band6 = {
-                      frequency = 2000;
-                      gain = 0;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372449;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band7 = {
-                      frequency = 4000;
-                      gain = 2;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372449;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band8 = {
-                      frequency = 8000;
-                      gain = 3;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.5047602375372453;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                    band9 = {
-                      frequency = 16000;
-                      gain = 3;
-                      mode = "RLC (BT)";
-                      mute = false;
-                      q = 1.504760237537245;
-                      slope = "x1";
-                      solo = false;
-                      type = "Bell";
-                    };
-                  };
+                  mode = "IIR";
+                  num-bands = lib.length frequencies;
                   split-channels = false;
+                  left = bands;
+                  right = bands;
                 };
               };
               input = {
