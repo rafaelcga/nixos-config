@@ -100,22 +100,6 @@
               openFirewall = false;
               settings.PermitRootLogin = "no";
             };
-
-            fail2ban = {
-              enable = true;
-              maxretry = 5;
-              bantime = "24h";
-              bantime-increment = {
-                enable = true;
-                maxtime = "168h";
-              };
-              # Containers (172.16.0.0/12) are deliberately not ignored: a
-              # compromised one must not get unlimited password attempts
-              ignoreIP = [
-                config.modules.nixos.home-vpn.network.subnet
-                "192.168.0.0/16"
-              ];
-            };
           };
 
           systemd.network = {
