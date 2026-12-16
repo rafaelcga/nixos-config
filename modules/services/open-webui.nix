@@ -14,6 +14,12 @@
           default = 8013; # Next to llama-server's
           description = "Port Open WebUI listens on (localhost only)";
         };
+
+        searxPort = lib.mkOption {
+          type = lib.types.port;
+          default = 8014;
+          description = "Port of its SearXNG (localhost only)";
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -37,24 +43,26 @@
             ENABLE_OLLAMA_API = "False";
             OPENAI_API_BASE_URL = "http://127.0.0.1:${toString llama.port}/v1";
             DEFAULT_MODELS = llama.model.name;
-            # Nothing leaves the machine: no update checks, Hugging Face downloads (HF_HUB_OFFLINE),
-            # telemetry or sharing to openwebui.com
-            OFFLINE_MODE = "True";
+            # No update checks, telemetry or sharing to openwebui.com
+            ENABLE_VERSION_UPDATE_CHECK = "False";
             SCARF_NO_ANALYTICS = "True";
             DO_NOT_TRACK = "True";
             ANONYMIZED_TELEMETRY = "False";
+            HF_HUB_DISABLE_TELEMETRY = "1";
             ENABLE_COMMUNITY_SHARING = "False";
-            # Documents go whole into the model's context, so no embedding model to download or
-            # load (an empty name skips it at start)
-            BYPASS_EMBEDDING_AND_RETRIEVAL = "True";
-            RAG_EMBEDDING_MODEL = "";
-            # Model-written code runs in the browser's Pyodide, which can reach the internet
-            ENABLE_CODE_INTERPRETER = "False";
-            ENABLE_CODE_EXECUTION = "False";
-            # Tool and function requirements would be fetched from PyPI
+            # Web search through the local SearXNG, which sends engines the query only
+            ENABLE_WEB_SEARCH = "True";
+            WEB_SEARCH_ENGINE = "searxng";
+            SEARXNG_QUERY_URL = "http://127.0.0.1:${toString cfg.searxPort}/search?q=<query>";
+            WEB_SEARCH_RESULT_COUNT = "5";
+            # Documents and speech stay local: their models (all-MiniLM-L6-v2, Whisper base) come
+            # from Hugging Face once, on first use, and aren't checked for updates on every start
+            RAG_EMBEDDING_MODEL_AUTO_UPDATE = "False";
+            RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE = "False";
+            # Its environment is in the store: tools needing more packages can't install them
             ENABLE_PIP_INSTALL_FRONTMATTER_REQUIREMENTS = "False";
-            # The page loads nothing from elsewhere: a reply's remote image or link preview could
-            # carry chat text out (inline scripts and styles are the app's own)
+            # The page loads nothing from elsewhere: a reply's remote image could carry chat text
+            # out. Also confines the code interpreter's Pyodide (inline scripts are the app's own)
             CONTENT_SECURITY_POLICY = lib.concatStringsSep "; " [
               "default-src 'self'"
               "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"
@@ -72,11 +80,33 @@
           };
         };
 
-        # The backend talks to llama-server only; the kernel drops anything else
-        systemd.services.open-webui.serviceConfig = {
-          IPAddressAllow = "localhost";
-          IPAddressDeny = "any";
+        # Metasearch for Open WebUI: no cookies or accounts, results from several engines
+        services.searx = {
+          enable = true;
+          settings = {
+            server = {
+              bind_address = "127.0.0.1";
+              port = cfg.searxPort;
+              secret_key = "$SEARX_SECRET_KEY";
+            };
+            search.formats = [
+              "html"
+              "json"
+            ];
+            # Its results link through a cloaked redirect; upstream disabled it too (searxng#6971)
+            engines = [
+              {
+                name = "brave";
+                disabled = true;
+              }
+            ];
+          };
         };
+        # Signs only its own links: a new one each boot, so none to keep in secrets
+        systemd.services.searx-init.script = lib.mkBefore ''
+          SEARX_SECRET_KEY=$(head -c 32 /dev/urandom | base64 -w0)
+          export SEARX_SECRET_KEY
+        '';
       };
     };
 
