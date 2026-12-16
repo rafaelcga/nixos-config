@@ -13,7 +13,8 @@
       options.modules.nixos.boot = {
         configurationLimit = lib.mkOption {
           type = lib.types.int;
-          default = 50;
+          # Bounds ESP use: a kernel and initrd pair is ~45 MiB on fractal
+          default = 10;
           description = "Maximum number of latest generations in the boot menu.";
         };
       };
@@ -29,7 +30,6 @@
               enable = true;
               editor = false;
               inherit (cfg) configurationLimit;
-              edk2-uefi-shell.enable = true;
 
               # Highlight the last booted entry (`@saved`), the new generation after a
               # rebuild. systemd-run (nh >= 4.5) gives a minimal PATH: store paths only

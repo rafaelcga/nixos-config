@@ -75,6 +75,7 @@
     proton-vpn-cli
   ];
 
+  # Windows has its own ESP on another disk: chainloaded by a non-interactive EDK2 shell
   boot.loader.systemd-boot.windows."11" = {
     title = "Windows 11";
     efiDeviceHandle = "FS0";
