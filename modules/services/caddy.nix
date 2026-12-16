@@ -14,6 +14,10 @@
       # Own key, not the firewall bouncer's: a shared key shares LAPI's stream cursor
       crowdsecBouncer = crowdsec.bouncers.caddy;
 
+      ddns = config.modules.nixos.containers.services.ddns-updater;
+      # Its DynamicUser state, inside the container's root
+      ddnsHistory = "/var/lib/nixos-containers/ddns-updater/var/lib/private/ddns-updater/updates.json";
+
       envServiceName = "caddy-env";
       envFile = "/var/lib/${envServiceName}/caddy.env";
 
@@ -129,28 +133,42 @@
           coreutils
           curl
           diffutils
+          jq
           systemd
         ];
         text = ''
-          SERVICES=(
-            "https://checkip.amazonaws.com"
-            "https://icanhazip.com"
-            "https://api.ipify.org"
-            "https://ifconfig.me/ip"
-          )
+          is_ipv4() {
+            [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          }
 
           CURR_IP=""
 
-          # Use the first service returning a valid IP
-          for url in "''${SERVICES[@]}"; do
-            res="$(curl -4 -s -f -m 3 "$url" 2>/dev/null | tr -d '[:space:]' || true)"
-
-            # Strictly an IPv4 address
-            if [[ "$res" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          ${lib.optionalString ddns.enable ''
+            # ddns-updater's record history (internal/persistence/json/models.go, v2.10.0):
+            # the latest IPv4 it published, with no request of our own
+            res="$(jq -r '[.records[].ips | last | .ip? // empty | select(test("^[0-9]+(\\.[0-9]+){3}$"))] | first // empty' \
+              ${lib.escapeShellArg ddnsHistory} 2>/dev/null || true)"
+            if is_ipv4 "$res"; then
               CURR_IP="$res"
-              break
+            else
+              echo "No IPv4 in ddns-updater's history, asking IP lookup services" >&2
             fi
-          done
+          ''}
+
+          # Fallback: the first service returning a valid IP
+          if [[ -z $CURR_IP ]]; then
+            for url in \
+              "https://checkip.amazonaws.com" \
+              "https://icanhazip.com" \
+              "https://api.ipify.org" \
+              "https://ifconfig.me/ip"; do
+              res="$(curl -4 -s -f -m 3 "$url" 2>/dev/null | tr -d '[:space:]' || true)"
+              if is_ipv4 "$res"; then
+                CURR_IP="$res"
+                break
+              fi
+            done
+          fi
 
           if [[ -z "$CURR_IP" ]]; then
             echo "Error: All IP lookup providers failed or returned invalid data." >&2
