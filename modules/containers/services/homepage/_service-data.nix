@@ -155,4 +155,10 @@ lib.mapAttrs mkServiceData {
   cobalt = {
     description = "Media downloader";
   };
+
+  convertx = {
+    displayName = "ConvertX";
+    icon = "https://raw.githubusercontent.com/C4illin/ConvertX/main/public/apple-touch-icon.png";
+    description = "Self-hosted online file converter";
+  };
 }

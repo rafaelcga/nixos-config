@@ -105,6 +105,10 @@
         enable = true;
         hostPort = 8019;
       };
+      convertx = {
+        enable = true;
+        hostPort = 8020;
+      };
     };
   };
 }
