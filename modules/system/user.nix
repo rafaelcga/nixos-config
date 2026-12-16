@@ -45,8 +45,11 @@
           extraGroups = [ "wheel" ];
         };
 
-        # Only wheel can even run sudo (smaller attack surface for sudo bugs)
-        security.sudo.execWheelOnly = true;
+        # Memory-safe sudo, same CLI and sudoers rules; only wheel can even run it
+        security.sudo-rs = {
+          enable = true;
+          execWheelOnly = true;
+        };
 
         # XDG Base Directory
         environment.sessionVariables = {

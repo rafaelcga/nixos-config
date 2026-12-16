@@ -442,6 +442,9 @@ in
                   networking.useHostResolvConf = lib.mkForce false;
                   services.resolved.enable = true;
 
+                  # No login users: a setuid sudo would only be attack surface
+                  security.sudo.enable = false;
+
                   users.users.${cfg.user.name} = containerUser;
 
                   networking.firewall.allowedTCPPorts = lib.filter (port: port != null) (
