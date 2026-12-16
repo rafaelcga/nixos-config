@@ -73,11 +73,11 @@ if [[ ! -f "$host_secrets" ]]; then
   echo "Creating $host_secrets with a new home-VPN WireGuard key pair..."
   private_key="$(wg genkey)"
   # Public key first: on failure $host_secrets is absent, so a rerun makes a new pair
-  printf '"%s"' "$(wg pubkey <<<"$private_key")" |
-    sops set --value-stdin secrets/common.yaml "[\"wireguard\"][\"home_vpn\"][\"$hostname\"][\"public_key\"]"
+  printf '"%s"' "$(wg pubkey <<<"$private_key")" \
+    | sops set --value-stdin secrets/common.yaml "[\"wireguard\"][\"home_vpn\"][\"$hostname\"][\"public_key\"]"
   # Only through stdin (printf is a builtin): never in process listings
-  printf 'wireguard:\n  home_vpn:\n    %s:\n      private_key: %s\n' "$hostname" "$private_key" |
-    sops encrypt --filename-override "$host_secrets" >"$host_secrets.tmp"
+  printf 'wireguard:\n  home_vpn:\n    %s:\n      private_key: %s\n' "$hostname" "$private_key" \
+    | sops encrypt --filename-override "$host_secrets" >"$host_secrets.tmp"
   mv "$host_secrets.tmp" "$host_secrets"
   echo "[✔️] Created $host_secrets; add other secrets with: sops $host_secrets"
 fi
