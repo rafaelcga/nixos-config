@@ -3,6 +3,7 @@
   modules.nixos = {
     # System
     scheduler.mode = "Gaming";
+    networking.defaultInterface = "wlan0"; # Wi-Fi; the Ethernet port (enp8s0) is unused
     fonts.enable = true;
     # Hardware
     audio.enable = true;

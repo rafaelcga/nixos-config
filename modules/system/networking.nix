@@ -20,8 +20,9 @@
 
         defaultInterface = lib.mkOption {
           type = lib.types.str;
-          default = "wlan0";
-          description = "Default network interface";
+          example = "enp1s0";
+          # No default: it depends on the host's hardware, and a wrong one silently drops SSH
+          description = "Network interface to the LAN and the internet (SSH, NAT, VPN kill switch)";
         };
 
         defaultGateway = lib.mkOption {
