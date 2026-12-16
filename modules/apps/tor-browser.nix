@@ -41,6 +41,8 @@
           # A new profile and Tor state in RAM every time, deleted on exit (and at logout, with
           # $XDG_RUNTIME_DIR): nothing of a session reaches the unencrypted disk
           dir=$(mktemp -d "''${XDG_RUNTIME_DIR:?}/tor-browser.XXXXXX")
+          # Nor through crashes: systemd-coredump keeps no memory dump with a limit of 0
+          ulimit -c 0
           cleanup() {
             kill ''${browser:-} ''${tor:-} 2>/dev/null || true
             wait
@@ -116,8 +118,9 @@
             --setenv TOR_CONTROL_IPC_PATH "$dir/sock/control" \
             --setenv TOR_CONTROL_COOKIE_AUTH_FILE "$dir/sock/control_auth_cookie" \
             --setenv TOR_SOCKS_IPC_PATH "$dir/sock/socks" \
-            -- ${lib.getExe pkgs.tor-browser} --profile "$dir/profile" "$@" &
-          # In the background, so a signal reaches the cleanup: its own session wouldn't get it
+            -- ${lib.getExe pkgs.tor-browser} --profile "$dir/profile" "$@" >/dev/null 2>&1 &
+          # Its output would go to the journal, on disk. In the background, so a signal reaches the
+          # cleanup: its own session wouldn't get it
           browser=$!
           wait "$browser"
         '';
