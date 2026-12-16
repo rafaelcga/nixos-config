@@ -54,6 +54,6 @@ in
     };
 
     linuxVersion = "7.3";
-    stateVersion = "26.11";
+    stateVersion = lib.trivial.release; # Derived from the locked nixpkgs
   };
 }
