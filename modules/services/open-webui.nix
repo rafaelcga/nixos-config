@@ -1,9 +1,15 @@
 {
   flake.modules.nixos.open-webui =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.modules.nixos.open-webui;
       llama = config.modules.nixos.llama-cpp;
+      proxy = "open-webui-proxy";
     in
     {
       options.modules.nixos.open-webui = {
@@ -12,7 +18,19 @@
         port = lib.mkOption {
           type = lib.types.port;
           default = 8013; # Next to llama-server's
-          description = "Port Open WebUI listens on (localhost only)";
+          description = "Port of Open WebUI's on-demand socket (localhost only)";
+        };
+
+        backendPort = lib.mkOption {
+          type = lib.types.port;
+          default = 18013;
+          description = "Port Open WebUI itself listens on, behind the socket (localhost only)";
+        };
+
+        idleTime = lib.mkOption {
+          type = lib.types.str;
+          default = "10min";
+          description = "Time without connections after which Open WebUI and SearXNG stop";
         };
 
         searxPort = lib.mkOption {
@@ -33,8 +51,10 @@
         # Settings as of open-webui v0.13.4 (backend/open_webui/env.py, config.py)
         services.open-webui = {
           enable = true;
-          inherit (cfg) port;
+          port = cfg.backendPort;
           environment = {
+            # The socket's address, not the backend's (upstream derives it from `port`)
+            WEBUI_URL = "http://localhost:${toString cfg.port}";
             # These on every start; else the first start's are kept in its database
             ENABLE_PERSISTENT_CONFIG = "False";
             # One user, on localhost only
@@ -107,6 +127,48 @@
           SEARX_SECRET_KEY=$(head -c 32 /dev/urandom | base64 -w0)
           export SEARX_SECRET_KEY
         '';
+
+        # Started on the first connection, stopped after `idleTime` without any: neither
+        # holds RAM or slows boot while unused
+        systemd.sockets.${proxy} = {
+          description = "Open WebUI on-demand socket";
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ "127.0.0.1:${toString cfg.port}" ];
+        };
+
+        systemd.services = {
+          ${proxy} = rec {
+            description = "Proxy to Open WebUI, started by its socket";
+            requires = [ "open-webui.service" ];
+            after = requires;
+            serviceConfig = {
+              ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --exit-idle-time=${cfg.idleTime} 127.0.0.1:${toString cfg.backendPort}";
+              DynamicUser = true;
+              PrivateTmp = true;
+            };
+          };
+
+          open-webui = {
+            wantedBy = lib.mkForce [ ];
+            wants = [ "searx.service" ];
+            after = [ "searx.service" ];
+            unitConfig.StopWhenUnneeded = true;
+            serviceConfig = {
+              # The proxy starts once this does: hold it until the app accepts connections
+              ExecStartPost = pkgs.writeShellScript "open-webui-wait" ''
+                until (exec 3<>/dev/tcp/127.0.0.1/${toString cfg.backendPort}) 2>/dev/null; do
+                  sleep 0.5
+                done
+              '';
+              TimeoutStartSec = "5min";
+            };
+          };
+
+          searx = {
+            wantedBy = lib.mkForce [ ];
+            unitConfig.StopWhenUnneeded = true;
+          };
+        };
       };
     };
 
