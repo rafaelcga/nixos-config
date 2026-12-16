@@ -205,6 +205,9 @@
             # Not the auto 4: each slot holds its own recurrent states in VRAM (~60 MiB per
             # draft step); 2 lets Zed title a thread while its agent runs
             parallel = 2;
+            # One pool shared by both: an explicit --parallel splits ctx-size per slot, so requests
+            # past half of it got a 400 before Zed (told the full max_tokens) compacted
+            kv-unified = true;
             # Both GGUFs carry Qwen4's MTP layer. Depth 2: ~0.68 acceptance (Unsloth), and
             # Qwen4 rolls its recurrent state back without replay up to this depth
             spec-type = "draft-mtp";
