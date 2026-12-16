@@ -61,10 +61,10 @@
             ENABLE_PERSISTENT_CONFIG = "False";
             # One user, on localhost only
             WEBUI_AUTH = "False";
-            # llama-server only; its model preselected
+            # llama-server only; its default model preselected
             ENABLE_OLLAMA_API = "False";
             OPENAI_API_BASE_URL = "http://127.0.0.1:${toString llama.port}/v1";
-            DEFAULT_MODELS = llama.model.name;
+            DEFAULT_MODELS = llama.defaultModel;
             # No update checks, telemetry or sharing to openwebui.com
             ENABLE_VERSION_UPDATE_CHECK = "False";
             SCARF_NO_ANALYTICS = "True";

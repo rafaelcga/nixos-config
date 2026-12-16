@@ -171,16 +171,14 @@
             api_url = "http://127.0.0.1:${toString llama-cpp.port}";
             # Listed from the module options, so Zed needs no running server to show it
             auto_discover = false;
-            available_models = [
-              {
-                inherit (llama-cpp.model) name;
-                display_name = llama-cpp.model.displayName;
-                max_tokens = llama-cpp.model.ctxSize;
-                supports_tools = llama-cpp.model.supportsTools;
-                supports_thinking = llama-cpp.model.supportsThinking;
-                supports_images = llama-cpp.model.vision;
-              }
-            ];
+            available_models = lib.mapAttrsToList (name: model: {
+              inherit name;
+              display_name = model.displayName;
+              max_tokens = llama-cpp.ctxSize;
+              supports_tools = llama-cpp.supportsTools;
+              supports_thinking = llama-cpp.supportsThinking;
+              supports_images = llama-cpp.vision;
+            }) llama-cpp.models;
           };
         };
         # Languages
