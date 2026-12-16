@@ -6,13 +6,6 @@ in
 rec {
   capitalizeFirst = str: if str == "" then "" else upperFirst str + lowerOther str;
 
-  listSubdirs =
-    dirPath:
-    let
-      dirContents = builtins.readDir dirPath;
-    in
-    lib.attrNames (lib.filterAttrs (_: type: type == "directory") dirContents);
-
   addToLastOctet =
     address: num:
     let
@@ -60,6 +53,4 @@ rec {
       addFun = if isIpv6 then addToLastHextet else addToLastOctet;
     in
     addFun address num;
-
-  removeMask = block: lib.elemAt (lib.splitString "/" block) 0;
 }
