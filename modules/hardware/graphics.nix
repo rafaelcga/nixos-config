@@ -78,18 +78,9 @@
             services.xserver.videoDrivers = [ "amdgpu" ];
           })
           (lib.mkIf (lib.elem "nvidia" cfg.vendors && !config.boot.isContainer) {
-            hardware.nvidia = {
-              open = true; # Open-source kernel module
-              nvidiaPersistenced = true; # Forces GPU to stay awake
-            };
+            hardware.nvidia.open = true; # Open-source kernel module
+            # Loaded in stage 2, not the initrd: their GSP firmware (~99 MiB) would fill the ESP
             services.xserver.videoDrivers = [ "nvidia" ];
-            # Load GPU modules early
-            boot.initrd.kernelModules = [
-              "nvidia"
-              "nvidia_modeset"
-              "nvidia_uvm"
-              "nvidia_drm"
-            ];
           })
         ]
       );
