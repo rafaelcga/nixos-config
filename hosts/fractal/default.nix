@@ -47,6 +47,7 @@
     };
     # Apps
     sonora.enable = true;
+    tor-browser.enable = true; # Amnesic and sandboxed, through public relays
     steam = {
       enable = true;
       protonWayland.enable = true;
