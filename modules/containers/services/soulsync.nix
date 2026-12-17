@@ -15,35 +15,36 @@
       inherit (config.modules.nixos) caddy;
 
       musicDir = "/media/Music";
-      # Shared with slskd: its finished files and the streaming sources' downloads
+      # Shared with slskd, which also gets the streaming sources' downloads
       downloadsDir = "${dataDir}/slskd/downloads";
+      acoustidScanHours = 168;
 
-      # Replaced by the sops secret when applied; SoulSync encrypts them at rest on start
-      secret = name: { _secret = config.sops.secrets.${name}.path; };
+      # A sops secret in `settings`, read when applied; SoulSync encrypts it at rest
+      secret = name: { _sopsSecret = name; };
+      isSecret = v: v ? _sopsSecret;
 
-      # Spotify and Tidal only allow HTTPS redirects off localhost: their OAuth returns through
-      # Caddy to these paths of the web UI. The domain is a secret, so the URIs are templates
+      # Spotify and Tidal need HTTPS redirects off localhost, so their OAuth returns through Caddy.
+      # The domain is a secret, so the URIs are templates
       oauthCallbacks = {
         spotify = "/callback";
         tidal = "/tidal/callback";
       };
       redirectTemplate = provider: "soulsync/${provider}_redirect_uri";
 
-      # Merged into SoulSync's stored settings before each start; the rest stays as set in the UI
+      # Merged into SoulSync's stored settings on each start; the rest stays as set in the UI
       settings = lib.foldl lib.recursiveUpdate { } [
         {
           soulseek = {
             download_path = "/app/downloads";
-            # The music library folder
             transfer_path = musicDir;
-            # Under slskd's 35 searches per 220 s on average, so the window never bursts
+            # slskd's 35 searches per 220 s, spread evenly instead of in a burst
             search_min_delay_seconds = 6.5;
           };
           library.music_paths = [ musicDir ];
           import.staging_path = "/app/Staging";
-          # Per batch, and the download pool; imports run 3 at a time regardless
+          # Imports run 3 at a time regardless
           download_source.max_concurrent = 4;
-          # Fingerprint every import ("Verify downloads")
+          # Fingerprints every import
           acoustid = {
             enabled = true;
             api_key = secret "acoustid/api_key";
@@ -55,26 +56,24 @@
             global_include_eps = true;
             global_include_singles = false;
           };
-          # Its 1.05 s floor drew 503s, stopping MBID checks mid-run. Some remain: MusicBrainz
-          # also throttles the User-Agent, which every SoulSync install shares
+          # The 1.05 s default drew 503s; some remain, as every SoulSync install shares its User-Agent
           musicbrainz.request_interval = 2;
-          # Spotify's limit is per rolling 30 s; the 0.35 s default drew rate-limit bans during
-          # watchlist scans, so it's raised. Paginated calls wait once; bursts reach twice this rate
+          # The 0.35 s default drew a 22 h ban; paginated calls still burst to twice this rate
           spotify.min_api_interval = 1.5;
-          # Half LRCLib's ~90 requests/min for identified clients; lyrics only follow imports
+          # Half LRCLib's limit for identified clients: lyrics only follow imports
           lrclib = {
             request_min_gap_seconds = 1.5;
             max_requests_per_minute = 40;
           };
-          # Every search reaches the indexers, which Sonarr and Radarr query too (default: 20, 2 s)
+          # Searches reach the indexers Sonarr and Radarr also use
           prowlarr = {
             search_min_gap_seconds = 5;
             max_searches_per_minute = 10;
           };
           repair.jobs = {
-            # Imports verify themselves: the library rescan can be weekly
+            # Imports are verified already
             acoustid_scanner.interval_hours = acoustidScanHours;
-            # Same song on two releases isn't a duplicate: only copies within one album
+            # The same song on two releases isn't a duplicate
             native_duplicate_detector.settings.ignore_cross_album = true;
           };
         }
@@ -86,13 +85,11 @@
           }) oauthCallbacks
           // {
             metadata = {
-              # The account's own API app, not the free path
+              # The account's own API app, not the scraped one
               fallback_source = "spotify";
               spotify_free = false;
-              # Artist discographies from the same source as everything else
               library_discography_source = "primary";
             };
-            # Re-tag from Spotify IDs only, never another provider's
             repair.jobs.library_retag.settings.source = "spotify";
           }
         ))
@@ -129,33 +126,19 @@
         })
       ];
 
-      # Those `settings` use
-      secretNames = [
-        "acoustid/api_key"
-        "acoustid/user_key"
-      ]
-      ++ lib.optional cfg_containers.slskd.enable "slskd/slskd"
-      ++ lib.optional cfg_containers.servarr.enable "servarr/prowlarr"
-      ++ lib.optional (
-        cfg_containers.navidrome.enable || cfg_containers.qbittorrent.enable
-      ) "passwords/services"
-      ++ lib.optionals caddy.enable (
-        lib.concatMap (provider: [
-          "${provider}/client_id"
-          "${provider}/client_secret"
-        ]) (lib.attrNames oauthCallbacks)
-      );
+      secretNames = lib.unique (map (v: v._sopsSecret) (lib.collect isSecret settings));
+      resolvedSettings = lib.mapAttrsRecursiveCond (v: !isSecret v) (
+        _: v: if isSecret v then { _secret = config.sops.secrets.${v._sopsSecret}.path; } else v
+      ) settings;
 
-      acoustidScanHours = 168;
-
-      # Every music automation SoulSync seeds, by action, set on each start; the start log
-      # names any missing here (new upstream ones), which keep the UI's choice
+      # Every music automation SoulSync seeds, by action. The start log names new upstream ones,
+      # which keep the UI's choice
       musicAutomations = {
         process_wishlist = true;
         scan_watchlist = true;
         metasync_refresh_charts = true;
         refresh_beatport_cache = true;
-        # The library chain: scan after downloads, then database update, then playlist sync
+        # Scan after downloads, then database update, then playlist sync
         scan_library = true;
         start_database_update = true;
         start_database_update_hourly = true;
@@ -173,7 +156,7 @@
         # No Last.fm or ListenBrainz account connected
         import_lastfm_listening = false;
         import_listenbrainz_listening = false;
-        # Deezer is only a metadata source, which needs no sign-in
+        # Deezer is only a metadata source, with no sign-in
         check_deezer_signin = false;
         scan_watchlist_podcasts = false;
         audiobook_process_wishlist = false;
@@ -182,7 +165,7 @@
         audiobook_scan_library = false;
       };
 
-      # By job id. Each only queues findings for review while its `dry_run` stays on
+      # By job id; each only queues findings for review while its `dry_run` is on
       repairJobs = {
         acoustid_scanner = true;
         album_catalogue_backfill = true;
@@ -229,7 +212,7 @@
         unknown_artist_fixer = false;
       };
 
-      # Not seeded, so created (and kept as declared) by action: one row each, as user automations
+      # Not seeded by SoulSync: created as user automations, one per action
       extraAutomations = {
         # Wishlists the missing tracks of a few owned albums per run (at most 10)
         complete_incomplete_albums = {
@@ -258,7 +241,7 @@
             resolved = "/run/${cfg.name}/settings.json";
             sqlList = names: lib.concatMapStringsSep ", " (name: "'${name}'") names;
             namesWhere = value: set: sqlList (lib.attrNames (lib.filterAttrs (_: v: v == value) set));
-            # Music ones only: video automations are paused as a whole
+            # Video automations are paused as a whole instead
             musicRows = "is_system = 1 AND owned_by IS NULL";
             repairRows = "is_system = 1 AND action_type = 'run_repair_job'";
             jobId = "json_extract(action_config, '$.job_id')";
@@ -270,19 +253,22 @@
                 config,
               }:
               let
-                set = "name = '${name}', enabled = 1, trigger_type = '${trigger.type}', trigger_config = '${builtins.toJSON trigger.config}', action_config = '${builtins.toJSON config}'";
+                triggerConfig = builtins.toJSON trigger.config;
+                actionConfig = builtins.toJSON config;
               in
               ''
-                UPDATE automations SET ${set}, updated_at = CURRENT_TIMESTAMP
+                UPDATE automations SET name = '${name}', enabled = 1, trigger_type = '${trigger.type}',
+                    trigger_config = '${triggerConfig}', action_config = '${actionConfig}',
+                    updated_at = CURRENT_TIMESTAMP
                   WHERE is_system = 0 AND action_type = '${action}';
                 INSERT INTO automations (name, trigger_type, trigger_config, action_type, action_config)
-                  SELECT '${name}', '${trigger.type}', '${builtins.toJSON trigger.config}', '${action}', '${builtins.toJSON config}'
+                  SELECT '${name}', '${trigger.type}', '${triggerConfig}', '${action}', '${actionConfig}'
                   WHERE NOT EXISTS (SELECT 1 FROM automations WHERE is_system = 0 AND action_type = '${action}');
               '';
           in
           ''
             db=${lib.escapeShellArg "${dataDir}/soulsync/music_library.db"}
-            # Its files belong to the container user: root must not create the journal
+            # As the container user, who owns the database and must own its journal
             sql() { runuser -u ${user.user} -- sqlite3 -cmd '.timeout 30000' "$db" "$@"; }
 
             if [[ ! -f $db ]] || [[ -z $(sql "SELECT 1 FROM metadata WHERE key = 'app_config'") ]]; then
@@ -293,12 +279,12 @@
             umask 077
             new=$(mktemp)
             trap 'rm -f "$new" ${resolved}' EXIT
-            ${utils.genJqSecretsReplacementSnippet settings resolved}
+            ${utils.genJqSecretsReplacementSnippet resolvedSettings resolved}
             sql "SELECT value FROM metadata WHERE key = 'app_config'" |
               jq --slurpfile managed ${resolved} '. * $managed[0]' >"$new"
             chown ${user.user} "$new"
 
-            # The rows are what schedules: SoulSync syncs its own toggles to them on start
+            # The rows schedule; SoulSync syncs its toggles to them on start
             sql <<SQL
             UPDATE metadata SET value = CAST(readfile('$new') AS TEXT) WHERE key = 'app_config';
             INSERT OR REPLACE INTO metadata (key, value) VALUES ('automation_master_music_enabled', '1');
@@ -334,13 +320,13 @@
           engine = "oci";
           image = "docker.io/boulderbadgedad/soulsync:latest";
           containerPort = 8008;
-          # Databases; the other app folders live inside it too, so it's all backed up
+          # Its other folders are mounted inside it, so all of it is backed up
           dataDir = "/app/data";
           excludeFromBackup = [
             "logs/**"
             "Staging/**"
           ];
-          # Read by `applySettings`, on the host
+          # Read on the host by `applySettings`
           secrets = lib.genAttrs secretNames (_: { });
           templates = lib.mkIf caddy.enable (
             lib.mapAttrs' (
@@ -352,24 +338,23 @@
               }
             ) oauthCallbacks
           );
-          # Local only: the OAuth logins run from a LAN browser
+          # The OAuth logins run from a LAN browser
           caddy.soulsync = {
             isLocal = true;
-            # Inline handlers and styles, graph scripts from jsDelivr, artwork and previews from
-            # many CDNs, YouTube embeds. connect-src too: its service worker (webui/static/sw.js)
-            # re-fetches CDN artwork, and img-src already allows any https: host
+            # Inline code, jsDelivr scripts, CDN artwork and previews, YouTube embeds; connect-src
+            # https: for its service worker (webui/static/sw.js), which re-fetches artwork
             extraConfig = ''
               header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self';"
             '';
           };
           environment = {
-            # Root inside is the host's container user (`ociHostId` = 0)
+            # Root inside is the host's container user
             PUID = "0";
             PGID = "0";
-            # 022, not 002: every container shares this user, so group-write adds nothing
+            # Every container shares this user: group-write adds nothing
             UMASK = "022";
             TZ = config.time.timeZone;
-            # Its fallback is outside the app folder
+            # Its default is outside the mounted folders
             SOULSYNC_CONFIG_PATH = "/app/config/config.json";
           };
 
@@ -387,8 +372,7 @@
                 hostPath = downloadsDir;
                 isReadOnly = false;
               };
-              # Navidrome's path: SoulSync keeps the paths it reports, and only deletes or
-              # retags files found exactly there
+              # Navidrome's path: SoulSync only deletes or retags files at the paths Navidrome reports
               ${musicDir} = {
                 hostPath = "${mediaDir}/Music";
                 isReadOnly = false;
@@ -404,13 +388,13 @@
         };
       }
       (lib.mkIf cfg.enable {
-        # Before the container: SoulSync rewrites its settings from memory while running
+        # Before the container starts: SoulSync overwrites them from memory while running
         systemd.services.${cfg.serviceName}.preStart = lib.mkAfter (lib.getExe applySettings);
 
         systemd.tmpfiles.settings = {
-          # Downloads failing verification wait there for review: keep slskd's cleanup off them
+          # Downloads that fail verification wait there for review
           "20-clean-container-dirs"."${downloadsDir}/ss_quarantine".x = { };
-          # An empty folder reads as an unmounted share ("not reachable")
+          # SoulSync reports an empty folder as an unreachable share
           "30-soulsync-staging"."${dataDir}/soulsync/Staging/.keep".f = {
             inherit (user) user group;
             mode = "0664";
