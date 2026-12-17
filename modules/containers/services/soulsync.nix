@@ -12,6 +12,7 @@
       cfg_containers = config.modules.nixos.containers.services;
       cfg = cfg_containers.soulsync;
       inherit (config.modules.nixos.containers) dataDir mediaDir user;
+      inherit (config.modules.nixos) caddy;
 
       musicDir = "/media/Music";
       # Shared with slskd: its finished files and the streaming sources' downloads
@@ -19,6 +20,14 @@
 
       # Replaced by the sops secret when applied; SoulSync encrypts them at rest on start
       secret = name: { _secret = config.sops.secrets.${name}.path; };
+
+      # Spotify and Tidal only allow HTTPS redirects off localhost: their OAuth returns through
+      # Caddy to these paths of the web UI. The domain is a secret, so the URIs are templates
+      oauthCallbacks = {
+        spotify = "/callback";
+        tidal = "/tidal/callback";
+      };
+      redirectTemplate = provider: "soulsync/${provider}_redirect_uri";
 
       # Merged into SoulSync's stored settings before each start; the rest stays as set in the UI
       settings = lib.foldl lib.recursiveUpdate { } [
@@ -51,6 +60,13 @@
             native_duplicate_detector.settings.ignore_cross_album = true;
           };
         }
+        (lib.optionalAttrs caddy.enable (
+          lib.mapAttrs (provider: _: {
+            client_id = secret "${provider}/client_id";
+            client_secret = secret "${provider}/client_secret";
+            redirect_uri._secret = config.sops.templates.${redirectTemplate provider}.path;
+          }) oauthCallbacks
+        ))
         (lib.optionalAttrs cfg_containers.navidrome.enable {
           active_media_server = "navidrome";
           navidrome = {
@@ -93,7 +109,13 @@
       ++ lib.optional cfg_containers.servarr.enable "servarr/prowlarr"
       ++ lib.optional (
         cfg_containers.navidrome.enable || cfg_containers.qbittorrent.enable
-      ) "passwords/services";
+      ) "passwords/services"
+      ++ lib.optionals caddy.enable (
+        lib.concatMap (provider: [
+          "${provider}/client_id"
+          "${provider}/client_secret"
+        ]) (lib.attrNames oauthCallbacks)
+      );
 
       acoustidScanHours = 168;
 
@@ -291,6 +313,25 @@
           ];
           # Read by `applySettings`, on the host
           secrets = lib.genAttrs secretNames (_: { });
+          templates = lib.mkIf caddy.enable (
+            lib.mapAttrs' (
+              provider: path:
+              lib.nameValuePair (redirectTemplate provider) {
+                content = "https://soulsync.${
+                  config.sops.placeholder."web_domain"
+                }${caddy.externalPortSuffix}${path}";
+              }
+            ) oauthCallbacks
+          );
+          # Local only: the OAuth logins run from a LAN browser
+          caddy.soulsync = {
+            isLocal = true;
+            # Inline handlers and styles, graph scripts from jsDelivr, artwork and previews from
+            # many CDNs, YouTube embeds
+            extraConfig = ''
+              header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' wss:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; base-uri 'self';"
+            '';
+          };
           environment = {
             # Root inside is the host's container user (`ociHostId` = 0)
             PUID = "0";
