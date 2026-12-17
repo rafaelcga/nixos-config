@@ -390,7 +390,7 @@
                         "Caddy" = {
                           icon = "caddy.svg";
                           description = "Web server with automatic HTTPS";
-                          siteMonitor = "https://health.{{HOMEPAGE_VAR_DOMAIN}}";
+                          siteMonitor = "https://health.{{HOMEPAGE_VAR_DOMAIN}}${caddy.externalPortSuffix}";
                           widget = {
                             type = "caddy";
                             url = "http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}";
