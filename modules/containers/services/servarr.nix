@@ -237,6 +237,8 @@
         runtimeInputs = with pkgs; [
           coreutils
           curl
+          diffutils
+          gnugrep
           jq
         ];
         text = ''
@@ -293,6 +295,19 @@
             '
           }
 
+          # Same values, other text (number format, order): a line diff with strings as lengths
+          masked_diff() {
+            local mask='walk(if type == "string" then "<\(length) chars>" else . end)'
+            diff <(jq -S "$mask" <<<"$1") <(jq -S "$mask" <<<"$2") | grep '^[<>]' | head -n 10 | paste -sd ' ' || true
+          }
+
+          # Paths of changed fields, else how the text differs
+          describe_change() {
+            local fields
+            fields=$(changed_fields "$1" "$2")
+            if [[ -n $fields ]]; then echo "$fields"; else echo "same values, text: $(masked_diff "$1" "$2")"; fi
+          }
+
           sync_config() {
             local app=$1 section cur new
             for section in $(jq -r --arg a "$app" '.[$a].config // {} | keys[]' <<<"$state"); do
@@ -303,7 +318,7 @@
               new=$(jq --arg a "$app" --arg s "$section" --argjson state "$state" '. * $state[$a].config[$s]' <<<"$cur")
               [[ $(jq -S . <<<"$cur") == $(jq -S . <<<"$new") ]] && continue
               if call "$app" PUT "config/$section/$(jq -r .id <<<"$cur")" --data-binary "$new" >/dev/null; then
-                echo "$app: updated config/$section: $(changed_fields "$cur" "$new")"
+                echo "$app: updated config/$section: $(describe_change "$cur" "$new")"
               else
                 fail "$app: could not update config/$section"
               fi
@@ -395,7 +410,7 @@
                 elif [[ $(jq -S . <<<"$cur") != $(jq -S . <<<"$item") ]]; then
                   # Masked secrets read back as "********": those items are rewritten on every run
                   if call "$app" PUT "$endpoint/$(jq -r .id <<<"$cur")?forceSave=true" --data-binary @- <<<"$item" >/dev/null; then
-                    echo "$app: updated $endpoint $(jq -r .name <<<"$item"): $(changed_fields "$cur" "$item")"
+                    echo "$app: updated $endpoint $(jq -r .name <<<"$item"): $(describe_change "$cur" "$item")"
                   else
                     fail "$app: could not update $endpoint $(jq -r .name <<<"$item")"
                   fi
