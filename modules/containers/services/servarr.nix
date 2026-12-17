@@ -544,6 +544,18 @@
                       minimum_score = 85;
                       minimum_score_movie = 80;
                     };
+                    subsync = {
+                      use_subsync = true;
+                      # Hash and release matches are already timed; sync only the weaker ones (TRaSH's values)
+                      use_subsync_threshold = true;
+                      subsync_threshold = 96;
+                      use_subsync_movie_threshold = true;
+                      subsync_movie_threshold = 86;
+                      # Fix 25 vs 23.976 fps subtitles (4.3%), but reject wilder scales as spurious
+                      no_fix_framerate = false;
+                      gss = true;
+                      quality_max_framerate_deviation = 0.05;
+                    };
                     auth = {
                       type = "form";
                       username = userName;
