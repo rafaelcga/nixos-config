@@ -53,6 +53,8 @@
             global_include_eps = true;
             global_include_singles = false;
           };
+          # Its 1.05 s floor still drew 503s (rate limited), stopping MBID checks mid-run
+          musicbrainz.request_interval = 2;
           repair.jobs = {
             # Imports verify themselves: the library rescan can be weekly
             acoustid_scanner.interval_hours = acoustidScanHours;
@@ -74,6 +76,8 @@
               # Artist discographies from the same source as everything else
               library_discography_source = "primary";
             };
+            # Re-tag from Spotify IDs only, never another provider's
+            repair.jobs.library_retag.settings.source = "spotify";
           }
         ))
         (lib.optionalAttrs cfg_containers.navidrome.enable {
