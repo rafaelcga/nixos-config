@@ -8,11 +8,10 @@
     let
       userName = config.modules.nixos.user.name;
       cfg = config.modules.nixos.containers.services.adguard;
+      # IPv4 only: the LAN gets RA prefixes but no IPv6 default route, so v6 ones time out
       bootstrapDns = [
         "9.9.9.9"
         "149.112.112.112"
-        "2620:fe::fe"
-        "2620:fe::9"
       ];
 
       dnsPort = 53;
