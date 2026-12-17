@@ -237,8 +237,6 @@
         runtimeInputs = with pkgs; [
           coreutils
           curl
-          diffutils
-          gnugrep
           jq
         ];
         text = ''
@@ -295,17 +293,10 @@
             '
           }
 
-          # Same values, other text (number format, order): a line diff with strings as lengths
-          masked_diff() {
-            local mask='walk(if type == "string" then "<\(length) chars>" else . end)'
-            diff <(jq -S "$mask" <<<"$1") <(jq -S "$mask" <<<"$2") | grep '^[<>]' | head -n 10 | paste -sd ' ' || true
-          }
-
-          # Paths of changed fields, else how the text differs
-          describe_change() {
-            local fields
-            fields=$(changed_fields "$1" "$2")
-            if [[ -n $fields ]]; then echo "$fields"; else echo "same values, text: $(masked_diff "$1" "$2")"; fi
+          # Compared as values: as text, `[[ ]]` took the right side as a glob pattern.
+          # Through stdin: an indexer's capabilities exceed the argument size limit
+          same_json() {
+            printf '%s\n%s\n' "$1" "$2" | jq -se '.[0] == .[1]' >/dev/null
           }
 
           sync_config() {
@@ -316,9 +307,9 @@
                 continue
               }
               new=$(jq --arg a "$app" --arg s "$section" --argjson state "$state" '. * $state[$a].config[$s]' <<<"$cur")
-              [[ $(jq -S . <<<"$cur") == $(jq -S . <<<"$new") ]] && continue
+              same_json "$cur" "$new" && continue
               if call "$app" PUT "config/$section/$(jq -r .id <<<"$cur")" --data-binary "$new" >/dev/null; then
-                echo "$app: updated config/$section: $(describe_change "$cur" "$new")"
+                echo "$app: updated config/$section: $(changed_fields "$cur" "$new")"
               else
                 fail "$app: could not update config/$section"
               fi
@@ -365,7 +356,8 @@
           }
 
           sync_resources() {
-            local app=$1 tag_ids=$2 endpoint list schema want match cur base item
+            local app=$1 tag_ids=$2 endpoint list schema want match cur base item changes stamp hash
+            local masked_only='^([^,]+ \(masked\)(, |$))+$'
             for endpoint in $(jq -r --arg a "$app" '.[$a].resources // {} | keys[]' <<<"$state"); do
               list=$(call "$app" GET "$endpoint") || {
                 fail "$app: could not read $endpoint"
@@ -407,10 +399,18 @@
                   else
                     fail "$app: could not add $endpoint $(jq -r .name <<<"$item")"
                   fi
-                elif [[ $(jq -S . <<<"$cur") != $(jq -S . <<<"$item") ]]; then
-                  # Masked secrets read back as "********": those items are rewritten on every run
+                elif ! same_json "$cur" "$item"; then
+                  changes=$(changed_fields "$cur" "$item")
+                  # Masked secrets read back as "********", never matching: skip them unless what
+                  # we send changed since the last write (root-only hash, as it covers secrets)
+                  stamp="$STATE_DIRECTORY/$app-$endpoint-$(jq -r .id <<<"$cur")"
+                  hash=$(sha256sum <<<"$item" | cut -d ' ' -f 1)
+                  if [[ $changes =~ $masked_only && -f $stamp && $(<"$stamp") == "$hash" ]]; then
+                    continue
+                  fi
                   if call "$app" PUT "$endpoint/$(jq -r .id <<<"$cur")?forceSave=true" --data-binary @- <<<"$item" >/dev/null; then
-                    echo "$app: updated $endpoint $(jq -r .name <<<"$item"): $(describe_change "$cur" "$item")"
+                    echo "$hash" >"$stamp"
+                    echo "$app: updated $endpoint $(jq -r .name <<<"$item"): $changes"
                   else
                     fail "$app: could not update $endpoint $(jq -r .name <<<"$item")"
                   fi
@@ -639,6 +639,8 @@
                     Type = "oneshot";
                     RuntimeDirectory = "servarr-sync";
                     RuntimeDirectoryMode = "0700";
+                    StateDirectory = "servarr-sync";
+                    StateDirectoryMode = "0700";
                     UMask = "0077";
                   };
                   script = ''
