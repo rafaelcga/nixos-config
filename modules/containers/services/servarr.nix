@@ -279,6 +279,20 @@
             return 1
           }
 
+          # Paths where the app's copy differs from ours, names only (values may be secrets);
+          # fields are keyed by name, and masked secrets are marked
+          changed_fields() {
+            printf '%s\n%s\n' "$1" "$2" | jq -rs '
+              map(if (.fields | type) == "array" then .fields |= (map({(.name): .value}) | add // {}) else . end)
+              | .[0] as $cur | .[1] as $new
+              | [$cur, $new | paths] | unique
+              | map(select(. as $p | ($cur | try getpath($p) catch null) != ($new | try getpath($p) catch null)))
+              | . as $all | map(select(. as $p | any($all[]; length > ($p | length) and .[:($p | length)] == $p) | not))
+              | map(. as $p | (map(tostring) | join(".")) + (if ($cur | try getpath($p) catch null) == "********" then " (masked)" else "" end))
+              | join(", ")
+            '
+          }
+
           sync_config() {
             local app=$1 section cur new
             for section in $(jq -r --arg a "$app" '.[$a].config // {} | keys[]' <<<"$state"); do
@@ -289,7 +303,7 @@
               new=$(jq --arg a "$app" --arg s "$section" --argjson state "$state" '. * $state[$a].config[$s]' <<<"$cur")
               [[ $(jq -S . <<<"$cur") == $(jq -S . <<<"$new") ]] && continue
               if call "$app" PUT "config/$section/$(jq -r .id <<<"$cur")" --data-binary "$new" >/dev/null; then
-                echo "$app: updated config/$section"
+                echo "$app: updated config/$section: $(changed_fields "$cur" "$new")"
               else
                 fail "$app: could not update config/$section"
               fi
@@ -381,7 +395,7 @@
                 elif [[ $(jq -S . <<<"$cur") != $(jq -S . <<<"$item") ]]; then
                   # Masked secrets read back as "********": those items are rewritten on every run
                   if call "$app" PUT "$endpoint/$(jq -r .id <<<"$cur")?forceSave=true" --data-binary @- <<<"$item" >/dev/null; then
-                    echo "$app: updated $endpoint $(jq -r .name <<<"$item")"
+                    echo "$app: updated $endpoint $(jq -r .name <<<"$item"): $(changed_fields "$cur" "$item")"
                   else
                     fail "$app: could not update $endpoint $(jq -r .name <<<"$item")"
                   fi
