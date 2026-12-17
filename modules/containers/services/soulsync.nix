@@ -58,8 +58,8 @@
           # Its 1.05 s floor drew 503s, stopping MBID checks mid-run. Some remain: MusicBrainz
           # also throttles the User-Agent, which every SoulSync install shares
           musicbrainz.request_interval = 2;
-          # Spotify's limit is per rolling 30 s; at its 0.35 s default a watchlist scan drew a
-          # 22 h ban. Paginated calls wait once, so bursts reach twice this rate
+          # Spotify's limit is per rolling 30 s; the 0.35 s default drew rate-limit bans during
+          # watchlist scans, so it's raised. Paginated calls wait once; bursts reach twice this rate
           spotify.min_api_interval = 1.5;
           # Half LRCLib's ~90 requests/min for identified clients; lyrics only follow imports
           lrclib = {
