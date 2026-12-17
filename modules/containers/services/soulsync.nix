@@ -36,6 +36,8 @@
             download_path = "/app/downloads";
             # The music library folder
             transfer_path = musicDir;
+            # Under slskd's 35 searches per 220 s on average, so the window never bursts
+            search_min_delay_seconds = 6.5;
           };
           library.music_paths = [ musicDir ];
           import.staging_path = "/app/Staging";
@@ -53,8 +55,22 @@
             global_include_eps = true;
             global_include_singles = false;
           };
-          # Its 1.05 s floor still drew 503s (rate limited), stopping MBID checks mid-run
+          # Its 1.05 s floor drew 503s, stopping MBID checks mid-run. Some remain: MusicBrainz
+          # also throttles the User-Agent, which every SoulSync install shares
           musicbrainz.request_interval = 2;
+          # Spotify's limit is per rolling 30 s; at its 0.35 s default a watchlist scan drew a
+          # 22 h ban. Paginated calls wait once, so bursts reach twice this rate
+          spotify.min_api_interval = 1.5;
+          # Half LRCLib's ~90 requests/min for identified clients; lyrics only follow imports
+          lrclib = {
+            request_min_gap_seconds = 1.5;
+            max_requests_per_minute = 40;
+          };
+          # Every search reaches the indexers, which Sonarr and Radarr query too (default: 20, 2 s)
+          prowlarr = {
+            search_min_gap_seconds = 5;
+            max_searches_per_minute = 10;
+          };
           repair.jobs = {
             # Imports verify themselves: the library rescan can be weekly
             acoustid_scanner.interval_hours = acoustidScanHours;
