@@ -66,6 +66,15 @@
             client_secret = secret "${provider}/client_secret";
             redirect_uri._secret = config.sops.templates.${redirectTemplate provider}.path;
           }) oauthCallbacks
+          // {
+            metadata = {
+              # The account's own API app, not the free path
+              fallback_source = "spotify";
+              spotify_free = false;
+              # Artist discographies from the same source as everything else
+              library_discography_source = "primary";
+            };
+          }
         ))
         (lib.optionalAttrs cfg_containers.navidrome.enable {
           active_media_server = "navidrome";
