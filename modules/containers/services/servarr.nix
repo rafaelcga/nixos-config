@@ -298,6 +298,8 @@
 
           sync_root_folders() {
             local app=$1 existing path
+            # Prowlarr has no root folders (404)
+            jq -e --arg a "$app" '.[$a].rootFolders // [] | length > 0' <<<"$state" >/dev/null || return 0
             existing=$(call "$app" GET rootfolder) || {
               fail "$app: could not read root folders"
               return
@@ -371,14 +373,14 @@
                   | if $w.tags then .tags = [$w.tags[] | $tags[.] // empty] else . end
                 ' <<<"$base")
                 if [[ -z $cur ]]; then
-                  if call "$app" POST "$endpoint?forceSave=true" --data-binary "$item" >/dev/null; then
+                  if call "$app" POST "$endpoint?forceSave=true" --data-binary @- <<<"$item" >/dev/null; then
                     echo "$app: added $endpoint $(jq -r .name <<<"$item")"
                   else
                     fail "$app: could not add $endpoint $(jq -r .name <<<"$item")"
                   fi
                 elif [[ $(jq -S . <<<"$cur") != $(jq -S . <<<"$item") ]]; then
                   # Masked secrets read back as "********": those items are rewritten on every run
-                  if call "$app" PUT "$endpoint/$(jq -r .id <<<"$cur")?forceSave=true" --data-binary "$item" >/dev/null; then
+                  if call "$app" PUT "$endpoint/$(jq -r .id <<<"$cur")?forceSave=true" --data-binary @- <<<"$item" >/dev/null; then
                     echo "$app: updated $endpoint $(jq -r .name <<<"$item")"
                   else
                     fail "$app: could not update $endpoint $(jq -r .name <<<"$item")"
