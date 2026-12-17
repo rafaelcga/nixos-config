@@ -96,7 +96,9 @@
           }.
           - The same rules apply there: inspect, never change state. No sudo.
           - Services: `systemctl status <unit>`, `machinectl list`. Logs: `journalctl -u <unit>`;
-            OCI containers in `podman-<name>`, nspawn containers' own with `journalctl -m`.
+            OCI containers in `podman-<name>`. nspawn containers' own: `journalctl -D
+            /var/lib/nixos-containers/<name>/var/log/journal -u <unit>` (`-m` can't follow
+            their links, which point into nspawn's mount namespace).
         ''}
         ## Style
 

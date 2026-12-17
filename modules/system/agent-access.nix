@@ -50,7 +50,7 @@
           # Locked: the key is the only way in, and there's nothing to authenticate with
           hashedPassword = "!";
           # The whole journal, including OCI containers' (journald driver) and nspawn
-          # containers' own (linked into /var/log/journal)
+          # containers' own (group-readable in their root)
           extraGroups = [ "systemd-journal" ];
           # LAN and home VPN only; `restrict`: no forwarding, agent, X11 or PTY
           openssh.authorizedKeys.keys = map (
