@@ -525,6 +525,13 @@
                   settings = {
                     general = {
                       port = cfg.containerPorts.bazarr;
+                      # Against DNS rebinding: the LAN port mapping, Homepage's monitor and local use
+                      allowed_hosts = [
+                        config.modules.nixos.networking.staticIp
+                        cfg.address
+                        "127.0.0.1"
+                        "localhost"
+                      ];
                       use_radarr = true;
                       use_sonarr = true;
                       enabled_providers = [
