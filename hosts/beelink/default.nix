@@ -111,10 +111,7 @@
         enable = true;
         hostPort = 8019;
       };
-      vertd = {
-        enable = true;
-        hostPort = 8021;
-      };
+      vertd.enable = true;
       vert = {
         enable = true;
         hostPort = 8020;

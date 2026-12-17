@@ -1,6 +1,6 @@
-# vert: a self-hosted file converter (https://github.com/VERT-sh/VERT): its frontend
-# (built to bake in our vertd) and vertd, which converts videos on the GPU (VA-API).
-# LAN-only over plain HTTP, no Caddy vhost
+# vert: a self-hosted file converter (https://github.com/VERT-sh/VERT): its frontend,
+# which proxies /api to vertd, and vertd, which converts videos on the GPU (VA-API).
+# LAN-only: HTTPS through a local Caddy vhost, or plain HTTP on its host port
 {
   flake.modules.nixos.containers =
     {
@@ -14,16 +14,13 @@
       cfg = cfg_containers.vert;
       vertd = cfg_containers.vertd;
       inherit (config.modules.nixos.containers) user;
-      inherit (config.modules.nixos.networking) staticIp;
 
-      # What clients reach: the browser uploads files to vertd directly
-      vertdUrl =
-        if staticIp != null && vertd.hostPort != null then
-          "http://${staticIp}:${toString vertd.hostPort}"
-        else
-          vertd.url;
-
-      web = "${pkgs.local.vert-web.override { inherit vertdUrl; }}/share/vert-web";
+      # vertd on the page's own origin: works over the Caddy vhost and the host port alike
+      web = "${
+        pkgs.local.vert-web.override {
+          vertdUrl = "/";
+        }
+      }/share/vert-web";
 
       # VA-API vendor, forced: a failed wgpu (Vulkan) detection would silently fall back to the CPU
       vaapiVendor = lib.findFirst (
@@ -41,6 +38,14 @@
             uid = 20;
             containerPort = 8787;
             enableBackup = false;
+            caddy.vert = {
+              isLocal = true;
+              # Caddy's default, loosened only where it breaks: SvelteKit's inline bootstrap
+              # and Svelte's inline styles, wasm-vips' eval, wasm workers and previews from blob:
+              extraConfig = ''
+                header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; child-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; upgrade-insecure-requests; block-all-mixed-content;"
+              '';
+            };
           };
 
           vertd = {
@@ -61,12 +66,26 @@
         ];
 
         containers.vert.config = {
-          services.static-web-server = {
+          services.caddy = {
             enable = true;
-            listen = "[::]:${toString cfg.containerPort}";
-            root = web;
-            # Client-side routes, as upstream's nginx/default.conf
-            configuration.general.page-fallback = "${web}/index.html";
+            # TLS is the host Caddy's
+            globalConfig = "auto_https off";
+            virtualHosts.":${toString cfg.containerPort}".extraConfig = ''
+              # Isolated on first load (SharedArrayBuffer for the multithreaded wasm engines),
+              # rather than after its service worker adds these and reloads
+              header Cross-Origin-Opener-Policy same-origin
+              header Cross-Origin-Embedder-Policy credentialless
+
+              handle /api/* {
+                reverse_proxy ${vertd.address}:${toString vertd.containerPort}
+              }
+              handle {
+                root * ${web}
+                # Client-side routes, as upstream's nginx/default.conf
+                try_files {path} {path}/index.html /index.html
+                file_server
+              }
+            '';
           };
         };
       })

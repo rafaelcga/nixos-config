@@ -8,7 +8,8 @@
   fetchurl,
   zstd,
   writableTmpDirAsHomeHook,
-  # The vertd conversion backend the frontend talks to (PUB_VERTD_URL); baked in at build time
+  # The vertd conversion backend the frontend talks to (PUB_VERTD_URL); baked in at build
+  # time. A URL, or a path on the frontend's own origin ("/" if its server proxies /api)
   vertdUrl ? "https://vertd.vert.sh",
 }:
 
@@ -108,6 +109,12 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         "$PWD/project.inlang/plugins/message-format.mjs" \
       --replace-fail https://cdn.jsdelivr.net/npm/@inlang/plugin-m-function-matcher@2/dist/index.js \
         "$PWD/project.inlang/plugins/m-function-matcher.mjs"
+  ''
+  # Upstream takes a scheme-less value for a host name
+  + lib.optionalString (lib.hasPrefix "/" vertdUrl) ''
+    substituteInPlace src/lib/sections/settings/vertdSettings.svelte.ts \
+      --replace-fail 'const trimmed = value.trim();' \
+        'const trimmed = value.trim().startsWith("/") ? new URL(value.trim(), location.origin).href : value.trim();'
   '';
 
   nativeBuildInputs = [
