@@ -13,6 +13,8 @@
 
       # Own key, not the firewall bouncer's: a shared key shares LAPI's stream cursor
       crowdsecBouncer = crowdsec.bouncers.caddy;
+      cfgCrowdsec = config.services.crowdsec;
+      ownIpAllowlist = "own-public-ip";
 
       ddns = config.modules.nixos.containers.services.ddns-updater;
       # Its DynamicUser state, inside the container's root
@@ -129,13 +131,19 @@
       # Builds Caddy's env (sops, public IP, CrowdSec key); restarts Caddy only on changes
       generateEnv = pkgs.writeShellApplication {
         name = "generate-caddy-env";
-        runtimeInputs = with pkgs; [
-          coreutils
-          curl
-          diffutils
-          jq
-          systemd
-        ];
+        runtimeInputs =
+          with pkgs;
+          [
+            coreutils
+            curl
+            diffutils
+            jq
+            systemd
+          ]
+          ++ lib.optionals crowdsec.enable [
+            cfgCrowdsec.package
+            util-linux # runuser
+          ];
         text = ''
           is_ipv4() {
             [[ $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -177,6 +185,31 @@
 
           ${lib.optionalString crowdsec.enable ''
             CROWDSEC_API_KEY="$(cat ${crowdsecBouncer.apiKeyFile})"
+
+            # LAN clients reach Caddy through the router's hairpin NAT, from our public IP:
+            # never ban it. As the crowdsec user, so cscli leaves no root-owned database files
+            cscli() {
+              runuser -u ${cfgCrowdsec.user} -- cscli "$@"
+            }
+
+            sync_allowlist() {
+              local items
+              if ! items="$(cscli allowlists inspect ${ownIpAllowlist} --output json 2>/dev/null)"; then
+                cscli allowlists create ${ownIpAllowlist} --description "Our public IP (hairpin NAT)"
+                items='{}'
+              fi
+
+              local stale
+              mapfile -t stale < <(jq -r --arg ip "$CURR_IP" '(.items // [])[].value | select(. != $ip)' <<<"$items")
+              if ((''${#stale[@]})); then
+                cscli allowlists remove ${ownIpAllowlist} "''${stale[@]}"
+              fi
+              # A no-op if present; else also lifts the IP's existing bans
+              cscli allowlists add ${ownIpAllowlist} "$CURR_IP"
+            }
+
+            # Caddy's environment matters more: don't fail the unit over this
+            sync_allowlist || echo "Warning: couldn't allowlist the public IP in CrowdSec" >&2
           ''}
 
           tmp="$(mktemp "${envFile}.XXXXXX")"
