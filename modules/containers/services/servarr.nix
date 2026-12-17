@@ -591,9 +591,16 @@
             systemd.services =
               let
                 arrUnits = map (name: "${name}.service") servarrServices;
+                # Off the boot path: multi-user.target would wait for these oneshots, and
+                # nspawn reports the container started only then, past its 1 min timeout
+                notBlockingBoot = {
+                  unitConfig.DefaultDependencies = false;
+                  conflicts = [ "shutdown.target" ];
+                  before = [ "shutdown.target" ];
+                };
               in
               {
-                servarr-sync = {
+                servarr-sync = notBlockingBoot // {
                   description = "Bring Radarr, Sonarr and Prowlarr to the declared settings";
                   after = arrUnits;
                   wants = arrUnits;
@@ -611,7 +618,7 @@
                   '';
                 };
 
-                recyclarr = {
+                recyclarr = notBlockingBoot // {
                   # After the sync waited for the APIs, and on every boot besides its timer
                   after = [ "servarr-sync.service" ];
                   wants = [ "servarr-sync.service" ];
