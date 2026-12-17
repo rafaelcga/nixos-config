@@ -7,6 +7,12 @@
       defaultInterface = "enp1s0";
     };
     upgrade.enable = true;
+    agent-access = {
+      enable = true;
+      authorizedKeys = [
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHgZi98lEa4OO7lFxYWiBIu2oXoQDVwWTZdIXSMnTM4V agent@fractal"
+      ];
+    };
     # Hardware
     graphics = {
       enable = true;

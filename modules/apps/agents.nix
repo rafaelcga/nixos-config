@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   flake.modules.homeManager.agents =
     {
@@ -10,6 +11,18 @@
       cfg = config.modules.home-manager.agents;
       inherit (osConfig.networking) hostName;
       inherit (osConfig.system.nixos) release;
+      inherit (osConfig.modules.nixos.agent-access) user keyFile;
+
+      # Other hosts letting agents in; `name` first, so this host's config isn't forced
+      remoteHosts = lib.filterAttrs (
+        name: host: name != hostName && host.config.modules.nixos.agent-access.enable
+      ) inputs.self.nixosConfigurations;
+      hostAddress =
+        host:
+        let
+          inherit (host.config.modules.nixos.networking) staticIp;
+        in
+        if staticIp != null then staticIp else host.config.networking.hostName;
 
       instructions = ''
         # Host: ${hostName} (NixOS ${release})
@@ -71,6 +84,20 @@
           accepted fixes.
         - When a choice rests on upstream code, name the file and rev in the reply.
 
+        ${lib.optionalString (remoteHosts != { }) ''
+          ## Other hosts
+
+          - Read-only SSH as `${user}`: `ssh -i ${keyFile} ${user}@<host> <cmd>`. ssh reads the
+            key; never read or print it yourself.
+          - Hosts: ${
+            lib.concatStringsSep ", " (
+              lib.mapAttrsToList (name: host: "${name} (`${hostAddress host}`)") remoteHosts
+            )
+          }.
+          - The same rules apply there: inspect, never change state. No sudo.
+          - Services: `systemctl status <unit>`, `machinectl list`. Logs: `journalctl -u <unit>`;
+            OCI containers in `podman-<name>`, nspawn containers' own with `journalctl -m`.
+        ''}
         ## Style
 
         - Comments say why, not what, in one line where possible.
