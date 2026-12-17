@@ -16,7 +16,7 @@
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "vertd";
   # Only `nightly-<commit>` tags: versions are commits on main
-  version = "0-unstable-2026-10-19";
+  version = "nightly-352463e1ae65a5afd87e250309656f4f2062d76a-unstable-2026-10-19";
 
   src = fetchFromGitHub {
     owner = "VERT-sh";
