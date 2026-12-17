@@ -354,6 +354,17 @@ in
                   };
                 };
               })
+
+              # `podman run --rm` can remove the container before upstream's preStop runs,
+              # whose `podman stop` then exits 125 and fails (and alerts) every stop
+              (lib.mapAttrs' (
+                name: containerConfig:
+                lib.nameValuePair containerConfig.serviceName {
+                  preStop = lib.mkForce "podman stop --ignore --cidfile=/run/${name}/ctr-id || true";
+                  # Images without a SIGTERM handler exit 128 + 15
+                  serviceConfig.SuccessExitStatus = [ 143 ];
+                }
+              ) ociContainers)
             ];
 
             tmpfiles.settings =
