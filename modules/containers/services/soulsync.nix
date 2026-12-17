@@ -44,8 +44,12 @@
             global_include_eps = true;
             global_include_singles = false;
           };
-          # Imports verify themselves: the library rescan can be weekly
-          repair.jobs.acoustid_scanner.interval_hours = acoustidScanHours;
+          repair.jobs = {
+            # Imports verify themselves: the library rescan can be weekly
+            acoustid_scanner.interval_hours = acoustidScanHours;
+            # Same song on two releases isn't a duplicate: only copies within one album
+            native_duplicate_detector.settings.ignore_cross_album = true;
+          };
         }
         (lib.optionalAttrs cfg_containers.navidrome.enable {
           active_media_server = "navidrome";
@@ -93,13 +97,102 @@
 
       acoustidScanHours = 168;
 
-      # Automations SoulSync seeds, turned off by action: no account connected for them
-      disabledActions = [
-        "import_lastfm_listening"
-        "import_listenbrainz_listening"
+      # Every music automation SoulSync seeds, by action, set on each start; the start log
+      # names any missing here (new upstream ones), which keep the UI's choice
+      musicAutomations = {
+        process_wishlist = true;
+        scan_watchlist = true;
+        metasync_refresh_charts = true;
+        refresh_beatport_cache = true;
+        # The library chain: scan after downloads, then database update, then playlist sync
+        scan_library = true;
+        start_database_update = true;
+        start_database_update_hourly = true;
+        sync_downloaded_playlists = true;
+        deep_scan_library = true;
+        clean_search_history = true;
+        clean_completed_downloads = true;
+        seeding_sweep = true;
+        backup_database = true;
+        full_cleanup = true;
+        # Superseded by `full_cleanup`
+        library_cleanup = false;
+        refresh_mirrored = false;
+        player_notify_library = false;
+        # No Last.fm or ListenBrainz account connected
+        import_lastfm_listening = false;
+        import_listenbrainz_listening = false;
         # Deezer is only a metadata source, which needs no sign-in
-        "check_deezer_signin"
-      ];
+        check_deezer_signin = false;
+        scan_watchlist_podcasts = false;
+        audiobook_process_wishlist = false;
+        audiobook_scan_watchlist = false;
+        audiobook_purge_recycle = false;
+        audiobook_scan_library = false;
+      };
+
+      # By job id. Each only queues findings for review while its `dry_run` stays on
+      repairJobs = {
+        acoustid_scanner = true;
+        album_catalogue_backfill = true;
+        album_completeness = true;
+        album_edition_review = true;
+        album_release_year_repair = true;
+        album_tag_consistency = true;
+        artist_merge_review = true;
+        audio_corruption_detector = true;
+        bpm_backfill = true;
+        cache_evictor = true;
+        comma_artist_splitter = true;
+        compilation_origins = true;
+        dead_file_cleaner = true;
+        empty_folder_cleaner = true;
+        expired_download_cleaner = true;
+        fake_lossless_detector = true;
+        genre_cleanup = true;
+        genre_enrichment = true;
+        library_reorganize = true;
+        library_retag = true;
+        mbid_mismatch_detector = true;
+        metadata_gap_filler = true;
+        missing_cover_art = true;
+        missing_lyrics = true;
+        monitored_discography_refresh = true;
+        monitoring_list_reconcile = true;
+        native_duplicate_detector = true;
+        native_enrichment_sweep = true;
+        orphan_file_detector = true;
+        path_drift_reconcile = true;
+        quality_info_backfill = true;
+        quality_profile_audit = true;
+        replaygain_filler = true;
+        short_preview_track = true;
+        skip_audit_cleanup = true;
+        streamed_aac_repair = true;
+        suspect_album_tag_detector = true;
+        track_number_repair = true;
+        untagged_downloads = true;
+        use_file_tags = true;
+        artist_nfo_backfill = false;
+        live_commentary_cleaner = false;
+        unknown_artist_fixer = false;
+      };
+
+      # Not seeded, so created (and kept as declared) by action: one row each, as user automations
+      extraAutomations = {
+        # Wishlists the missing tracks of a few owned albums per run (at most 10)
+        complete_incomplete_albums = {
+          name = "Complete Incomplete Albums";
+          trigger = {
+            type = "schedule";
+            config = {
+              interval = 24;
+              unit = "hours";
+            };
+          };
+          config.max_albums = 3;
+        };
+      };
 
       applySettings = pkgs.writeShellApplication {
         name = "soulsync-apply-settings";
@@ -112,7 +205,29 @@
           let
             # In the container unit's RuntimeDirectory (set by oci-containers)
             resolved = "/run/${cfg.name}/settings.json";
-            quote = value: "'${value}'";
+            sqlList = names: lib.concatMapStringsSep ", " (name: "'${name}'") names;
+            namesWhere = value: set: sqlList (lib.attrNames (lib.filterAttrs (_: v: v == value) set));
+            # Music ones only: video automations are paused as a whole
+            musicRows = "is_system = 1 AND owned_by IS NULL";
+            repairRows = "is_system = 1 AND action_type = 'run_repair_job'";
+            jobId = "json_extract(action_config, '$.job_id')";
+            upsertAutomation =
+              action:
+              {
+                name,
+                trigger,
+                config,
+              }:
+              let
+                set = "name = '${name}', enabled = 1, trigger_type = '${trigger.type}', trigger_config = '${builtins.toJSON trigger.config}', action_config = '${builtins.toJSON config}'";
+              in
+              ''
+                UPDATE automations SET ${set}, updated_at = CURRENT_TIMESTAMP
+                  WHERE is_system = 0 AND action_type = '${action}';
+                INSERT INTO automations (name, trigger_type, trigger_config, action_type, action_config)
+                  SELECT '${name}', '${trigger.type}', '${builtins.toJSON trigger.config}', '${action}', '${builtins.toJSON config}'
+                  WHERE NOT EXISTS (SELECT 1 FROM automations WHERE is_system = 0 AND action_type = '${action}');
+              '';
           in
           ''
             db=${lib.escapeShellArg "${dataDir}/soulsync/music_library.db"}
@@ -132,16 +247,32 @@
               jq --slurpfile managed ${resolved} '. * $managed[0]' >"$new"
             chown ${user.user} "$new"
 
+            # The rows are what schedules: SoulSync syncs its own toggles to them on start
             sql <<SQL
             UPDATE metadata SET value = CAST(readfile('$new') AS TEXT) WHERE key = 'app_config';
+            INSERT OR REPLACE INTO metadata (key, value) VALUES ('automation_master_music_enabled', '1');
             -- Pauses every movie, TV and YouTube automation
             INSERT OR REPLACE INTO metadata (key, value) VALUES ('automation_master_video_enabled', '0');
+            UPDATE automations SET enabled = 1
+              WHERE ${musicRows} AND action_type IN (${namesWhere true musicAutomations});
             UPDATE automations SET enabled = 0
-              WHERE action_type IN (${lib.concatMapStringsSep ", " quote disabledActions});
+              WHERE ${musicRows} AND action_type IN (${namesWhere false musicAutomations});
+            UPDATE automations SET enabled = 1
+              WHERE ${repairRows} AND ${jobId} IN (${namesWhere true repairJobs});
+            UPDATE automations SET enabled = 0
+              WHERE ${repairRows} AND ${jobId} IN (${namesWhere false repairJobs});
             UPDATE automations SET trigger_config = json_set(trigger_config, '$.interval', ${toString acoustidScanHours})
               WHERE action_type = 'run_repair_job'
-                AND json_extract(action_config, '$.job_id') = 'acoustid_scanner';
+                AND ${jobId} = 'acoustid_scanner';
+            ${lib.concatStrings (lib.mapAttrsToList upsertAutomation extraAutomations)}
             SQL
+
+            undeclared=$(sql "SELECT group_concat(name, '; ') FROM automations
+              WHERE (${musicRows} AND action_type NOT IN (${sqlList (lib.attrNames musicAutomations)}))
+                OR (${repairRows} AND ${jobId} NOT IN (${sqlList (lib.attrNames repairJobs)}))")
+            if [[ -n $undeclared ]]; then
+              echo "Automations not declared, left as set in the UI: $undeclared"
+            fi
           '';
       };
     in
