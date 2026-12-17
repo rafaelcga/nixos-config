@@ -202,16 +202,14 @@
             # Both don't fit in VRAM: loading one unloads the other
             models-max = 1;
             ctx-size = cfg.ctxSize;
-            # Not the auto 4: each slot holds its own recurrent states in VRAM (~60 MiB per
-            # draft step); 2 lets Zed title a thread while its agent runs
+            # Not the auto 4: each slot holds its own recurrent states in VRAM; 2 lets Zed title a
+            # thread while its agent runs
             parallel = 2;
             # One pool shared by both: an explicit --parallel splits ctx-size per slot, so requests
             # past half of it got a 400 before Zed (told the full max_tokens) compacted
             kv-unified = true;
-            # Both GGUFs carry Qwen4's MTP layer. Depth 2: ~0.68 acceptance (Unsloth), and
-            # Qwen4 rolls its recurrent state back without replay up to this depth
-            spec-type = "draft-mtp";
-            spec-draft-n-max = 2;
+            # Qwen4's MTP (depth 2) and DFlash 2 drafts both slowed decode and prompt reads here
+            spec-type = "none";
             # Fewer weight uploads of the RAM-resident experts per prompt (agent prompts are long);
             # --fit sizes the bigger compute buffer
             ubatch-size = 2048;
