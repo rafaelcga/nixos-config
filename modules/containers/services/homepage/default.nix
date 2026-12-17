@@ -82,6 +82,42 @@
 
       hasWidget = name: serviceData.${name}.widgetFields != [ ];
 
+      lanUrl =
+        service: data:
+        "http://${hostLocalIp}:${toString cfg_containers.${data.container}.hostPorts.${service}}"
+        + data.extraUrlPath;
+
+      # Subdomain of the Caddy vhost proxying the service, if any
+      caddySubdomain =
+        service: data:
+        let
+          vhosts = lib.filterAttrs (
+            _: vhost: vhost.service == service
+          ) cfg_containers.${data.container}.caddy;
+        in
+        if caddy.enable && vhosts != { } then lib.head (lib.attrNames vhosts) else null;
+
+      # Called with the LAN URL of each Caddy subdomain
+      customJS =
+        let
+          lanUrls = lib.concatMapAttrs (
+            service: data:
+            let
+              subdomain = caddySubdomain service data;
+            in
+            lib.optionalAttrs (cfg_containers.${data.container}.enable && subdomain != null) {
+              ${subdomain} = lanUrl service data;
+            }
+          ) serviceData;
+          args = {
+            inherit lanUrls;
+            portSuffix = caddy.externalPortSuffix;
+          };
+          # An arrow function; Prettier ends the expression statement with `;`
+          script = lib.removeSuffix ";" (lib.trim (builtins.readFile ./_caddy-fallback.js));
+        in
+        lib.optionalString (lanUrls != { }) "(${script})(${builtins.toJSON args});";
+
       # Enabled ones (an empty `{}` entry would crash Homepage), widget cards first, else
       # in the given order. Equal heights stretch each row to its tallest card
       groupMembers =
@@ -228,7 +264,7 @@
 
               listenPort = cfg.containerPort;
               environmentFiles = [ config.sops.templates."homepage-env".path ];
-              inherit customCSS;
+              inherit customCSS customJS;
 
               settings = {
                 title = "${config.networking.hostName}/Homepage";
@@ -266,8 +302,8 @@
                     service: data:
                     let
                       containerConfig = cfg_containers.${data.container};
-                      hostPort = toString containerConfig.hostPorts.${service};
                       containerPort = toString containerConfig.containerPorts.${service};
+                      subdomain = caddySubdomain service data;
 
                       serviceUrl = "${data.protocol}://${containerConfig.address}:${containerPort}";
                     in
@@ -275,7 +311,11 @@
                       "${data.displayName}" = {
                         inherit (data) icon description;
 
-                        href = "http://${hostLocalIp}:${hostPort}" + data.extraUrlPath;
+                        href =
+                          if subdomain != null then
+                            "https://${subdomain}.{{HOMEPAGE_VAR_DOMAIN}}${caddy.externalPortSuffix}${data.extraUrlPath}"
+                          else
+                            lanUrl service data;
                         siteMonitor = lib.mkIf (data.protocol == "http") serviceUrl;
 
                         widget =
