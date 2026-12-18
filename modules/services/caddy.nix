@@ -23,35 +23,31 @@
       envServiceName = "caddy-env";
       envFile = "/var/lib/${envServiceName}/caddy.env";
 
-      globalConfig = lib.concatStringsSep "\n" (
-        [
-          ''
-            admin 127.0.0.1:${toString cfg.adminPort}
+      globalConfig = lib.concatStringsSep "\n" [
+        ''
+          admin 127.0.0.1:${toString cfg.adminPort}
 
-            acme_dns porkbun {
-                api_key {$PORKBUN_API_KEY}
-                api_secret_key {$PORKBUN_API_SECRET_KEY}
-            }
+          acme_dns porkbun {
+              api_key {$PORKBUN_API_KEY}
+              api_secret_key {$PORKBUN_API_SECRET_KEY}
+          }
 
-            # Redirect plain HTTP on the HTTPS port to HTTPS (same host and port)
-            servers :443 {
-                listener_wrappers {
-                    http_redirect
-                    tls
-                }
-            }
-          ''
-          (lib.optionalString crowdsec.enable ''
-            crowdsec {
-                api_url http://127.0.0.1:${crowdsec.lapiPort}
-                api_key {$CROWDSEC_API_KEY}
-                appsec_url http://127.0.0.1:${crowdsec.appsecPort}
-            }
-          '')
-        ]
-        # Append extra global config from virtual hosts
-        ++ lib.mapAttrsToList (_: host: host.extraGlobalConfig) cfg.virtualHosts
-      );
+          # Redirect plain HTTP on the HTTPS port to HTTPS (same host and port)
+          servers :443 {
+              listener_wrappers {
+                  http_redirect
+                  tls
+              }
+          }
+        ''
+        (lib.optionalString crowdsec.enable ''
+          crowdsec {
+              api_url http://127.0.0.1:${crowdsec.lapiPort}
+              api_key {$CROWDSEC_API_KEY}
+              appsec_url http://127.0.0.1:${crowdsec.appsecPort}
+          }
+        '')
+      ];
 
       commonBlock = ''
         tls {
@@ -249,15 +245,6 @@
             type = lib.types.port;
             apply = toString;
             description = "Port at the origin host to which traffic is routed";
-          };
-
-          extraGlobalConfig = lib.mkOption {
-            type = lib.types.lines;
-            default = "";
-            description = ''
-              Additional lines of configuration appended to the global configuration
-              in the automatically generated `Caddyfile`
-            '';
           };
 
           extraConfig = lib.mkOption {
