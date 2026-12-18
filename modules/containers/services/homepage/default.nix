@@ -14,6 +14,7 @@
       inherit (config.modules.nixos.containers) bridge mediaDir;
 
       hostLocalIp = config.modules.nixos.networking.staticIp;
+      caddyAdminUrl = "http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}";
       serviceData = import ./_service-data.nix { inherit lib localLib; };
 
       needsSecret =
@@ -234,28 +235,27 @@
         };
 
         # Expose only the widget's read-only endpoint of the loopback admin API to bridge
-        services.caddy.virtualHosts."http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}" =
-          lib.mkIf caddy.enable
-            {
-              logFormat = "output discard";
-              extraConfig = ''
-                @denied not remote_ip ${bridge.ipv4.cidr}
-                abort @denied
+        services.caddy.virtualHosts.${caddyAdminUrl} = lib.mkIf caddy.enable {
+          logFormat = "output discard";
+          extraConfig = ''
+            @denied not remote_ip ${bridge.ipv4.cidr}
+            abort @denied
 
-                @upstreams {
-                  method GET
-                  path /reverse_proxy/upstreams
-                }
-                handle @upstreams {
-                  reverse_proxy 127.0.0.1:${toString caddy.adminPort} {
-                    # The admin API rejects requests whose Host is not loopback
-                    header_up Host 127.0.0.1:${toString caddy.adminPort}
-                  }
-                }
+            @upstreams {
+              # HEAD from the site monitor: the admin API answers 405, so Homepage retries with GET
+              method GET HEAD
+              path /reverse_proxy/upstreams
+            }
+            handle @upstreams {
+              reverse_proxy 127.0.0.1:${toString caddy.adminPort} {
+                # The admin API rejects requests whose Host is not loopback
+                header_up Host 127.0.0.1:${toString caddy.adminPort}
+              }
+            }
 
-                respond 403
-              '';
-            };
+            respond 403
+          '';
+        };
 
         containers.homepage = {
           config = {
@@ -390,10 +390,11 @@
                         "Caddy" = {
                           icon = "caddy.svg";
                           description = "Web server with automatic HTTPS";
-                          siteMonitor = "https://health.{{HOMEPAGE_VAR_DOMAIN}}${caddy.externalPortSuffix}";
+                          # The host can't reach its own public IP (no NAT hairpin), so check over the bridge
+                          siteMonitor = "${caddyAdminUrl}/reverse_proxy/upstreams";
                           widget = {
                             type = "caddy";
-                            url = "http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}";
+                            url = caddyAdminUrl;
                           };
                         };
                       }
