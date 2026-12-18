@@ -426,6 +426,10 @@
               ];
             };
 
+            # Next.js can ignore SIGTERM; killing just it beats the host SIGKILLing the
+            # whole container at 90 s, which leaves a mount behind that fails the restart
+            systemd.services.homepage-dashboard.serviceConfig.TimeoutStopSec = "10s";
+
             systemd.tmpfiles.settings = {
               "10-homepage-cache-symlink" = {
                 "${cfg.dataDir}/cache".L = {
