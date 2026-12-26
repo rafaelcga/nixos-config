@@ -14,12 +14,27 @@
       keyDir = "/run/${keyUnit}";
       userName = config.modules.nixos.user.name;
 
-      ngramUnit = "llama-cpp-ngram";
-      ngramDir = "/var/lib/${ngramUnit}";
-      ngramPath = url: "${ngramDir}/${baseNameOf url}";
-      ngramUrls = lib.unique (
-        lib.filter (url: url != null) (lib.mapAttrsToList (_: m: m.ngram) cfg.models)
-      );
+      # Glimmer 1.5's vision and tool-call fixes (#35153, #35283, #35590) came after v1.2.0:
+      # drop this for plain pkgsCuda.llama-cpp once nixpkgs has a later release
+      llamaCpp = pkgs.pkgsCuda.llama-cpp.override {
+        nodejs_latest = pkgs.nodejs; # Cached, unlike the latest; it only bundles the web UI
+      };
+      package = llamaCpp.overrideAttrs (old: {
+        version = "1.2.0-b13721";
+        src = pkgs.fetchFromGitHub {
+          owner = "ggml-org";
+          repo = "llama.cpp";
+          tag = "b13721";
+          hash = "sha256-JDRhpQpKa7B4oIYRVqwxLPeJMCuy7fuu1+h3YvEjDpA=";
+        };
+        npmDepsHash = "sha256-DTRhawes52okfj8z8F5fhrU7KeAOUoxyAcb1xaaRyiw=";
+        # Built here, not cached: only for fractal's GPU (Blackwell), without the test suite
+        cmakeFlags = old.cmakeFlags ++ [ (lib.cmakeFeature "CMAKE_CUDA_ARCHITECTURES" "120") ];
+        doCheck = false;
+      });
+
+      # Q8_0: 1.8 GB less VRAM than BF16. The encoder is the same for both models
+      glimmerMmproj = "https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf";
     in
     {
       options.modules.nixos.llama-cpp = {
@@ -77,30 +92,29 @@
                   description = "Name shown in Zed's model picker";
                 };
 
-                ngram = mkOption {
+                mmproj = mkOption {
                   type = types.nullOr types.str;
                   default = null;
-                  description = "URL of the n-gram table, when the repo ships it as a separate file";
+                  description = "URL of the vision projector; null picks the repo's own";
                 };
               };
             }
           );
-          # Read from the SSD in either: neither n-gram table takes VRAM
           default = {
-            qwen4-35b-a3b = {
-              # GSQ-RCO: matches BF16 on ISTA's 5 benchmarks (100.2%), 14 GB on the GPU
-              repo = "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF";
+            "muse-glimmer-1.5-30b" = {
+              # GSQ-RCO: 99.7% of BF16 on ISTA's 3 benchmarks. IQ3_S scores no better, and with
+              # vision and 128K of context spills layers to the CPU, halving the speed
+              repo = "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF";
               quant = "IQ3_XXS";
-              displayName = "Qwen4 35B A3B";
-              # Q8_0: drifts no more than BF16 in Unsloth's tests (ISTA measured only BF16), 19 GB less
-              ngram = "https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf";
+              displayName = "Muse Glimmer 1.5 30B";
+              mmproj = glimmerMmproj;
             };
-            qwen4-35b-a3b-uncensored = {
-              # Directional ablation with published evals (refusals 97 → 2/100, MMLU unchanged)
-              repo = "bartowski/OpenUncensored_Qwen4-35B-A3B-Uncensored-GGUF";
-              # Fits 16 GB VRAM + RAM: n-gram table stays on disk, ~23.5 GB resident
-              quant = "Q4_K_M";
-              displayName = "Qwen4 35B A3B Uncensored";
+            "muse-glimmer-1.5-30b-abliterated" = {
+              # The same file with 13 of 731 tensors edited: refusals 9 → 0/12 (author's test)
+              repo = "Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-GGUF";
+              quant = "IQ3_XXS";
+              displayName = "Muse Glimmer 1.5 30B Abliterated";
+              mmproj = glimmerMmproj;
             };
           };
           description = "Models the router offers, by API ID; defining any replaces these";
@@ -108,14 +122,14 @@
 
         defaultModel = mkOption {
           type = types.str;
-          default = "qwen4-35b-a3b";
+          default = "muse-glimmer-1.5-30b";
           description = "Model ID preselected by clients";
         };
 
         ctxSize = mkOption {
           type = types.ints.positive;
           default = 131072;
-          description = "Context size; pinned so --fit spends VRAM on experts, not context";
+          description = "Context size; pinned, else --fit shrinks it to what VRAM is free";
         };
 
         supportsTools = mkOption {
@@ -132,17 +146,17 @@
 
         vision = mkOption {
           type = types.bool;
-          default = false; # Keeps VRAM for experts
+          default = false; # Saves ~2 GB of VRAM
           description = "Load each repo's mmproj for image input";
         };
 
         sampling = mkOption {
           type = with types; attrsOf (either int float);
-          # Qwen's thinking-mode sampling
+          # Meta's recommendation for Glimmer 1.5
           default = {
             temp = 1.0;
             top-p = 0.95;
-            top-k = 20;
+            top-k = 64;
           };
           description = "Model-recommended sampling flags for llama-server";
         };
@@ -176,7 +190,7 @@
 
         services.llama-cpp = {
           enable = true;
-          package = pkgs.pkgsCuda.llama-cpp;
+          inherit package;
           # Router mode (no model on the command line): the model loads on the first request
           # naming it, not at boot, so the GPU stays free until then. Its flags pass on to it
           settings = {
@@ -194,25 +208,24 @@
                   {
                     hf-repo = "${m.repo}:${m.quant}";
                   }
-                  # The model's second split, which the repo keeps in another directory
-                  // lib.optionalAttrs (m.ngram != null) { ple = ngramPath m.ngram; }
+                  // lib.optionalAttrs (cfg.vision && m.mmproj != null) { mmproj-url = m.mmproj; }
                 ) cfg.models;
               }
             );
             # Both don't fit in VRAM: loading one unloads the other
             models-max = 1;
             ctx-size = cfg.ctxSize;
-            # Not the auto 4: each slot holds its own recurrent states in VRAM; 2 lets Zed title a
-            # thread while its agent runs
+            # Not the auto 4: each slot holds its own sliding-window cache in VRAM; 2 lets Zed title
+            # a thread while its agent runs
             parallel = 2;
             # One pool shared by both: an explicit --parallel splits ctx-size per slot, so requests
             # past half of it got a 400 before Zed (told the full max_tokens) compacted
             kv-unified = true;
-            # Qwen4's MTP (depth 2) and DFlash 2 drafts both slowed decode and prompt reads here
+            # Glimmer's DFlash 2 draft doesn't fit beside vision and 128K of context, and crashes
+            # on CUDA (llama.cpp#35476)
             spec-type = "none";
-            # Fewer weight uploads of the RAM-resident experts per prompt (agent prompts are long);
-            # --fit sizes the bigger compute buffer
-            ubatch-size = 2048;
+            # Not the default 1024 MiB spare, which leaves a layer or two on the CPU
+            fit-target = 512;
             # Sleeps after 5 min idle, freeing VRAM for games (its CUDA context stays, ~250 MiB)
             sleep-idle-seconds = 300;
             # %d: the credentials directory, expanded by systemd
@@ -247,49 +260,7 @@
           '';
         };
 
-        # llama-server downloads only the repo's files beside the model, not these
-        systemd.services.${ngramUnit} = lib.mkIf (ngramUrls != [ ]) {
-          description = "Download the llama.cpp models' n-gram tables";
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
-          path = [ pkgs.curl ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            Restart = "on-failure";
-            RestartSec = "5min";
-            # Root, not DynamicUser: /var/lib/private would hide it from the server's DynamicUser
-            StateDirectory = ngramUnit;
-            StateDirectoryMode = "0755";
-            UMask = "0022";
-            CapabilityBoundingSet = [ "" ];
-            NoNewPrivileges = true;
-            PrivateDevices = true;
-            PrivateTmp = true;
-            ProtectHome = true;
-            ProtectKernelModules = true;
-            ProtectKernelTunables = true;
-            ProtectSystem = "strict";
-            RestrictAddressFamilies = [
-              "AF_INET"
-              "AF_INET6"
-              "AF_UNIX" # Name lookups through nscd or resolved
-            ];
-          };
-          # Resumes a partial download; renamed only when complete
-          script = lib.concatMapStrings (url: ''
-            file=${lib.escapeShellArg (ngramPath url)}
-            if [[ ! -s $file ]]; then
-              curl --fail --location --silent --show-error --retry 5 \
-                --continue-at - --output "$file.part" ${lib.escapeShellArg url}
-              mv "$file.part" "$file"
-            fi
-          '') ngramUrls;
-        };
-
         systemd.services.llama-cpp = {
-          # Not ordered after it: the first download (~22 GB) mustn't hold the server back
-          wants = lib.optional (ngramUrls != [ ]) "${ngramUnit}.service";
           requires = [ cfg.apiKey.unit ];
           after = [ cfg.apiKey.unit ];
           # Root reads the user's file; the DynamicUser server gets a private copy
