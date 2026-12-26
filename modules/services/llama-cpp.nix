@@ -186,6 +186,9 @@
           // cfg.sampling
           // cfg.settings;
         };
+
+        # The web UI saves its settings there; without a home, it tried /.config
+        systemd.services.llama-cpp.environment.XDG_CONFIG_HOME = "/var/lib/llama-cpp";
       };
     };
 
