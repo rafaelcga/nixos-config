@@ -381,10 +381,13 @@ in
                 };
               in
               {
-                "10-make-container-dirs" =
-                  lib.mapAttrs' (name: _: lib.nameValuePair "${cfg.dataDir}/${name}" (mkDir "2755")) withDataDir
-                  # Group-writable: written by several containers
-                  // lib.genAttrs dataDirMountPaths (_: mkDir "2775");
+                "10-make-container-dirs" = {
+                  # Apps leave databases and API keys world-readable: keep other local users out
+                  ${cfg.dataDir} = mkDir "0700";
+                }
+                // lib.mapAttrs' (name: _: lib.nameValuePair "${cfg.dataDir}/${name}" (mkDir "2755")) withDataDir
+                # Group-writable: written by several containers
+                // lib.genAttrs dataDirMountPaths (_: mkDir "2775");
 
                 "20-clean-container-dirs" = lib.concatMapAttrs (
                   name: containerConfig:
