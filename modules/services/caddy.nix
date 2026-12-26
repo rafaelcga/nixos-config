@@ -26,6 +26,8 @@
       globalConfig = lib.concatStringsSep "\n" [
         ''
           admin 127.0.0.1:${toString cfg.adminPort}
+          # Reloads would otherwise wait forever for open connections
+          grace_period 10s
 
           acme_dns porkbun {
               api_key {$PORKBUN_API_KEY}
@@ -124,7 +126,7 @@
         };
       };
 
-      # Builds Caddy's env (sops, public IP, CrowdSec key); restarts Caddy only on changes
+      # Builds Caddy's env (sops, public IP, CrowdSec key); reloads Caddy only on changes
       generateEnv = pkgs.writeShellApplication {
         name = "generate-caddy-env";
         runtimeInputs =
@@ -182,8 +184,9 @@
           ${lib.optionalString crowdsec.enable ''
             CROWDSEC_API_KEY="$(cat ${crowdsecBouncer.apiKeyFile})"
 
-            # LAN clients reach Caddy through the router's hairpin NAT, from our public IP:
-            # never ban it. As the crowdsec user, so cscli leaves no root-owned database files
+            # LAN clients not resolving through AdGuard come through the router's hairpin NAT, from
+            # our public IP: never ban it. As the crowdsec user, so cscli leaves no root-owned
+            # database files
             cscli() {
               runuser -u ${cfgCrowdsec.user} -- cscli "$@"
             }
@@ -227,8 +230,10 @@
 
           # --no-block: Caddy is ordered after this unit, so waiting would deadlock
           if systemctl is-active --quiet caddy.service || systemctl is-failed --quiet caddy.service; then
-            echo "Restarting Caddy to apply the new environment..."
-            systemctl restart --no-block caddy.service
+            echo "Reloading Caddy to apply the new environment..."
+            # `caddy reload` expands the variables itself, from the environment file systemd
+            # reads anew; a failed Caddy is started instead
+            systemctl reload-or-restart --no-block caddy.service
           fi
         '';
       };
@@ -320,7 +325,6 @@
           {
             services.caddy = {
               enable = true;
-              enableReload = false; # Needs to be false for admin API to work
               openFirewall = true;
               environmentFile = envFile;
               package = pkgs.local.caddy-with-plugins;
@@ -332,7 +336,7 @@
             };
 
             sops = {
-              # Rerun on secret rotation (rewrites the env file, restarts Caddy if needed)
+              # Rerun on secret rotation (rewrites the env file, reloads Caddy if needed)
               templates."caddy-env".restartUnits = [ "${envServiceName}.service" ];
               secrets = {
                 "porkbun/api_key" = { };
@@ -367,12 +371,20 @@
                 };
               };
 
+              # ddns-updater only writes its history when the public IP changes
+              paths.${envServiceName} = lib.mkIf ddns.enable {
+                description = "Refresh Caddy's environment file when the public IP changes";
+                wantedBy = [ "paths.target" ];
+                pathConfig.PathChanged = ddnsHistory;
+              };
+
+              # With ddns-updater, only a safety net
               timers.${envServiceName} = {
                 description = "Periodically refresh Caddy's environment file";
                 wantedBy = [ "timers.target" ];
                 timerConfig = {
                   OnBootSec = "5min";
-                  OnUnitActiveSec = "5min";
+                  OnUnitActiveSec = if ddns.enable then "1d" else "5min";
                 };
               };
             };
