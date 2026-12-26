@@ -29,6 +29,10 @@ function update_pkg() {
   if grep -q 'version = ".*-unstable-' "pkgs/$pkg/package.nix"; then
     args+=(--version=branch)
   fi
+  # nix-update only finds the dependency hashes of builders it knows
+  if grep -q 'bunDeps = ' "pkgs/$pkg/package.nix"; then
+    args+=(--custom-dep=bunDeps)
+  fi
 
   local output change
   if ! output="$(nix-update "$pkg" "${args[@]}" 2>&1)"; then
