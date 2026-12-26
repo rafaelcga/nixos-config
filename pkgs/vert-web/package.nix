@@ -81,18 +81,18 @@ in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "vert-web";
   # No release tags: versions are commits on main
-  version = "0-unstable-2026-11-26";
+  version = "0-unstable-2026-12-26";
 
   src = fetchFromGitHub {
     owner = "VERT-sh";
     repo = "VERT";
-    rev = "5f014fb6fc9fadf17ac226741dd25058a6092c96";
-    hash = "sha256-z88VVrZz8NeyzFiVTh2sk8nyKZw+MZ1nRPIOMjExv1g=";
+    rev = "057532724cbc0756448a7b87bbbab56549a4961d";
+    hash = "sha256-N/fj1YeLjVbXG54JpG3hKHC8eq10nHzF4TMUotAtFUs=";
   };
 
   bunDeps = fetchBunDeps {
     inherit (finalAttrs) pname version src;
-    hash = "sha256-1DWA/vuYJSX2vkcy67OW52YoKxOWRGWw8KylIUpAexs=";
+    hash = "sha256-fqKTG5DqKzz0APXlkn299qPVy3ELb7dhqQt//iCRCFw=";
   };
 
   postPatch = ''
