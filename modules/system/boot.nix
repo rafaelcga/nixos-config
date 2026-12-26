@@ -31,8 +31,11 @@
               editor = false;
               inherit (cfg) configurationLimit;
 
-              # Highlight the last booted entry (`@saved`), the new generation after a
-              # rebuild. systemd-run (nh >= 4.5) gives a minimal PATH: store paths only
+              # Servers reboot unattended: fall back after 3 failed boots of a new generation
+              bootCounting.enable = lib.mkDefault config.modules.nixos.upgrade.enable;
+
+              # Highlight the last booted entry (`@saved`, which bypasses boot counting), or the new
+              # generation after a rebuild. Store paths only: nh (>= 4.5) gives a minimal PATH
               extraInstallCommands =
                 let
                   sed = lib.getExe pkgs.gnused;
@@ -43,15 +46,14 @@
                   # What `@saved` reads; bootctl can't set it, and a oneshot boot isn't saved
                   savedEntryVar = "/sys/firmware/efi/efivars/LoaderEntryLastBooted-${loaderGuid}";
                 in
-                ''
+                lib.mkIf (!config.boot.loader.systemd-boot.bootCounting.enable) ''
                   generation=$(${sed} -n 's/^default[[:space:]]\+//p' ${lib.escapeShellArg loaderConf})
                   if [[ -n $generation && $generation != @saved ]]; then
                     ${sed} -i 's/^default[[:space:]].*/default @saved/' ${lib.escapeShellArg loaderConf}
 
                     # Entry IDs are ASCII ([a-z0-9.-]): in UTF-16LE, each byte plus a NUL
                     id_utf16=$(${sed} 's/./&\\x00/g' <<<"$generation")
-                    # EFI variables are immutable files, written whole in a single write:
-                    # attributes (non-volatile, boot and runtime access), then the ID + NUL
+                    # A single write: attributes (non-volatile, boot, runtime), then ID + NUL
                     ${chattr} -i ${savedEntryVar} 2>/dev/null || true
                     printf '\x07\x00\x00\x00%b\x00\x00' "$id_utf16" > ${savedEntryVar} || true
                   fi

@@ -118,4 +118,10 @@
       };
     };
   };
+
+  # Restart 30 s after a panic or a failed initrd, so boot counting can fall back unattended
+  boot.kernelParams = [
+    "panic=30"
+    "boot.panic_on_fail"
+  ];
 }
