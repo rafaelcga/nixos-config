@@ -46,7 +46,11 @@
 
         services.flatpak = {
           enable = true;
-          update.onActivation = true;
+          # Not on activation: it would update on every boot and switch
+          update.auto = {
+            enable = true;
+            onCalendar = "weekly";
+          };
 
           inherit (cfg) packages;
           # mkOptionDefault keeps nix-flatpak's default Flathub remote
@@ -76,10 +80,16 @@
         };
 
         # Needs Flathub: otherwise the boot-time run starts before DNS and fails once
-        systemd.services.flatpak-managed-install = {
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
-        };
+        systemd.services =
+          lib.genAttrs
+            [
+              "flatpak-managed-install"
+              "flatpak-managed-install-timer"
+            ]
+            (_: {
+              wants = [ "network-online.target" ];
+              after = [ "network-online.target" ];
+            });
       };
     };
 }
