@@ -57,7 +57,8 @@
         lib.mkMerge [
           {
             hardware = {
-              enableAllFirmware = !config.boot.isContainer; # Enables all firmware regardless of license
+              # Not `enableAllFirmware`: its extras can fail to build. Microcode updates follow this
+              enableRedistributableFirmware = !config.boot.isContainer;
               graphics = lib.mkDefault {
                 inherit (cfg) enable enable32Bit;
                 inherit extraPackages;
