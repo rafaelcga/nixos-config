@@ -1,8 +1,7 @@
 {
   description = "The horrors are never ending, yet I remain silly";
 
-  # Dendritic: every file under modules/ is a flake-parts module, imported
-  # automatically (except paths with `/_`)
+  # Dendritic: every file under modules/ is imported, except paths with `/_`
   outputs =
     inputs@{ flake-parts, import-tree, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {

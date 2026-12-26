@@ -1,6 +1,5 @@
-# NAT-PMP port forwarding: the VPN container keeps Proton's lease, DNATs the port to the
-# container using it and shares the number through a host directory mounted in both.
-# nspawn targets pick changes up from inside; OCI ones are restarted by the host
+# NAT-PMP: the VPN container keeps Proton's lease, DNATs the port to the container using it and
+# shares the number through a host directory mounted in both
 {
   flake.modules.nixos.containers =
     {
@@ -103,8 +102,7 @@
       }) forwardingVpns;
 
       systemd.services = lib.mkMerge [
-        # Mount source; a stale port would be picked up by the container using it. podman
-        # needs the env file to exist
+        # Emptied at start: the port would be stale. podman needs the env file to exist
         (lib.mapAttrs' (
           _: vpn:
           lib.nameValuePair cfg.services.${vpn.containerName}.serviceName {

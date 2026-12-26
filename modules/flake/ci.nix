@@ -6,8 +6,7 @@ let
     name: lib.unique (lib.concatMap (s: (s.${name} or [ ]) ++ (s."extra-${name}" or [ ])) settings);
 in
 {
-  # nix.conf lines with every host's caches; CI sets them as NIX_CONFIG, so a
-  # cache a module adds reaches CI too
+  # CI sets these as NIX_CONFIG, so a cache a module adds reaches it too
   flake.lib.hostCaches = ''
     extra-substituters = ${toString (every "substituters")}
     extra-trusted-public-keys = ${toString (every "trusted-public-keys")}

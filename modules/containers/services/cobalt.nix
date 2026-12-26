@@ -1,5 +1,4 @@
-# cobalt: the API (official image) and its web frontend (built from source). Processing
-# runs on the API at low priority: over plain HTTP, browsers only do it in memory
+# Processing runs on the API: over plain HTTP, browsers only do it in memory
 {
   flake.modules.nixos.containers =
     {

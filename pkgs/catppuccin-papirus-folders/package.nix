@@ -5,8 +5,7 @@
   accent ? "blue",
 }:
 
-# Built on our papirus-icon-theme: nixpkgs' drops the icon caches and the breeze/hicolor
-# links Papirus inherits from. The catppuccin source is tracked by nixpkgs
+# On our papirus-icon-theme: nixpkgs' drops the icon caches and the breeze/hicolor links
 papirus-icon-theme.overrideAttrs {
   pname = "catppuccin-papirus-folders";
   inherit (catppuccin-papirus-folders) version src meta;

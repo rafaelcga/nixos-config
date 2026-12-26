@@ -25,8 +25,7 @@ RULES_FILE = Path(
 )
 # Covers late-booked transactions and rules added since
 LOOKBACK_DAYS = 60
-# Notes lines: the raw description once rewritten, which also marks it as parsed, and
-# the rule behind the category, which keeps it up to date until changed by hand
+# Notes lines: the raw description, which also marks it as parsed, and the category's rule
 ORIGINAL_PREFIX = "Original description: "
 RULE_PREFIX = "Category rule: "
 COUNTERPARTY_SIDE = {"withdrawal": "destination", "deposit": "source"}

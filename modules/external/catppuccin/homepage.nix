@@ -10,8 +10,7 @@
       inherit (config.catppuccin) flavor accent;
       inherit (config.modules.nixos.catppuccin) palette;
 
-      # The pastel Nix logo, served by Homepage as a static file (path literal: only it
-      # becomes a build input)
+      # Path literal: only this file becomes a build input
       logo = ../../../resources/splash/nix-snowflake-rainbow-pastel.svg;
       logoPath = "/nix-pastel.svg";
 
@@ -23,8 +22,7 @@
         }
       }/share/catppuccin-userstyles/homepage.css";
 
-      # Under it, the flavor mapped onto Homepage's 50-900 theme shades: covers what the
-      # userstyle leaves out, and light flavors
+      # The flavor as Homepage's 50-900 shades: what the userstyle leaves out, and light flavors
       rgb =
         name:
         lib.concatMapStringsSep " " toString (lib.attrVals [ "r" "g" "b" ] palette.colors.${name}.rgb);
@@ -88,8 +86,8 @@
           {
             services.homepage-dashboard = {
               # The cached package plus the logo, not rebuilt. Next.js serves public/ from
-              # server.js's directory: the package is linked with server.js copied, and the
-              # wrapper's path to it rewritten (same name, so same length)
+              # server.js's directory: server.js is copied, and its path in the wrapper rewritten
+              # (same name, so same length)
               package =
                 let
                   stock = pkgs.homepage-dashboard;

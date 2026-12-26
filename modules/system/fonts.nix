@@ -50,8 +50,7 @@
           description = "UI and monospace font size, in points";
         };
 
-        # Also the terminal's and the editor's. Upstream's Nerd Font build: every weight,
-        # which Nerd Fonts' own patch drops some of
+        # Upstream's Nerd Font build has every weight; Nerd Fonts' own patch drops some
         monospace = {
           family = lib.mkOption {
             type = lib.types.str;

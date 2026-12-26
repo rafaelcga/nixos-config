@@ -145,8 +145,7 @@
                   # Either must be non-empty; tags are only applied with `tagUpdate`
                   tracker.other.tag = "other";
 
-                  # Seeding goal: ratio 2 or 14 days, then stopped by qBittorrent and
-                  # removed with its files (to the recycle bin) on the next run
+                  # Ratio 2 or 14 days: stopped by qBittorrent, then removed on the next run
                   share_limits.default = {
                     priority = 1;
                     max_ratio = 2.0;

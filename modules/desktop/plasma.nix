@@ -45,8 +45,7 @@
             discover
           ];
 
-          # System-wide KDE defaults; `[$i]` locks a key over ~/.config/kdeglobals and the
-          # GUI. Konsole is excluded above, so `Terminal=true` apps use Ghostty
+          # `[$i]` locks a key over ~/.config/kdeglobals and the GUI
           etc."xdg/kdeglobals".text = ''
             [General]
             TerminalApplication=ghostty

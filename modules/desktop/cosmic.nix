@@ -51,8 +51,7 @@
         home-manager.users.${userName} =
           { config, lib, ... }:
           {
-            # The daemon only picks adw-gtk3 (its GTK 3 exports' target) from
-            # /usr/share/themes; GTK 4 is left to it (it writes gtk.css)
+            # The daemon only picks adw-gtk3 from /usr/share/themes; it handles GTK 4 itself (gtk.css)
             gtk = {
               enable = true;
               gtk3.theme = {
@@ -90,8 +89,7 @@
               )}
             '';
 
-            # COSMIC's dconf profile reads its own database before Home Manager's: clear
-            # Home Manager's keys from it (on the session bus, so running apps follow)
+            # COSMIC's own dconf database takes precedence: clear Home Manager's keys from it
             home.activation.cosmicDconf =
               let
                 dconf = lib.getExe pkgs.dconf;

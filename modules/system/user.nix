@@ -30,8 +30,7 @@
         programs.${cfg.shell}.enable = true;
         environment.shells = [ pkgs.${cfg.shell} ];
 
-        # `mkpasswd` hash, root-only (read by activation). Mutable users (the default) only
-        # get it on account creation: on existing hosts, use `passwd`
+        # `mkpasswd` hash, only applied on account creation: on existing hosts, use `passwd`
         sops.secrets."passwords/user" = {
           sopsFile = config.modules.nixos.sops-nix.commonSopsFile;
           neededForUsers = true;
@@ -51,7 +50,6 @@
           execWheelOnly = true;
         };
 
-        # XDG Base Directory
         environment.sessionVariables = {
           XDG_CONFIG_HOME = "$HOME/.config";
           XDG_CACHE_HOME = "$HOME/.cache";

@@ -10,8 +10,7 @@
       cfg = config.modules.nixos.containers.services.trilium;
       passwordSecret = "passwords/services";
 
-      # Also encrypts the protected notes' key: only changed through Trilium (old to new),
-      # never overwritten. The last applied one is kept to rotate from
+      # Also encrypts the protected notes' key: changed through Trilium, never overwritten
       setPassword = pkgs.writeShellApplication {
         name = "trilium-password";
         runtimeInputs = with pkgs; [
@@ -111,8 +110,7 @@
           description = "Set Trilium's password to the services password";
           after = [ cfg.unitName ];
           partOf = [ cfg.unitName ];
-          # The container unit reruns it on restarts; the target starts it on switches, which
-          # start new units only through active targets
+          # The container unit reruns it on restarts, the target starts it on switches
           wantedBy = [
             cfg.unitName
             "multi-user.target"

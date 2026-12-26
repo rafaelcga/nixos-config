@@ -46,8 +46,7 @@
       '';
     in
     {
-      # Through theme.park (the port's WebUI route, like its Docker mod): the running
-      # version's WebUI, served as alternative UI with the stylesheet bundled
+      # The port's theme.park route, like its Docker mod: the stock WebUI plus the stylesheet
       config = lib.mkIf config.modules.nixos.containers.services.qbittorrent.enable {
         containers.qbittorrent.config =
           { config, ... }:

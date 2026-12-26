@@ -1,5 +1,4 @@
-# Host-side kill switch: without the tunnel, traffic would leave with the home IP.
-# Outside the containers, neither a failed tunnel nor a compromised one can bypass it
+# On the host: neither a failed tunnel nor a compromised container can bypass it
 {
   flake.modules.nixos.containers =
     {
@@ -25,8 +24,7 @@
       directAddresses = map (containerConfig: containerConfig.address) directContainers;
       directIpv6Addresses = map (containerConfig: containerConfig.address6) directContainers;
 
-      # Host side of an nspawn container's veth. Past 15 characters, systemd keeps 11 and
-      # appends a hash (shorten_ifname in nspawn-network.c)
+      # Host side of a veth: past 15 characters, a hash is appended (nspawn-network.c)
       portOf =
         containerConfig:
         let
@@ -34,8 +32,8 @@
         in
         if lib.stringLength name > 15 then "${lib.substring 0 11 name}*" else name;
 
-      # Root in an nspawn container can change its address: pin each port to its own, else it
-      # could borrow an allowed one. `forwarded`: addresses a VPN container also routes for
+      # Root in a container can change its address: pin each port to its own, else it could borrow
+      # an allowed one. `forwarded`: addresses a VPN container also routes for
       mkPortRules = containerConfig: forwarded: ''
         iifname "${portOf containerConfig}" ip saddr ${cfg.bridge.ipv4.cidr} ip saddr != { ${
           toSet ([ containerConfig.address ] ++ forwarded)

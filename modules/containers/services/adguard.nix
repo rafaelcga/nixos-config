@@ -19,8 +19,7 @@
       dnsPort = 53;
       dnsServers = [ cfg.address ] ++ bootstrapDns;
 
-      # Other containers resolving through AdGuard instead of public DNS over plain port 53,
-      # which can drop out for minutes. Not the VPN nor VPN'd ones: lookups would leak
+      # Resolve through AdGuard, as public DNS over port 53 can drop out. Not VPN'd ones: it'd leak
       cfg_containers = config.modules.nixos.containers;
       vpnContainers = lib.mapAttrsToList (_: vpn: vpn.containerName) cfg_containers.vpns;
       usingAdguard =
@@ -38,8 +37,7 @@
       passwordSecret = config.sops.secrets."passwords/services_bcrypt".path;
       passwordPlaceholder = "@ADGUARD_PASSWORD_HASH@";
 
-      # Caddy's domain resolves to this host: no detour through the router's hairpin NAT, and
-      # Caddy sees the clients' own addresses
+      # No detour through the router's hairpin NAT, and Caddy sees the clients' own addresses
       rewriteDomain = caddy.enable && staticIp != null;
       domainSecret = config.sops.secrets."web_domain".path;
       domainPlaceholder = "@WEB_DOMAIN@";
@@ -100,9 +98,8 @@
             };
 
             systemd.services.adguardhome = {
-              # Runs after the module writes AdGuardHome.yaml. Never fatal: DNS must work
-              # without the web UI login. No `sed -i`: its fchown() is killed by the seccomp
-              # filter (~@privileged); write and rename instead
+              # Never fatal: DNS must work without the web UI login. No `sed -i`: the seccomp filter
+              # (~@privileged) kills its fchown()
               preStart = lib.mkAfter ''
                 config_file="$STATE_DIRECTORY/AdGuardHome.yaml"
                 fill_in() {

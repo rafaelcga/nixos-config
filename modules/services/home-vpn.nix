@@ -23,7 +23,6 @@ in
 
         networkIps =
           let
-            # imap1: 1-based index
             mkValuePairs = index: name: {
               inherit name;
               value = localLib.addToLastOctet cfg.network.address index;

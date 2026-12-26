@@ -26,8 +26,7 @@
 
           # Extensions come from Sync; Catppuccin through stylesheets (./catppuccin.nix)
           profiles.default = {
-            # Sync: bookmarks, add-ons and settings only. Not policy prefs (`services.` isn't
-            # allowed): user.js, reapplied on every start
+            # Sync, in user.js: policies can't set `services.` prefs
             settings = {
               # Else another device's choices re-enable engines here until the next start
               "services.sync.perDeviceEngineChoices" = true;

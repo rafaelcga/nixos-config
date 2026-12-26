@@ -71,8 +71,7 @@
                 ]
                 ++ lib.optionals fonts.enable [ "~/.local/share/fonts:ro" ];
 
-                # Flatpak NIXOS_OZONE_WL (read only by nixpkgs wrappers): Electron < 38
-                # uses Wayland when its socket is available (newer ones by default)
+                # For Electron < 38; NIXOS_OZONE_WL is only read by nixpkgs' wrappers
                 Environment.ELECTRON_OZONE_PLATFORM_HINT = "auto";
               };
             };

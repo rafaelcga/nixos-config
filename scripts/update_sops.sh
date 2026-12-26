@@ -2,19 +2,15 @@
 # shellcheck shell=bash
 #!nix-shell --quiet -i bash -p coreutils sops ssh-to-age
 
-# Regenerates `.sops.yaml` from the admin recipients (secrets/admins.txt) and
-# the enrolled host keys (hosts/<host>/ssh_host_ed25519_key.pub), then
-# re-encrypts the secrets for them:
-#   secrets/common.yaml -> admins + every host
-#   secrets/<host>.yaml -> admins + that host
+# Regenerates `.sops.yaml` from secrets/admins.txt and hosts/<host>/ssh_host_ed25519_key.pub, then
+# re-encrypts secrets/common.yaml for admins and every host, secrets/<host>.yaml for that host
 
 set -euo pipefail
 
 REPO_DIR="$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")"
 cd "$REPO_DIR"
 
-# "<name> <ssh-ed25519 key | age recipient>" per line. SSH keys are kept as-is
-# (quoted), so sops decrypts with ~/.ssh/id_ed25519 directly
+# "<name> <ssh-ed25519 key | age recipient>" per line. SSH keys are kept: sops uses them directly
 admin_names=()
 admin_keys=()
 while read -r name key_type key_data _; do

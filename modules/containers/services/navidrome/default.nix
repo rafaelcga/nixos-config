@@ -26,11 +26,9 @@
             isReadOnly = true;
           };
           caddy.navidrome = {
-            # Web UI only: Subsonic clients authenticate per request and failures are
-            # HTTP 200, left to Navidrome's own limit below
+            # Web UI only: Subsonic clients authenticate per request, and failures are HTTP 200
             loginPaths = [ "/auth/login" ];
-            # - Client IP headers Navidrome ranks above X-Forwarded-For: a client could
-            #   pick a fresh IP per request, dodging the login limit
+            # - Client IP headers Navidrome ranks above X-Forwarded-For: they'd dodge the login limit
             # - CSP: inline app config and styles in the web UI; external artwork
             # - Share pages: song.link when share-links.py finds the platform IDs, else Navidrome's
             extraConfig = ''
@@ -102,17 +100,14 @@
               MusicFolder = musicDir;
               EnableInsightsCollector = false;
 
-              # Failed logins per client IP and username (web UI: per IP), then refused
-              # until the window ends, even with the right password
+              # Failed logins, then refused until the window ends, even with the right password
               AuthRequestLimit = 5;
               AuthWindowLength = "1h";
 
-              # Client IPs from Caddy's X-Forwarded-For, which it sets itself: limits and
-              # logs would otherwise key on Caddy, letting one attacker lock out everyone
+              # Client IPs as set by Caddy: keyed on Caddy's own, one attacker would lock out everyone
               ExtAuth = {
                 TrustedSources = "${bridge.ipv4.host}/32";
-                # Trusted sources may otherwise log in as anyone with a `Remote-User`
-                # header, i.e. anything on the host
+                # Else anything on the host may log in as anyone with `Remote-User`
                 UserHeader = "";
               };
             };

@@ -34,17 +34,14 @@
         ]
       );
 
-      # Backgrounds first; each tint stops where `text` drops below 6:1 (4.5:1 on
-      # selections). Bubbles stand above the crust chat background (surface0 dark, base
-      # light); Latte's outgoing bubble is tinted less to stay lighter than it
+      # Each tint stops where `text` drops below 6:1 (4.5:1 on selections). Latte's outgoing bubble
+      # is tinted less, to stay lighter than the chat background
       bubbleIn = if palette.dark then c.surface0 else c.base;
       bubbleOut = tint c.text 6 (if palette.dark then 0.2 else 0.1) c.${accent} c.base;
       bubbleInSelected = tint c.text 4.5 0.35 c.${accent} bubbleIn;
       bubbleOutSelected = tint c.text 4.5 0.35 c.${accent} bubbleOut;
 
-      # Where text is drawn: the active chat row is `bubbleOut`, hover rows surface0.
-      # Selected messages get their own colours (Telegram's `*Selected` keys), so their
-      # stronger tint doesn't wash out every other state
+      # Where text is drawn. Selected messages have their own colours (Telegram's `*Selected` keys)
       surfaces = [
         c.base
         c.mantle
@@ -57,8 +54,8 @@
         bubbleInSelected
         bubbleOutSelected
       ];
-      # Colours move as little as reaches 4.5:1 (text) or 3:1 (icons, lines):
-      # neutrals towards `text`; hues towards white (black in Latte), not to grey out
+      # Moved as little as reaches 4.5:1 (text) or 3:1 (icons, lines); hues towards white or black,
+      # not to grey out
       ink = lib.genAttrs color.channels (_: if palette.dark then 255 else 0);
       hue = against: {
         text = towards ink 4.5 against;
@@ -68,8 +65,7 @@
         text = towards c.text 4.5 against;
         icon = towards c.text 3 against;
       };
-      # Fills behind base-coloured text (badges, buttons, avatars): 4.5:1 with base;
-      # in a selected message, also 3:1 against its bubble
+      # Fills behind base-coloured text; in a selected message, also 3:1 against its bubble
       asFill = towards ink 4.5 [ c.base ];
       asFillSelected = v: towards ink 3 selected (asFill v);
       accentFill = asFill c.${accent};
@@ -131,8 +127,8 @@
         builtins.readFile ./catppuccin.tdesktop-palette
       );
 
-      # Zipped, to carry a plain crust background (a bare palette keeps the wallpaper).
-      # Fails on unrendered placeholders or entries missing `;` (Telegram rejects those)
+      # Zipped, to carry a plain background: a bare palette keeps the wallpaper. Telegram rejects
+      # entries missing `;`
       theme =
         pkgs.runCommand "${name}.tdesktop-theme"
           {
@@ -168,14 +164,13 @@
       };
 
       # Telegram keeps its own copy: apply this once (and on flavor/accent changes) via Chat
-      # Settings > Chat wallpaper > Choose from file, "Keep changes" (the theme editor's
-      # import reverts). Fonts aren't themable: pick one under Chat Settings > Font family
+      # Settings > Chat wallpaper > Choose from file, "Keep changes" (the theme editor's import
+      # reverts)
       config = lib.mkIf telegram {
         home-manager.users.${userName} =
           { config, lib, ... }:
           {
-            # Copied, not linked: the document portal exports a link's target under the
-            # target's name, so the path the file chooser hands Telegram doesn't exist
+            # Copied, not linked: the document portal exports a link's target under the target's name
             home.activation.telegramCatppuccin = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
               run install -Dm644 ${theme} ${config.xdg.dataHome}/telegram-themes/${theme.name}
             '';

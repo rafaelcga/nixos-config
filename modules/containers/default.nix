@@ -26,8 +26,7 @@ in
       nspawnContainers = withEngine "nspawn";
       ociContainers = withEngine "oci";
 
-      # Rootful podman: map `ociHostId` to the host's container user/group, and every other ID
-      # into a private unprivileged range per container (above nspawn's identity-mapped ones)
+      # Podman: every ID but `ociHostId` maps to a private range per container, above nspawn's
       idMapBase = 268435456; # 2^28
       mkIdMap =
         flag: hostId: containerConfig:
@@ -56,8 +55,7 @@ in
           containerConfig: lib.mapAttrsToList (_: mount: mount.hostPath) containerConfig.userMounts
         ) (lib.attrValues enabledContainers)
       );
-      # Shared with other containers, e.g. qBittorrent's downloads: create them up front, as
-      # setfacl and podman (bind mount sources) fail on missing paths
+      # Shared with other containers: created up front, as setfacl and podman fail on missing paths
       dataDirMountPaths = lib.filter (lib.hasPrefix "${cfg.dataDir}/") userMountPaths;
 
       # The containers' `secrets` and `templates`, as sops-nix ones restarting their users
@@ -196,7 +194,6 @@ in
             internalInterfaces = [ cfg.bridge.name ];
           };
 
-          # Prevent NetworkManager from managing container interfaces
           # https://nixos.org/manual/nixos/stable/#sec-container-networking
           networkmanager = lib.mkIf config.networking.networkmanager.enable {
             unmanaged = [
@@ -205,8 +202,7 @@ in
             ];
           };
 
-          # OCI host ports on any local address and interface, as `podman -p` did. Hairpin:
-          # bridge clients get replies through the host rather than straight from the container
+          # OCI host ports, as `podman -p` did. Hairpin: bridge clients get replies through the host
           nftables.tables.oci-ports = lib.mkIf (ociPortForwards != [ ]) {
             family = "ip";
             content = ''
@@ -267,8 +263,7 @@ in
             };
 
             services = lib.mkMerge [
-              # The only image updates (`pull = "missing"`): daily, restarting changed
-              # containers (`podman auto-update` would need per-container labels)
+              # The only image updates (`pull = "missing"`); `podman auto-update` would need labels
               (lib.mkIf (ociContainers != { }) {
                 "podman-update-images" = {
                   description = "Pull newer OCI images and restart their containers";
@@ -374,8 +369,8 @@ in
                 }
               ) (lib.filterAttrs (_: containerConfig: containerConfig.memoryLimit != null) nspawnContainers))
 
-              # `podman run --rm` can remove the container before upstream's preStop runs,
-              # whose `podman stop` then exits 125 and fails (and alerts) every stop
+              # `podman run --rm` can remove the container before upstream's preStop runs, whose
+              # `podman stop` then exits 125 and fails (and alerts) every stop
               (lib.mapAttrs' (
                 name: containerConfig:
                 lib.nameValuePair containerConfig.serviceName {
@@ -519,8 +514,7 @@ in
                 (lib.mkIf containerConfig.gpuPassthrough {
                   imports = [ nixosModules.graphics ];
 
-                  # hardware/graphics.nix adds this user to video/render; system/user.nix declares
-                  # it on hosts
+                  # Set by system/user.nix on hosts; hardware/graphics.nix needs it
                   options.modules.nixos.user.name = lib.mkOption { type = lib.types.str; };
 
                   config = {

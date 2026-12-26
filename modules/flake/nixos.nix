@@ -12,8 +12,7 @@ let
       hardwareConfig = hostDir + "/hardware-configuration.nix";
     in
     lib.nixosSystem {
-      # Every NixOS module (`flake.modules.nixos`) and the host's own. No specialArgs:
-      # the modules read top-level values from these options
+      # No specialArgs: modules read top-level values from the flake-parts options
       modules = lib.attrValues config.flake.modules.nixos ++ [
         hostDir
         # `config` is the top-level one here: this module doesn't take NixOS's

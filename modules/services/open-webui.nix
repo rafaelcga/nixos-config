@@ -79,14 +79,12 @@
             WEB_SEARCH_ENGINE = "searxng";
             SEARXNG_QUERY_URL = "http://127.0.0.1:${toString cfg.searxPort}/search?q=<query>";
             WEB_SEARCH_RESULT_COUNT = "5";
-            # Documents and speech stay local: their models (all-MiniLM-L6-v2, Whisper base) come
-            # from Hugging Face once, on first use, and aren't checked for updates on every start
+            # Models are downloaded once, on first use, not checked on every start
             RAG_EMBEDDING_MODEL_AUTO_UPDATE = "False";
             RAG_EMBEDDING_MODEL_TRUST_REMOTE_CODE = "False";
             # Its environment is in the store: tools needing more packages can't install them
             ENABLE_PIP_INSTALL_FRONTMATTER_REQUIREMENTS = "False";
-            # The page loads nothing from elsewhere: a reply's remote image could carry chat text
-            # out. Also confines the code interpreter's Pyodide (inline scripts are the app's own)
+            # A reply's remote image could carry chat text out; also confines Pyodide
             CONTENT_SECURITY_POLICY = lib.concatStringsSep "; " [
               "default-src 'self'"
               "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'"
@@ -132,8 +130,7 @@
           export SEARX_SECRET_KEY
         '';
 
-        # Started on the first connection, stopped after `idleTime` without any: neither
-        # holds RAM or slows boot while unused
+        # Started on the first connection, stopped after `idleTime` without any
         systemd.sockets.${proxy} = {
           description = "Open WebUI on-demand socket";
           wantedBy = [ "sockets.target" ];

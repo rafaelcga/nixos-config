@@ -12,8 +12,7 @@
   localProcessing ? true,
 }:
 
-# cobalt's web frontend: static files at $out/share/cobalt-web. No analytics
-# (`WEB_PLAUSIBLE_HOST` unset) nor sitemap (`WEB_HOST` unset)
+# Static files at $out/share/cobalt-web, without analytics or a sitemap
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "cobalt-web";
   # No release tags: versions are commits on main

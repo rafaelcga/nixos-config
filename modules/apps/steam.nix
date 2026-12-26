@@ -64,7 +64,6 @@
               libkrb5
               keyutils
             ]
-            # Pointer cursor theme
             ++ lib.optionals cursor.enable [
               cursor.package
             ];

@@ -75,8 +75,7 @@
         abort @denied
       '';
 
-      # Default JSON format, as CrowdSec's `crowdsecurity/caddy-logs` parser expects;
-      # group-readable for CrowdSec (see `extraGroups`)
+      # JSON for CrowdSec's `crowdsecurity/caddy-logs` parser; group-readable for it too
       mkLogFormat = hostName: ''
         output file ${cfgCaddy.logDir}/access-${hostName}.log {
             mode 0640
@@ -150,8 +149,7 @@
           CURR_IP=""
 
           ${lib.optionalString ddns.enable ''
-            # ddns-updater's record history (internal/persistence/json/models.go, v2.10.0):
-            # the latest IPv4 it published, with no request of our own
+            # ddns-updater's history (internal/persistence/json/models.go, v2.10.0): no request needed
             res="$(jq -r '[.records[].ips | last | .ip? // empty | select(test("^[0-9]+(\\.[0-9]+){3}$"))] | first // empty' \
               ${lib.escapeShellArg ddnsHistory} 2>/dev/null || true)"
             if is_ipv4 "$res"; then
@@ -184,9 +182,8 @@
           ${lib.optionalString crowdsec.enable ''
             CROWDSEC_API_KEY="$(cat ${crowdsecBouncer.apiKeyFile})"
 
-            # LAN clients not resolving through AdGuard come through the router's hairpin NAT, from
-            # our public IP: never ban it. As the crowdsec user, so cscli leaves no root-owned
-            # database files
+            # Never ban our public IP: LAN clients not using AdGuard come from it (hairpin NAT). As
+            # the crowdsec user, so cscli leaves no root-owned database files
             cscli() {
               runuser -u ${cfgCrowdsec.user} -- cscli "$@"
             }
@@ -231,8 +228,7 @@
           # --no-block: Caddy is ordered after this unit, so waiting would deadlock
           if systemctl is-active --quiet caddy.service || systemctl is-failed --quiet caddy.service; then
             echo "Reloading Caddy to apply the new environment..."
-            # `caddy reload` expands the variables itself, from the environment file systemd
-            # reads anew; a failed Caddy is started instead
+            # Reloading also rereads the environment file; a failed Caddy is started instead
             systemctl reload-or-restart --no-block caddy.service
           fi
         '';
@@ -407,8 +403,7 @@
             services.crowdsec = {
               hub.collections = [ "crowdsecurity/caddy" ];
 
-              # Login brute force: failed POSTs to `loginPaths`. 401 = wrong credentials,
-              # 403 = valid but not allowed (e.g. no remote access), 429 = app rate limit
+              # 401 = wrong credentials, 403 = valid but not allowed, 429 = app rate limit
               settings.scenarios =
                 let
                   loginPaths = lib.unique (
@@ -428,9 +423,8 @@
                     "Split(lower(evt.Meta.http_path), '?')[0] in [${quoted loginPaths}]"
                   ];
                   groupby = "evt.Meta.source_ip";
-                  # Drains one failure/min: 6 quick ones (or ~8 at one per 20 s) ban;
-                  # ≤1/min (≤1440 guesses a day) is tolerated. The hub's 401/403 scenarios
-                  # drain every 10 s per exact path, so they only catch fast attacks
+                  # Drains 1/min: 6 quick failures ban, ≤1/min is tolerated. The hub's 401/403
+                  # scenarios drain every 10 s per path, so they only catch fast attacks
                   capacity = 5;
                   leakspeed = "1m";
                   blackhole = "5m";

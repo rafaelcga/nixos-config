@@ -38,8 +38,7 @@ pattern = '^[^/]+ // PAGO DE ADEUDO DIRECTO SEPA // (?:N \d+ )?(?P<payee>.+)$'
 pattern = '// RECARGA DE TARJETAS PREPAGO // '
 description = "Prepaid card top-up"
 
-# Anything else, e.g. "TRANSFERENCIAS // TRANSFERENCIA RECIBIDA // GASTOS ALCORCON":
-# the detail; the bank gives transfers' counterparty separately
+# Anything else, e.g. "TRANSFERENCIAS // TRANSFERENCIA RECIBIDA // GASTOS ALCORCON"
 [[parser]]
 pattern = '^[^/]+ // [^/]+ // (?P<desc>.+)$'
 
@@ -137,8 +136,7 @@ category = "Memberships"
 match = '(?m)^gastos\b|limpieza'
 category = "Home"
 
-# Last: they also sell food (supermarkets, restaurants), and "grandes superficies" is
-# BBVA's category for hypermarkets such as Carrefour
+# Last: they also sell food, and "grandes superficies" includes hypermarkets such as Carrefour
 [[rule]]
 match = 'el corte ingl[eé]s|ikea|grandes superficies'
 category = "Shopping"

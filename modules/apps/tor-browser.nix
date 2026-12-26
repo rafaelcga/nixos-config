@@ -10,10 +10,9 @@
       cfg = config.modules.nixos.tor-browser;
       tbb = "${pkgs.tor-browser}/share/tor-browser";
 
-      # Only what the Tor Browser 16.0.4 UI itself sets, or it'd stand out from other users.
-      # Safer: JavaScript only on HTTPS and without its JIT, media click-to-play. The level alone
-      # makes a new profile start as custom, JIT on until a restart: also its values
-      # (kSecuritySettings in SecurityLevel.sys.mjs)
+      # Only what the UI itself sets (16.0.4), or it'd stand out from other users. "Safer", with its
+      # values (kSecuritySettings in SecurityLevel.sys.mjs): the level alone leaves a new profile's
+      # JIT on until a restart
       prefs = {
         "browser.security_level.security_slider" = 2;
         "javascript.options.ion" = false;
@@ -38,8 +37,7 @@
         name = "tor-browser";
         runtimeInputs = [ pkgs.bubblewrap ];
         text = ''
-          # A new profile and Tor state in RAM every time, deleted on exit (and at logout, with
-          # $XDG_RUNTIME_DIR): nothing of a session reaches the unencrypted disk
+          # Profile and Tor state in RAM, deleted on exit: nothing reaches the unencrypted disk
           dir=$(mktemp -d "''${XDG_RUNTIME_DIR:?}/tor-browser.XXXXXX")
           # Nor through crashes: systemd-coredump keeps no memory dump with a limit of 0
           ulimit -c 0
@@ -56,8 +54,7 @@
           downloads="$HOME/Downloads/Tor Browser"
           mkdir -p "$downloads"
 
-          # Tor outside the browser's sandbox, as Tor Browser would run it (TorProcess.sys.mjs,
-          # its torrc-defaults), plus tor's own seccomp sandbox
+          # As Tor Browser would run it (TorProcess.sys.mjs, torrc-defaults), plus tor's seccomp sandbox
           cat >"$dir/torrc" <<EOF
           DataDirectory $dir/tor
           SocksPort unix:$dir/sock/socks ExtendedErrors IPv6Traffic PreferIPv6 KeepAliveIsolateSOCKSAuth
@@ -89,8 +86,7 @@
             sleep 0.1
           done
 
-          # The browser has no network, only Tor's sockets: an exploit can't reveal the real
-          # address by connecting around Tor, nor read anything of $HOME
+          # No network, only Tor's sockets: an exploit can't reveal the real address nor read $HOME
           gpu=()
           for dev in /dev/dri /dev/nvidia*; do
             if [ -e "$dev" ]; then gpu+=(--dev-bind "$dev" "$dev"); fi
@@ -119,8 +115,7 @@
             --setenv TOR_CONTROL_COOKIE_AUTH_FILE "$dir/sock/control_auth_cookie" \
             --setenv TOR_SOCKS_IPC_PATH "$dir/sock/socks" \
             -- ${lib.getExe pkgs.tor-browser} --profile "$dir/profile" "$@" >/dev/null 2>&1 &
-          # Its output would go to the journal, on disk. In the background, so a signal reaches the
-          # cleanup: its own session wouldn't get it
+          # No output: the journal is on disk. In the background, so a signal reaches the cleanup
           browser=$!
           wait "$browser"
         '';

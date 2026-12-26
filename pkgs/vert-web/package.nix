@@ -8,14 +8,12 @@
   fetchurl,
   zstd,
   writableTmpDirAsHomeHook,
-  # The vertd conversion backend the frontend talks to (PUB_VERTD_URL); baked in at build
-  # time. A URL, or a path on the frontend's own origin ("/" if its server proxies /api)
+  # PUB_VERTD_URL, baked in: a URL, or a path on the frontend's own origin if it proxies /api
   vertdUrl ? "https://vertd.vert.sh",
 }:
 
 let
-  # Copied from nixpkgs' pkgs/by-name/op/opencode/package.nix (rev 39b5f66b): fetches
-  # every platform's deps into a cache the build installs from offline
+  # From nixpkgs' pkgs/by-name/op/opencode/package.nix (rev 39b5f66b): every platform's deps, offline
   fetchBunDeps =
     {
       pname,
@@ -67,9 +65,7 @@ let
       outputHashMode = "recursive";
     };
 
-  # paraglide loads its plugins from a CDN; the sandbox has no network, so
-  # vendor them. They're ESM, so they must be copied as .mjs (a store path's
-  # .js would parse as CJS and choke on the export statements)
+  # paraglide loads its plugins from a CDN: vendored, as .mjs since a store path's .js parses as CJS
   pluginMessageFormat = fetchurl {
     url = "https://cdn.jsdelivr.net/npm/@inlang/plugin-message-format@4.6.4/dist/index.js";
     hash = "sha256-4HWYlGjFzgggrAAwBEpkWjyXmYc0ixZXuK9tcWtq1wQ=";
@@ -81,8 +77,7 @@ let
   };
 in
 
-# VERT's web frontend: static files at $out/share/vert-web, built with our own
-# vertd and without donations or analytics
+# Static files at $out/share/vert-web, without donations or analytics
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "vert-web";
   # No release tags: versions are commits on main

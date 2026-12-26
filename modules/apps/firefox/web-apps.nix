@@ -54,8 +54,7 @@
         }
       ) cfg.webApps;
 
-      # Entries in Firefox's registry format (browser/components/taskbartabs/
-      # TaskbarTabs.1.schema.json, FIREFOX_162_0_RELEASE)
+      # Firefox's registry format (browser/components/taskbartabs/TaskbarTabs.1.schema.json, 162.0)
       entries = pkgs.writeText "firefox-webapps.json" (
         builtins.toJSON (
           lib.mapAttrsToList (_: app: {
@@ -109,15 +108,13 @@
           lib.nameValuePair app.desktopId {
             inherit (app) name;
             icon = app.iconName;
-            # What Firefox's own launchers run (TaskbarTabsPin.sys.mjs); an ID missing from the
-            # registry would be recreated with a new one and a second launcher
+            # As Firefox's own launchers (TaskbarTabsPin.sys.mjs)
             exec = "firefox -taskbar-tab ${app.id} -new-window ${app.url} -profile ${profileDir} -container 0";
             settings.StartupWMClass = app.desktopId;
           }
         ) apps;
 
-        # Copied: Firefox rewrites the registry and reads the icons itself. Replaces the entries
-        # this module owns (dropping removed apps and their icons) and keeps the rest
+        # Copied: Firefox rewrites the registry. Replaces this module's entries and keeps the rest
         home.activation.firefoxWebApps = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
           registry=${registryDir}/taskbartabs.json
           if [ -e "$registry" ] && ! ${jq} -e '.version == 1' "$registry" >/dev/null 2>&1; then

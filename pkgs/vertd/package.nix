@@ -32,8 +32,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     pkg-config
   ];
 
-  # The zip crate's codecs, linked to nixpkgs' rather than vendored copies; OpenSSL
-  # for the failure webhook's TLS
+  # The zip crate's codecs, not its vendored copies; OpenSSL for the failure webhook's TLS
   buildInputs = [
     bzip2
     openssl
@@ -41,8 +40,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     zstd
   ];
 
-  # It runs `ffmpeg`/`ffprobe` from PATH, and detects the GPU vendor through wgpu,
-  # which dlopens the Vulkan loader
+  # Runs `ffmpeg`/`ffprobe` from PATH; wgpu dlopens the Vulkan loader to detect the GPU
   postInstall = ''
     wrapProgram $out/bin/vertd \
       --prefix PATH : ${lib.makeBinPath [ ffmpeg-headless ]} \

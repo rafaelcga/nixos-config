@@ -62,8 +62,7 @@
 
             firewall = {
               enable = true;
-              # SSH only from the IPv4 LAN and the home VPN: never over global
-              # IPv6, nor from the container bridge (`openssh.openFirewall` is off)
+              # SSH only from the IPv4 LAN and the home VPN: not global IPv6 nor the container bridge
               extraInputRules =
                 let
                   inherit (config.modules.nixos) home-vpn;
@@ -85,7 +84,6 @@
               settings.Resolve = {
                 DNSSEC = "allow-downgrade";
                 Domains = [ "~." ];
-                # Quad9 as fallback
                 FallbackDNS = [
                   "9.9.9.9"
                   "149.112.112.112"
@@ -111,8 +109,7 @@
 
           users.users.${userName}.extraGroups = [ "networkmanager" ];
 
-          # BBR (paced by fq): higher throughput on lossy/long paths (uploads over WAN).
-          # New network namespaces (containers) inherit the congestion control
+          # BBR (paced by fq): faster uploads over WAN. New network namespaces (containers) inherit it
           boot.kernelModules = [
             "tcp_bbr"
             "sch_fq"
@@ -126,8 +123,7 @@
             "net.ipv4.tcp_slow_start_after_idle" = 0;
           };
         }
-        # AdGuard answers our (signed) domain with a LAN address, unsigned: don't validate it.
-        # A sops template, as the domain is a secret
+        # AdGuard answers our signed domain unsigned: don't validate it. A template: it's a secret
         (lib.mkIf (config.services.resolved.settings.Resolve.DNSSEC != false) {
           sops.templates."dnssec-trust-anchors/web_domain.negative" = {
             content = config.sops.placeholder."web_domain";
@@ -137,8 +133,7 @@
           };
         })
         (lib.mkIf (cfg.staticIp != null) {
-          # networkd only: both managing it left NetworkManager holding stale IPv6
-          # addresses and routes, duplicating networkd's
+          # networkd only: with both, NetworkManager held stale IPv6 addresses and routes
           networking.networkmanager.unmanaged = [ "interface-name:${cfg.defaultInterface}" ];
 
           systemd.network.networks."10-lan" = {

@@ -32,16 +32,14 @@ runs:
         name: rafaelcga
         authToken: ${{ inputs.cachix-auth-token }}
 
-    # Every host's caches (`lib.hostCaches`), as NIX_CONFIG: read after cachix-action's
-    # config, whose `substituters` replaces nix.conf's. Needs the checkout
+    # As NIX_CONFIG: cachix-action's `substituters` replaces nix.conf's. Needs the checkout
     - name: Add the hosts' caches
       shell: bash
       run: |
         caches=$(nix eval --raw .#lib.hostCaches)
         printf 'NIX_CONFIG<<EOF\n%s\nEOF\n' "$caches" >>"$GITHUB_ENV"
 
-    # <nixpkgs> for the scripts' nix-shell shebangs: the flake's locked nixpkgs, as
-    # the hosts' `nixpkgs=flake:nixpkgs`. This installer sets no NIX_PATH
+    # <nixpkgs> for the scripts' nix-shell shebangs: the flake's, as on the hosts
     - name: Point NIX_PATH at the flake's nixpkgs
       shell: bash
       run: |

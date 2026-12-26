@@ -13,10 +13,9 @@
 
       config_paths = cfgCrowdsec.settings.config.config_paths;
 
-      # Adapted from the `crowdsec-firewall-bouncer-register` service in
-      # https://github.com/NixOS/nixpkgs/blob/nixos-unstable/nixos/modules/services/security/crowdsec-firewall-bouncer.nix
-      # for the other bouncers. Each needs its own key: LAPI tracks bouncers by key and
-      # client IP, so local ones sharing a key share a stream cursor and miss decisions
+      # Adapted from nixpkgs' crowdsec-firewall-bouncer-register. Each needs its own key: LAPI
+      # tracks bouncers by key and IP, so local ones sharing a key share a stream cursor and miss
+      # decisions
       mkRegisterService =
         _:
         {
@@ -199,8 +198,7 @@
 
               acquisitions = [
                 {
-                  # journalctl ORs same-field matches: one reader covers all transports.
-                  # Overlapping ones would duplicate events, halving scenario thresholds
+                  # One reader for all: overlapping ones duplicate events, halving thresholds
                   source = "journalctl";
                   journalctl_filter = [
                     "_TRANSPORT=journal"
@@ -219,8 +217,7 @@
             };
           };
 
-          # Registration, logging and the nftables rulesets are handled upstream; its key
-          # is for this bouncer only (see `mkRegisterService`)
+          # Registration, logging and the nftables rulesets are handled upstream
           crowdsec-firewall-bouncer.enable = true;
         };
 

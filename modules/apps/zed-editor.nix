@@ -12,7 +12,6 @@
       inherit (osConfig.modules.nixos) fonts llama-cpp;
 
       userSettings = {
-        # UI settings
         ui_font_family = fonts.sansSerif.family;
         # Labels are 0.875 of it: 14 px, as COSMIC's
         ui_font_size = 16;
@@ -29,19 +28,16 @@
           };
         };
         agent = {
-          # Unsandboxed: bwrap blocks Unix sockets, so nix can't reach its daemon. tool_permissions
-          # is the only guard.
-          # Regexes catch mistakes and naive injections, not a model set on bypassing them
-          # (`uv run python -c`, scripts it writes), and read_file/grep aren't gated at all.
+          # Unsandboxed: bwrap blocks nix's daemon socket. tool_permissions is the only guard: it
+          # catches mistakes and naive injections, not a model set on bypassing it (`uv run python
+          # -c`), and read_file/grep aren't gated at all
           sandbox_permissions.allow_unsandboxed = true;
           tool_permissions =
             let
               patterns = map (pattern: {
                 inherit pattern;
               });
-              # Matches `c` as a command: at the start, after a separator or substitution, or
-              # behind wrappers (`sudo`, `env X=1`, `timeout 5`, `xargs`), in case Zed doesn't
-              # split pipes and $(...) into sub-commands
+              # `c` as a command: at the start, after a separator or substitution, or behind wrappers
               cmd = map (
                 c:
                 "(^|[;&|({`]\\s*)((sudo|doas|env|command|exec|nohup|nice|time|stdbuf|timeout\\s+\\S+|xargs(\\s+-\\S+)*)\\s+|[a-z_][a-z0-9_]*=\\S*\\s+)*(${c})"
@@ -181,7 +177,6 @@
             }) llama-cpp.models;
           };
         };
-        # Languages
         languages = {
           Python = {
             language_servers = [
@@ -234,7 +229,6 @@
             };
           };
         };
-        # Language-servers
         lsp = {
           nixd = {
             settings = {
@@ -254,7 +248,6 @@
             };
           };
         };
-        # Other settings
         file_types = {
           ini = [
             "container"
@@ -277,9 +270,8 @@
         programs.zed-editor = {
           inherit userSettings;
           enable = true;
-          # FHS for dynamic libraries. Zed reads llama-server's key from LLAMACPP_API_KEY
-          # (crates/language_models/src/provider/llama_cpp.rs, v1.32.0): set at launch, as
-          # it changes every boot and must stay out of the store
+          # FHS for dynamic libraries. llama-server's key is set at launch: it changes every boot
+          # and must stay out of the store
           package =
             if llama-cpp.enable then
               pkgs.symlinkJoin {
@@ -294,7 +286,6 @@
             else
               pkgs.zed-editor-fhs;
 
-          ## EXTENSIONS AND PACKAGES
           extraPackages = with pkgs; [
             ty
             ruff

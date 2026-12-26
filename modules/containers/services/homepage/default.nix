@@ -119,8 +119,7 @@
         in
         lib.optionalString (lanUrls != { }) "(${script})(${builtins.toJSON args});";
 
-      # Enabled ones (an empty `{}` entry would crash Homepage), widget cards first, else
-      # in the given order. Equal heights stretch each row to its tallest card
+      # Only enabled ones: an empty `{}` entry would crash Homepage. Widget cards first
       groupMembers =
         group:
         let
@@ -129,8 +128,7 @@
         in
         byWidget.right ++ byWidget.wrong;
 
-      # One row per kind of card: as many columns as widget cards (up to 4), so plain
-      # cards aren't stretched next to widget ones
+      # As many columns as widget cards (up to 4), so plain cards aren't stretched next to them
       groupColumns =
         group:
         let
@@ -426,8 +424,8 @@
               ];
             };
 
-            # Next.js can ignore SIGTERM; killing just it beats the host SIGKILLing the
-            # whole container at 90 s, which leaves a mount behind that fails the restart
+            # Next.js can ignore SIGTERM; the host SIGKILLing the whole container at 90 s would
+            # leave a mount behind that fails the restart
             systemd.services.homepage-dashboard.serviceConfig.TimeoutStopSec = "10s";
 
             systemd.tmpfiles.settings = {

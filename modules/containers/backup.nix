@@ -32,8 +32,7 @@
         in
         pkgs.writeText "restic-container-excludes" (lib.concatStringsSep "\n" allExcludes + "\n");
 
-      # Stopped during the backup for consistent database copies. Only those with a dataDir:
-      # stopping e.g. a VPN container would take down every container bound to it
+      # Only those with a dataDir: stopping a VPN container would take down every one bound to it
       unitsToStop = map (name: cfg.services.${name}.unitName) (
         lib.filter (
           name: cfg.services.${name}.dataDir != null && cfg.services.${name}.stopDuringBackup
@@ -84,8 +83,7 @@
         systemd.services.${unit} = {
           description = "Back up ${cfg.dataDir} to Proton Drive with restic";
           wants = [ "network-online.target" ];
-          # Without `useSystemdActivation`, sops-nix installs secrets before any service
-          # multi-user.target: a boot-time catch-up run must not race the containers' start jobs
+          # A catch-up run at boot must not race sops-nix nor the containers' start jobs
           after = [
             "network-online.target"
             "multi-user.target"
@@ -166,7 +164,6 @@
           description = "Periodic backup timer for NixOS containers";
           wantedBy = [ "timers.target" ];
           timerConfig = {
-            # Night-time, since containers are briefly offline while backing up.
             # Before the auto-upgrade reboot window (04:00-06:00)
             OnCalendar = "*-*-* 02:00:00";
             RandomizedDelaySec = "30m";

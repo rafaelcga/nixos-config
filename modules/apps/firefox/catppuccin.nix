@@ -1,6 +1,5 @@
-# Catppuccin as userChrome/userContent.css rather than Firefox Color: stylesheets apply
-# before the first window draws. They recolour Alpenglow, which Firefox treats as an
-# installed theme (`[lwtheme]`), so the window is styled as for a real one
+# Stylesheets rather than Firefox Color: they apply before the first window draws. They recolour
+# Alpenglow, which Firefox treats as an installed theme (`[lwtheme]`)
 {
   flake.modules.homeManager.firefox =
     { config, lib, ... }:
@@ -14,8 +13,7 @@
       rgb = lib.mapAttrs (_: c: c.rgb) flavorColors;
       color = import ../../external/catppuccin/_color.nix lib;
       dark = flavor != "latte";
-      # Colours with text on them: the hue moved towards the text colour until it reads
-      # at 4.5:1 on the flavor's darkest (lightest for Latte) and on pages (links)
+      # Colours with text on them: the hue moved towards the text colour until it reads at 4.5:1
       onFillRgb = if dark then rgb.crust else rgb.base;
       onFill = color.toHex onFillRgb;
       fillRgb = hue: color.towards rgb.text 4.5 [ onFillRgb rgb.mantle ] rgb.${hue};
@@ -102,8 +100,7 @@
         red = "red";
         gray = "overlay1";
       };
-      # Accent and status colours, which Firefox's design tokens take from its own
-      # palette also under a theme: for the main window as for its pages
+      # Accent and status colours: the design tokens keep Firefox's own palette under a theme
       accentTokens =
         let
           # Hover and press: mixed towards the text colour
@@ -139,9 +136,7 @@
         // status "success" "green"
         // status "information" "blue";
 
-      # Tab groups' colours (browser/themes/shared/tabbrowser/tab.tokens.css): labels
-      # on the hue, hovered further from their text; drop targets on a shade towards
-      # the background, with the text colour
+      # Tab groups (browser/themes/shared/tabbrowser/tab.tokens.css): labels on the hue
       tabGroupTokens = lib.concatMapAttrs (
         name: hue:
         let
@@ -172,8 +167,7 @@
         ) hues
       );
 
-      # Firefox's own pages, dialogs and PDF viewer: themes don't reach them, these
-      # tokens do. Page on mantle, boxes on base, buttons filled only on hover
+      # Firefox's own pages, dialogs and PDF viewer, which themes don't reach
       pageTokens =
         with palette;
         {
@@ -200,8 +194,7 @@
       # Firefox's brand gradient (violet, pink, orange) on menus' separators
       zapGradient = with palette; "linear-gradient(90deg, ${mauve} 0%, ${pink} 52.08%, ${peach} 100%)";
 
-      # System colours, which no theme sets: selections, checkboxes, tooltips, menu
-      # items, find-in-page matches; and unstyled pages' colours for the flavor's scheme
+      # System colours, which no theme sets
       systemColors =
         let
           scheme = lib.optionalString dark ".dark";
@@ -247,8 +240,7 @@
 
       programs.firefox = lib.mkIf config.programs.firefox.enable {
         profiles.default = {
-          # Reader view's own colour schemes (not policy prefs: user.js, which
-          # modules/flake/windows-bundle.nix copies too)
+          # Reader view. In user.js (also in the Windows bundle): policies can't set these prefs
           settings = with palette; {
             "reader.color_scheme" = "custom";
             "reader.custom_colors.foreground" = text;
@@ -334,11 +326,10 @@
           '';
         };
 
-        # Policies, so the Windows bundle gets them too. The stylesheets' pref goes in
-        # user.js: as a policy it's set too late for existing profiles
+        # Policies, so the Windows bundle gets them too. The stylesheets' pref is in user.js: a
+        # policy sets it too late for existing profiles
         policies.Preferences = {
-          # Read only when Firefox (re)installs its built-in themes, so for new profiles:
-          # existing ones need Alpenglow enabled once in about:addons > Themes
+          # Read only for new profiles: existing ones enable Alpenglow once in about:addons > Themes
           "extensions.activeThemeID" = {
             Value = "firefox-alpenglow@mozilla.org";
             Status = "locked";

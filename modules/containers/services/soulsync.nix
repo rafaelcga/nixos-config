@@ -23,8 +23,7 @@
       secret = name: { _sopsSecret = name; };
       isSecret = v: v ? _sopsSecret;
 
-      # Spotify and Tidal need HTTPS redirects off localhost, so their OAuth returns through Caddy.
-      # The domain is a secret, so the URIs are templates
+      # Spotify and Tidal need HTTPS redirects off localhost: through Caddy, whose domain is a secret
       oauthCallbacks = {
         spotify = "/callback";
         tidal = "/tidal/callback";
@@ -44,7 +43,6 @@
           import.staging_path = "/app/Staging";
           # Imports run 3 at a time regardless
           download_source.max_concurrent = 4;
-          # Fingerprints every import
           acoustid = {
             enabled = true;
             api_key = secret "acoustid/api_key";
@@ -131,8 +129,7 @@
         _: v: if isSecret v then { _secret = config.sops.secrets.${v._sopsSecret}.path; } else v
       ) settings;
 
-      # Every music automation SoulSync seeds, by action. The start log names new upstream ones,
-      # which keep the UI's choice
+      # Every one SoulSync seeds, by action. The start log names new ones, which keep the UI's choice
       musicAutomations = {
         process_wishlist = true;
         scan_watchlist = true;

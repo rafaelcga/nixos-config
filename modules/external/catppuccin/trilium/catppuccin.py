@@ -207,8 +207,7 @@ def unsaturated(stylesheets_dir, theme_css):
     rules = {}
     for path in files:
         css = read_css(path)
-        # Walks the blocks: each declaration goes with its block's selector, nesting (`&`)
-        # resolved, at-rules (@media...) passed through
+        # Each declaration goes with its block's selector, nesting (`&`) resolved
         stack, text = [], ""
         for char in css:
             if char == "{":

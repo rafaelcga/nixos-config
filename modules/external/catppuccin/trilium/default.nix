@@ -12,8 +12,7 @@
 
       inherit (config.modules.nixos.catppuccin) palette;
 
-      # Generated from the release's Next theme (`catppuccin.py`): colours remapped to
-      # the flavor, backdrops toned down. The official port only covers the legacy theme
+      # Remapped from the release's Next theme: the official port only covers the legacy one
       themeBase = if palette.dark then "next-dark" else "next-light";
       css =
         pkgs.runCommand "trilium-catppuccin-${flavor}.css" { nativeBuildInputs = [ pkgs.python3 ]; }
@@ -23,8 +22,7 @@
               ${config.catppuccin.sources.palette}/palette.json ${flavor} ${accent} ${themeBase} >$out
           '';
 
-      # Selected, with Trilium's bundled Catppuccin for code blocks (highlight.js) and code
-      # notes (CodeMirror). Per instance, not synced
+      # Per instance, not synced; code blocks and notes use Trilium's bundled Catppuccin
       options = {
         theme = "catppuccin";
         # The theme's fonts, not the font options'
@@ -35,8 +33,7 @@
         codeNoteTheme = "default:catppuccin-${flavor}";
       };
 
-      # Themes are notes: kept as a fixed note through ETAPI; options go through a session.
-      # Both log in with the services password (no 2FA)
+      # The theme is a note, kept through ETAPI; options need a login session
       sync = pkgs.writeShellApplication {
         name = "trilium-catppuccin";
         runtimeInputs = with pkgs; [
@@ -136,8 +133,7 @@
           ];
           wants = [ "trilium-password.service" ];
           partOf = [ cfg.unitName ];
-          # The container unit reruns it on restarts; the target starts it on switches, which
-          # start new units only through active targets
+          # The container unit reruns it on restarts, the target starts it on switches
           wantedBy = [
             cfg.unitName
             "multi-user.target"

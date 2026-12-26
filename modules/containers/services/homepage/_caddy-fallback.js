@@ -1,5 +1,5 @@
-// Caddy links go to the LAN address while Caddy is unreachable. The domain is a secret,
-// so it's read off the links (Homepage substitutes it into services.yaml only)
+// Caddy links go to the LAN address while Caddy is unreachable. The domain is a secret, read off
+// the links
 ({ lanUrls, portSuffix }) => {
   const subdomains = Object.keys(lanUrls);
   // LAN URL by Caddy host name, once the domain is known
@@ -74,8 +74,7 @@
 
   document.addEventListener("visibilitychange", probe);
   setInterval(probe, 60000);
-  // The dashboard renders after this runs; links stay on Caddy until the first probe.
-  // If this tab has no Caddy links, the periodic probe takes over
+  // The dashboard renders after this runs; without Caddy links, the periodic probe takes over
   const first = setInterval(() => (probe(), domain && clearInterval(first)), 250);
   setTimeout(() => clearInterval(first), 10000);
 };

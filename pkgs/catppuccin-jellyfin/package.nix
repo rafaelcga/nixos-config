@@ -4,8 +4,7 @@
   fetchFromGitHub,
 }:
 
-# The stylesheets jellyfin.catppuccin.com serves (its main branch):
-# $out/share/catppuccin-jellyfin/{theme,catppuccin-<flavor>}.css
+# What jellyfin.catppuccin.com serves, in $out/share/catppuccin-jellyfin/
 stdenvNoCC.mkDerivation {
   pname = "catppuccin-jellyfin";
   version = "0-unstable-2026-09-11";

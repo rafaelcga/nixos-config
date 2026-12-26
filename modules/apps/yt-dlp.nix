@@ -8,9 +8,7 @@
       cacheDir = "${homeDirectory}/.cache/yt-dlp";
 
       settings = {
-        # Output
         output = "${homeDirectory}/Videos/%(playlist)s/%(title)s.%(ext)s";
-        # Format
         format = "bv*+ba";
         format-sort = "res,quality,codec,lang";
         extractor-args = "youtube:lang=en";

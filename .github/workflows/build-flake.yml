@@ -83,8 +83,7 @@ jobs:
       - name: Build and test flake
         id: build
         run: |
-          # Plain eval: native in iets (`--apply` falls back to Nix, ~4x slower); the
-          # build reuses it from the cache
+          # Plain eval: iets hands `--apply` to Nix, ~4x slower
           system=".#nixosConfigurations.$HOST.config.system.build.toplevel"
           out=$(nix eval --raw "$system.outPath")
           echo "out=$out" >>"$GITHUB_OUTPUT"
@@ -106,9 +105,8 @@ jobs:
         run: |
           md="$RUNNER_TEMP/$HOST.md"
 
-          # Build the base from its derivation: a bare output path can only be
-          # substituted, failing for revisions CI never built (e.g. skipped main
-          # pushes). Cached paths are still substituted
+          # From its derivation: a bare output path can only be substituted, which fails for
+          # revisions CI never built
           if ! old_drv=$(nix eval --raw "$BASE#nixosConfigurations.$HOST.config.system.build.toplevel.drvPath") ||
             ! old_out=$(nix build --no-link --print-out-paths "$old_drv^*") ||
             ! nix build --no-link "$NEW_OUT"; then

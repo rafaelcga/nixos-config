@@ -14,8 +14,7 @@
           containerPort = 8000;
           secrets = lib.genAttrs [ "porkbun/api_key" "porkbun/api_secret_key" ] (_: { });
           # https://github.com/qdm12/ddns-updater/blob/master/docs/porkbun.md
-          # Holds the Porkbun keys: root-only and passed as a systemd credential, so the
-          # shared container UID can't read it
+          # A credential, so the shared container UID can't read the Porkbun keys
           templates."ddns-updater/config.json" = {
             content = ''
               {
@@ -55,8 +54,7 @@
               };
             };
 
-            # Upstream DynamicUser, not the shared UID: container root (owner of the
-            # bind-mounted secret via identity mapping) loads it as a private credential
+            # Upstream uses DynamicUser: only root (mapped to the secret's owner) can read it
             systemd.services.ddns-updater.serviceConfig.LoadCredential = [
               "${credentialName}:${configPath}"
             ];

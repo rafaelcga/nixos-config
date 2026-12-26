@@ -29,8 +29,7 @@ grep -oP '"\Kgithub\.com/[^"@]+@[^"]+' "$PKG_FILE" | while read -r plugin; do
   fi
 done
 
-# The vendored modules are a fixed-output derivation: with an unchanged hash, Nix
-# could reuse a stale build. Fake it to force a rebuild, then compare the real ones
+# With an unchanged hash Nix could reuse a stale build: fake it to force one, then compare
 printf "  vendor hash "
 old_hash="$(grep -oP 'hash = "\K[^"]+' "$PKG_FILE")"
 sed -i -E 's|hash = "[^"]*"|hash = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="|' "$PKG_FILE"

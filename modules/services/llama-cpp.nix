@@ -14,8 +14,7 @@
       keyDir = "/run/${keyUnit}";
       userName = config.modules.nixos.user.name;
 
-      # Glimmer 1.5's vision and tool-call fixes (#35153, #35283, #35590) came after v1.2.0:
-      # drop this for plain pkgsCuda.llama-cpp once nixpkgs has a later release
+      # For Glimmer 1.5's fixes (#35153, #35283, #35590), after v1.2.0: drop once nixpkgs has them
       llamaCpp = pkgs.pkgsCuda.llama-cpp.override {
         nodejs_latest = pkgs.nodejs; # Cached, unlike the latest; it only bundles the web UI
       };
@@ -102,8 +101,7 @@
           );
           default = {
             "muse-glimmer-1.5-30b" = {
-              # GSQ-RCO: 99.7% of BF16 on ISTA's 3 benchmarks. IQ3_S scores no better, and with
-              # vision and 128K of context spills layers to the CPU, halving the speed
+              # 99.7% of BF16 on ISTA's 3 benchmarks. IQ3_S is no better and spills layers to the CPU
               repo = "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF";
               quant = "IQ3_XXS";
               displayName = "Muse Glimmer 1.5 30B";
@@ -191,8 +189,7 @@
         services.llama-cpp = {
           enable = true;
           inherit package;
-          # Router mode (no model on the command line): the model loads on the first request
-          # naming it, not at boot, so the GPU stays free until then. Its flags pass on to it
+          # Router mode: the model loads on the first request naming it, not at boot
           settings = {
             inherit (cfg) port;
             models-preset = pkgs.writeText "llama-cpp-models.ini" (
@@ -215,14 +212,11 @@
             # Both don't fit in VRAM: loading one unloads the other
             models-max = 1;
             ctx-size = cfg.ctxSize;
-            # Not the auto 4: each slot holds its own sliding-window cache in VRAM; 2 lets Zed title
-            # a thread while its agent runs
+            # Each slot holds its own cache in VRAM; 2 lets Zed title a thread while its agent runs
             parallel = 2;
-            # One pool shared by both: an explicit --parallel splits ctx-size per slot, so requests
-            # past half of it got a 400 before Zed (told the full max_tokens) compacted
+            # An explicit --parallel splits ctx-size per slot: requests past half of it got a 400
             kv-unified = true;
-            # Glimmer's DFlash 2 draft doesn't fit beside vision and 128K of context, and crashes
-            # on CUDA (llama.cpp#35476)
+            # Glimmer's DFlash 2 draft doesn't fit in VRAM, and crashes on CUDA (llama.cpp#35476)
             spec-type = "none";
             # Not the default 1024 MiB spare, which leaves a layer or two on the CPU
             fit-target = 512;
@@ -236,8 +230,7 @@
           // cfg.settings;
         };
 
-        # A random key per boot, never in the store: only its user, Open WebUI and Zed can
-        # call the API, not other local users or a web page reaching 127.0.0.1
+        # A random key per boot: keeps out other local users and web pages reaching 127.0.0.1
         systemd.services.${keyUnit} = {
           description = "Generate the llama.cpp API key";
           before = [ "llama-cpp.service" ];

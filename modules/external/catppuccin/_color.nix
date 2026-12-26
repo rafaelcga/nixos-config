@@ -1,5 +1,4 @@
-# Colour math for a palette that stays readable: WCAG 2 relative luminance and
-# contrast, on `{ r, g, b }` attrsets of 0-255 integers
+# WCAG 2 luminance and contrast, on `{ r, g, b }` attrsets of 0-255 integers
 lib: rec {
   channels = [
     "r"
@@ -44,8 +43,7 @@ lib: rec {
   # 0, 0.05, ..., 1
   steps = map (i: i / 20.0) (lib.range 0 20);
 
-  # `c` moved the least towards `to` that has `min` contrast against each of
-  # `against`: `to` itself if nothing short of it does
+  # `c` moved the least towards `to` that has `min` contrast against each of `against`, else `to`
   towards =
     to: min: against: c:
     lib.findFirst (x: lib.all (b: contrast x b >= min) against) to (map (mix c to) steps);

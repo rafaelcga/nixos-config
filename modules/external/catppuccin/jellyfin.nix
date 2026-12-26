@@ -11,9 +11,8 @@
       inherit (config.modules.nixos.catppuccin) palette;
       themes = "${pkgs.local.catppuccin-jellyfin}/share/catppuccin-jellyfin";
 
-      # Jellyfin's logo (jellyfin-ux@69a2b7b branding/SVG) rendered over the stock images and icons,
-      # under their stock names; gradient: the accent and the accent whose
-      # OKLCH hue is nearest the stock step (#aa5cc3 → #00a4dc: 86°), either way (mauve → sapphire)
+      # Jellyfin's logo (jellyfin-ux@69a2b7b branding/SVG) over the stock images, under their names.
+      # Gradient: the accent, and the one nearest to the stock hue step (#aa5cc3 → #00a4dc: 86°)
       jellyfinWeb =
         let
           accents = lib.filter (c: c.accent) (lib.attrValues palette.colors);
@@ -99,8 +98,7 @@
         }
       '';
 
-      # The port's stylesheets (what jellyfin.catppuccin.com serves) inlined, XML-escaped,
-      # as the custom CSS
+      # The port's stylesheets (what jellyfin.catppuccin.com serves) inlined and XML-escaped
       branding = pkgs.runCommand "jellyfin-branding.xml" { } ''
         {
           echo '<?xml version="1.0" encoding="utf-8"?>'
@@ -117,8 +115,8 @@
     in
     {
       config = lib.mkIf config.modules.nixos.containers.services.jellyfin.enable {
-        # Recolored under the stock hashed names, which Jellyfin serves with no Cache-Control and a
-        # 1970 Last-Modified: browsers would keep the old logo for years instead of checking its ETag
+        # Same names as the stock logos, served with no Cache-Control and a 1970 Last-Modified:
+        # browsers would keep the old ones for years
         modules.nixos.caddy.virtualHosts.jellyfin.extraConfig =
           lib.mkIf config.modules.nixos.caddy.enable ''
             @logo path_regexp (?i)^/web/(favicons/)?(icon-transparent|banner-(light|dark)|notificationicon|touchicon[0-9]*|favicon)(\.[0-9a-f]+)?\.(png|ico)$

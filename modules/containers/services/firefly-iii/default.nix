@@ -143,8 +143,7 @@
                 ];
               };
 
-              # Imports bank data through Enable Banking. It has no login of its own:
-              # anyone reaching it can write to Firefly III with the stored token
+              # No login of its own: anyone reaching it can write to Firefly III with the stored token
               services.firefly-iii-data-importer = {
                 enable = true;
                 enableNginx = true;
@@ -196,8 +195,7 @@
                 mode = "2770";
               };
 
-              # Imports every config in `autoImportDir`; fails on import errors and Enable Banking
-              # authorizations close to expiry. Started daily by the host, which notifies
+              # Fails on import errors and authorizations close to expiry; the host starts it
               systemd.services.${autoImportUnit} = {
                 description = "Scheduled Firefly III bank imports";
                 wants = [ "network-online.target" ];
@@ -238,9 +236,8 @@
             # Host side of the container's `autoImportDir`
             runtimeEnv.IMPORT_DIR = "${config.modules.nixos.containers.dataDir}/firefly-iii/auto-import";
             text = ''
-              # Installs a Data Importer config downloaded after an Enable Banking import, e.g. to
-              # renew the bank authorization. Replaces the config for the same Firefly III accounts.
-              # Usage: firefly-iii-install-config CONFIG.json
+              # Installs a Data Importer config, replacing the one for the same accounts, e.g. to
+              # renew the bank authorization. Usage: firefly-iii-install-config CONFIG.json
 
               if [[ $# -ne 1 || ! -f $1 ]]; then
                 echo "Usage: firefly-iii-install-config CONFIG.json" >&2
@@ -277,8 +274,7 @@
               done
               target="''${target:-$IMPORT_DIR/account-$(jq -r 'join("-")' <<<"$accounts").json}"
 
-              # Daily runs only need recent days: the whole history costs bank requests, which
-              # PSD2 limits to ~4 a day without the user present
+              # Only recent days: PSD2 limits bank requests to ~4 a day without the user present
               tmp="$(mktemp "$IMPORT_DIR/.install.XXXXXX")"
               trap 'rm -f "$tmp"' EXIT
               jq 'if .date_range == "all" then .date_range = "partial" else . end
@@ -307,8 +303,7 @@
           })
         ];
 
-        # Triggered from the host: `notify.onFailure` only covers host units, so a crash
-        # inside the container, or ntfy unreachable from it, would otherwise go unnoticed
+        # From the host: `notify.onFailure` misses failures inside the container
         modules.nixos.notify.onFailure = [ autoImportUnit ];
 
         systemd.services.${autoImportUnit} = {
@@ -319,8 +314,7 @@
           serviceConfig.Type = "oneshot";
           script = ''
             run() { ${lib.getExe pkgs.nixos-container} run firefly-iii -- "$@"; }
-            # A catch-up run right after (re)starting the container would race its boot,
-            # e.g. DNS not resolving yet. Non-zero when "degraded": irrelevant here
+            # The container may still be booting. Non-zero when "degraded": irrelevant here
             run systemctl is-system-running --wait >/dev/null || true
             # Retries ride out network blips lasting a few minutes; only the last one notifies
             attempts=3

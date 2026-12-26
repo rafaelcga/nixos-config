@@ -4,8 +4,7 @@
   fetchFromGitHub,
 }:
 
-# Trilium's client stylesheets at a release, for themes generated from them:
-# $out/share/trilium-stylesheets/theme-next-{dark,light}.css, ...
+# For themes generated from them: $out/share/trilium-stylesheets/theme-next-{dark,light}.css, ...
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "trilium-stylesheets";
   version = "0.108.1";

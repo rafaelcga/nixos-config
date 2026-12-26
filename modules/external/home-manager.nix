@@ -5,7 +5,6 @@
   ...
 }:
 let
-  # Every home-manager module
   homeModules = lib.attrValues config.flake.modules.homeManager;
 in
 {

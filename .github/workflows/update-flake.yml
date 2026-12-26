@@ -5,8 +5,7 @@ on:
     - cron: "0 10 * * *"
   workflow_dispatch:
 
-# Writes (push, PR, labels) use the GH_TOKEN PAT so the PR triggers build-flake.yml;
-# the default token only reads
+# Writes use the GH_TOKEN PAT, so the PR triggers build-flake.yml
 permissions:
   contents: read
 

@@ -8,8 +8,7 @@
   accent ? "mauve",
 }:
 
-# Userstyles compiled to plain CSS, for apps that take a custom stylesheet:
-# $out/share/catppuccin-userstyles/<style>.css
+# Compiled to plain CSS: $out/share/catppuccin-userstyles/<style>.css
 stdenvNoCC.mkDerivation {
   pname = "catppuccin-userstyles";
   version = "all-userstyles-export-unstable-2026-12-11";

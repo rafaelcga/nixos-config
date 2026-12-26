@@ -4,7 +4,6 @@
   fetchFromGitHub,
 }:
 
-# theme.park stylesheets (the WebUI route of some Catppuccin ports, e.g. qBittorrent):
 # $out/share/theme-park/css, laid out as served from theme-park.dev
 stdenvNoCC.mkDerivation {
   pname = "theme-park";

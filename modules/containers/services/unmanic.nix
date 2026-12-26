@@ -33,8 +33,7 @@ in
         };
       }
       (lib.mkIf cfg.enable {
-        # Transcodes yield the CPU to the other containers (default weight: 100).
-        # No IOWeight: NVMe's `none` I/O scheduler ignores it
+        # Yields the CPU to the others (default: 100). No IOWeight: NVMe's `none` scheduler ignores it
         systemd.services.${cfg.serviceName}.serviceConfig.CPUWeight = 20;
 
         containers.unmanic = {

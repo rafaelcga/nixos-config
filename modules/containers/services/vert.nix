@@ -1,6 +1,5 @@
-# vert: a self-hosted file converter (https://github.com/VERT-sh/VERT): its frontend,
-# which proxies /api to vertd, and vertd, which converts videos on the GPU (VA-API).
-# LAN-only: HTTPS through a local Caddy vhost, or plain HTTP on its host port
+# https://github.com/VERT-sh/VERT: a frontend, and vertd, which converts videos on the GPU.
+# LAN-only: a local Caddy vhost, or plain HTTP on its host port
 {
   flake.modules.nixos.containers =
     {
@@ -40,8 +39,7 @@
             enableBackup = false;
             caddy.vert = {
               isLocal = true;
-              # Caddy's default, loosened only where it breaks: SvelteKit's inline bootstrap
-              # and Svelte's inline styles, wasm-vips' eval, wasm workers and previews from blob:
+              # Loosened for SvelteKit's inline code and styles, wasm-vips' eval, blob: workers
               extraConfig = ''
                 header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; child-src 'self'; frame-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; upgrade-insecure-requests; block-all-mixed-content;"
               '';
@@ -72,8 +70,7 @@
             # TLS is the host Caddy's
             globalConfig = "auto_https off";
             virtualHosts.":${toString cfg.containerPort}".extraConfig = ''
-              # Isolated on first load (SharedArrayBuffer for the multithreaded wasm engines),
-              # rather than after its service worker adds these and reloads
+              # SharedArrayBuffer for multithreaded wasm, without its service worker's reload
               header Cross-Origin-Opener-Policy same-origin
               header Cross-Origin-Embedder-Policy credentialless
 

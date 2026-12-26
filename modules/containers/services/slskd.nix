@@ -73,8 +73,7 @@
                 inherit (user) user group;
                 environmentFile = envFile;
 
-                # Listens on the VPN's forwarded port, once it has one (else `listen_port`). The
-                # command line overrides slskd.yml, unlike the environment
+                # Listens on the VPN's forwarded port; the environment can't override slskd.yml
                 package = pkgs.writeShellScriptBin "slskd" ''
                   args=()
                   if [[ -r ${cfg.forwardedPort.file} ]]; then
@@ -85,8 +84,8 @@
 
                 settings = {
                   web.port = cfg.containerPort;
-                  # `directories` left to the defaults, `downloads` and `incomplete` in `appDir`:
-                  # set, they'd become ReadWritePaths, which fail the unit if missing
+                  # `downloads` and `incomplete` left to their defaults: set, they'd become
+                  # ReadWritePaths, which fail the unit if missing
                   shares.directories = [ musicDir ];
                 };
               };

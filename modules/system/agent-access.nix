@@ -1,5 +1,4 @@
-# agent-access: a key-only `agent` user that coding agents on other hosts log in as,
-# to check services and logs. No sudo: it isn't in wheel (`sudo-rs.execWheelOnly`)
+# For coding agents on other hosts to check services and logs. No sudo: it isn't in wheel
 {
   flake.modules.nixos.agent-access =
     { config, lib, ... }:
@@ -49,8 +48,7 @@
           description = "Coding agents (read-only)";
           # Locked: the key is the only way in, and there's nothing to authenticate with
           hashedPassword = "!";
-          # The whole journal, including OCI containers' (journald driver) and nspawn
-          # containers' own (group-readable in their root)
+          # The whole journal, including the containers'
           extraGroups = [ "systemd-journal" ];
           # LAN and home VPN only; `restrict`: no forwarding, agent, X11 or PTY
           openssh.authorizedKeys.keys = map (

@@ -21,8 +21,7 @@
           icon_theme = ''"${config.home-manager.users.${userName}.gtk.iconTheme.name}"'';
         };
 
-        # KDE/Kirigami apps (e.g. EasyEffects) take colours from KColorScheme, which
-        # outside Plasma falls back to Breeze unless [UiSettings] names a scheme
+        # Outside Plasma, KDE apps fall back to Breeze unless [UiSettings] names a scheme
         environment = {
           systemPackages = [ pkgs.catppuccin-kde ];
           etc."xdg/kdeglobals".source = pkgs.runCommand "kdeglobals-${colorScheme}" { } ''
@@ -49,8 +48,7 @@
               qt6ctSettings.Appearance.icon_theme = iconTheme;
             };
 
-            # COSMIC builds its theme from the builder only on import, so import it
-            # (again) whenever the active theme isn't this one
+            # COSMIC builds its theme from the builder only on import
             home.activation.catppuccinCosmic = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
               current=$(cat "$(ls -d ${cosmicDir}/com.system76.CosmicTheme.${mode}/v* 2>/dev/null | sort -V | tail -1)/name" 2>/dev/null || true)
               expected=$(grep -m1 -o 'name: "[^"]*"' "${theme}" | cut -d' ' -f2)

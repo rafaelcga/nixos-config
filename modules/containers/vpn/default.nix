@@ -31,8 +31,7 @@
         let
           placeholder = key: config.sops.placeholder."${vpn.secretsPrefix}/${key}";
 
-          # wg-quick tunnels all but routes more specific than the default (the
-          # bridge): look up the LAN and home VPN explicitly. Kill switch: on the host
+          # wg-quick only spares routes more specific than the default: look up the LANs explicitly
           mkLookupRules =
             action:
             lib.concatMapStringsSep "\n" (
@@ -60,7 +59,6 @@
     {
       # Top-level keys stay static: `vpns` is defined here too
       modules.nixos.containers = {
-        # Masks traffic
         vpns.mask.uid = 5;
 
         services = lib.mapAttrs' (
@@ -104,8 +102,8 @@
             }
           ) vpn.users
         ) enabledVpns)
-        # A handshake sent before the host's masquerade applies is tracked un-NATed, and
-        # WireGuard's retries keep that entry alive: the tunnel never comes up
+        # A handshake sent before the host's masquerade applies is tracked un-NATed, and WireGuard's
+        # retries keep that entry alive: the tunnel never comes up
         (lib.mapAttrs' (
           _: vpn:
           lib.nameValuePair (vpnContainer vpn).serviceName {

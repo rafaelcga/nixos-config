@@ -29,8 +29,7 @@
         };
       };
 
-      # Bundle path -> content: built from settings values, not store paths, so that
-      # only changes to what is provisioned change the fingerprint
+      # Setting values, not store paths: only changes to what's provisioned change the fingerprint
       files = {
         "zed/settings.json" = builtins.toJSON (
           zed.userSettings // { auto_install_extensions = lib.genAttrs zed.extensions (_: true); }
@@ -44,8 +43,7 @@
         "zed/themes/catppuccin.json" = builtins.readFile zedTheme;
       }
       // lib.mapAttrs' (name: css: lib.nameValuePair "firefox/chrome/${name}.css" css) firefoxStyles
-      # user.js, read before policies apply. No skeleton UI: Windows' pre-start placeholder
-      # flashes stock colours
+      # Read before policies apply. No skeleton UI: it flashes stock colours
       // lib.optionalAttrs (firefoxStyles != { }) {
         "firefox/user.js" = lib.concatLines (
           lib.mapAttrsToList (name: value: "user_pref(${builtins.toJSON name}, ${builtins.toJSON value});") (
@@ -59,8 +57,7 @@
       flavorData = (lib.importJSON "${sources.palette}/palette.json").${flavor};
       palette = lib.mapAttrs (_: color: color.hex) flavorData.colors;
 
-      # Windows Terminal fragment: the scheme (Catppuccin's terminal colours), set on the
-      # built-in profiles. A `colorScheme` in settings.json still wins
+      # Windows Terminal fragment; a `colorScheme` in settings.json still wins
       schemeName = "Catppuccin ${flavorData.name}";
       terminalFragment = {
         schemes = [
@@ -104,8 +101,7 @@
             ];
       };
 
-      # The flavor's light/dark mode and accent. The shades Windows puts text on (Light 2 in
-      # dark mode, Dark 1 in light) are the accent itself
+      # Windows puts text on Light 2 (dark mode) or Dark 1 (light mode): those are the accent itself
       windowsColors =
         let
           accentHex = palette.${accent};
@@ -178,8 +174,7 @@
 
             install -Dm644 ${telegramTheme} "bundle/telegram/${telegramTheme.name}"
             ${lib.optionalString fonts.enable ''
-              # Static TrueType files where there are some, OpenType otherwise: no variable
-              # fonts, which Windows apps list unevenly
+              # Static TrueType if possible: Windows apps list variable fonts unevenly
               dir=${fonts.sansSerif.package}/share/fonts/truetype
               [[ -d "$dir" ]] || dir=${fonts.sansSerif.package}/share/fonts/opentype
               mkdir -p bundle/fonts
