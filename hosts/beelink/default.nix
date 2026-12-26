@@ -86,11 +86,12 @@
         enable = true;
         hostPort = 8012;
       };
-      firefly-iii = {
+      sure = {
         enable = true;
         hostPort = 8013;
-        hostPorts.firefly-iii-importer = 8014;
       };
+      sure-worker.enable = true;
+      sure-db.enable = true;
       ntfy = {
         enable = true;
         hostPort = 8015;

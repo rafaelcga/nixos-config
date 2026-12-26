@@ -1,3 +1,0 @@
-# Sibling module: first-party wherever ruff runs from
-[lint.isort]
-known-first-party = ["classify"]

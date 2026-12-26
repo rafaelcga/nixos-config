@@ -74,8 +74,7 @@
         ];
         Apps = [
           "trilium"
-          "firefly-iii"
-          "firefly-iii-importer"
+          "sure"
           "vert"
         ];
       };

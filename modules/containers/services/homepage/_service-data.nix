@@ -130,16 +130,9 @@ lib.mapAttrs mkServiceData {
     description = "Personal knowledge base through notes";
   };
 
-  firefly-iii = {
-    displayName = "Firefly III";
+  sure = {
+    icon = "sh-sure-finance";
     description = "Personal finance manager";
-  };
-
-  firefly-iii-importer = {
-    displayName = "Firefly III Importer";
-    icon = "firefly-iii";
-    description = "Bank imports into Firefly III";
-    container = "firefly-iii";
   };
 
   ntfy = {
