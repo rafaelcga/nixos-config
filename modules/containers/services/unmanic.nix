@@ -53,6 +53,7 @@ in
                 ui_port = cfg.containerPort;
                 enable_library_scanner = true;
                 run_full_scan_on_start = false; # Its disk load locks the *arrs' databases after boot
+                schedule_full_scan_minutes = 720; # The nightly backup restarts it, so a 24 h timer may never fire
                 cache_path = "${cfg.dataDir}/cache"; # Not /tmp, which may be in RAM
               };
             };
