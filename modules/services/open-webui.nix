@@ -61,6 +61,8 @@
             ENABLE_PERSISTENT_CONFIG = "False";
             # One user, on localhost only
             WEBUI_AUTH = "False";
+            # Default `*`: with no login, any website could call the API as admin
+            CORS_ALLOW_ORIGIN = "http://localhost:${toString cfg.port};http://127.0.0.1:${toString cfg.port}";
             # llama-server only; its default model preselected
             ENABLE_OLLAMA_API = "False";
             OPENAI_API_BASE_URL = "http://127.0.0.1:${toString llama.port}/v1";
