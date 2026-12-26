@@ -10,10 +10,6 @@
       cfg = config.modules.nixos.llama-cpp;
       inherit (lib) mkOption types;
 
-      keyUnit = "llama-cpp-api-key";
-      keyDir = "/run/${keyUnit}";
-      userName = config.modules.nixos.user.name;
-
       # For Glimmer 1.5's fixes (#35153, #35283, #35590), after v1.2.0: drop once nixpkgs has them
       llamaCpp = pkgs.pkgsCuda.llama-cpp.override {
         nodejs_latest = pkgs.nodejs; # Cached, unlike the latest; it only bundles the web UI
@@ -43,32 +39,6 @@
           type = types.port;
           default = 8012; # 8080 is taken by containers' defaults
           description = "Port llama-server listens on (localhost only)";
-        };
-
-        apiKey = {
-          unit = mkOption {
-            type = types.str;
-            default = "${keyUnit}.service";
-            readOnly = true;
-            internal = true;
-            description = "Unit generating the API key; clients order themselves after it";
-          };
-
-          file = mkOption {
-            type = types.str;
-            default = "${keyDir}/key";
-            readOnly = true;
-            internal = true;
-            description = "The API key, readable by the host's user only (e.g. for Zed)";
-          };
-
-          envFile = mkOption {
-            type = types.str;
-            default = "${keyDir}/openai.env";
-            readOnly = true;
-            internal = true;
-            description = "Root-only `OPENAI_API_KEY=<key>`, for services' `EnvironmentFile`";
-          };
         };
 
         # Model-specific defaults: swap them all when a new model drops
@@ -118,12 +88,6 @@
           description = "Models the router offers, by API ID; defining any replaces these";
         };
 
-        defaultModel = mkOption {
-          type = types.str;
-          default = "muse-glimmer-1.5-30b";
-          description = "Model ID preselected by clients";
-        };
-
         ctxSize = mkOption {
           type = types.ints.positive;
           default = 131072;
@@ -170,13 +134,6 @@
       };
 
       config = lib.mkIf cfg.enable {
-        assertions = [
-          {
-            assertion = cfg.models ? ${cfg.defaultModel};
-            message = "modules.nixos.llama-cpp.defaultModel must be one of modules.nixos.llama-cpp.models";
-          }
-        ];
-
         # Prebuilt CUDA packages (pkgsCuda), as cache.nixos.org has none
         nix.settings = {
           substituters = [ "https://cache.nixos-cuda.org" ];
@@ -222,44 +179,35 @@
             fit-target = 512;
             # Sleeps after 5 min idle, freeing VRAM for games (its CUDA context stays, ~250 MiB)
             sleep-idle-seconds = 300;
-            # %d: the credentials directory, expanded by systemd
-            api-key-file = "%d/api-key";
+            # No API key: only same-origin browser requests, else any website could call the API
+            cors-origins = "localhost";
           }
           // lib.optionalAttrs (!cfg.vision) { no-mmproj = true; }
           // cfg.sampling
           // cfg.settings;
         };
-
-        # A random key per boot: keeps out other local users and web pages reaching 127.0.0.1
-        systemd.services.${keyUnit} = {
-          description = "Generate the llama.cpp API key";
-          before = [ "llama-cpp.service" ];
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            RuntimeDirectory = keyUnit;
-            RuntimeDirectoryMode = "0711";
-            RuntimeDirectoryPreserve = true;
-            UMask = "0077";
-          };
-          # Kept if present: a restart mustn't break the clients' copies of it
-          script = ''
-            key=${lib.escapeShellArg cfg.apiKey.file}
-            if [[ ! -s $key ]]; then
-              ${lib.getExe pkgs.openssl} rand -hex 32 >"$key"
-            fi
-            chown ${lib.escapeShellArg userName} "$key"
-            printf 'OPENAI_API_KEY=%s\n' "$(<"$key")" >${lib.escapeShellArg cfg.apiKey.envFile}
-          '';
-        };
-
-        systemd.services.llama-cpp = {
-          requires = [ cfg.apiKey.unit ];
-          after = [ cfg.apiKey.unit ];
-          # Root reads the user's file; the DynamicUser server gets a private copy
-          serviceConfig.LoadCredential = [ "api-key:${cfg.apiKey.file}" ];
-        };
       };
     };
 
+  # Its built-in web UI, as a Firefox web app (modules/apps/firefox/web-apps.nix)
+  flake.modules.homeManager.llama-cpp =
+    {
+      lib,
+      osConfig,
+      pkgs,
+      ...
+    }:
+    let
+      cfg = osConfig.modules.nixos.llama-cpp;
+    in
+    lib.mkIf cfg.enable {
+      modules.home-manager.firefox.webApps.llama-cpp = {
+        name = "Llama Chat";
+        url = "http://127.0.0.1:${toString cfg.port}/";
+        # Its own favicon, in white: the black original vanishes on dark launchers
+        icon = pkgs.runCommand "llama-cpp-icon.svg" { } ''
+          sed 's/#111111/#ffffff/g' ${osConfig.services.llama-cpp.package.src}/ui/lib/ui/static/favicon.svg >$out
+        '';
+      };
+    };
 }
