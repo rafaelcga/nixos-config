@@ -93,6 +93,10 @@ let
       version = "3.22.0";
       hash = "sha256-SXL1KRBKIgu4Y31ZWqTJdir75/enfYLcWMFhXXDFgj4=";
       build-system = [ flit-core ];
+      # Builds with flit-core 4 too, which nixpkgs moved to
+      postPatch = ''
+        substituteInPlace pyproject.toml --replace-fail 'flit_core<4' 'flit_core'
+      '';
       dependencies = [ packaging ];
     };
 
