@@ -386,6 +386,17 @@
         };
       }
       (lib.mkIf cfg.enable {
+        virtualisation.oci-containers.containers.${cfg.name} = {
+          volumes = [ "${./trust-tidal.py}:/app/wsgi_trust_tidal.py:ro" ];
+          # The image's command, with that entrypoint
+          cmd = [
+            "gunicorn"
+            "-c"
+            "gunicorn.conf.py"
+            "wsgi_trust_tidal:application"
+          ];
+        };
+
         # Before the container starts: SoulSync overwrites them from memory while running
         systemd.services.${cfg.serviceName}.preStart = lib.mkAfter (lib.getExe applySettings);
 
