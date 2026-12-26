@@ -37,8 +37,7 @@
         '';
       };
 
-      # Instance: the failed unit (`notify-failure@%n.service`). Crash loops would flood
-      # the phone, so each unit notifies at most once per `cfg.muteFor`
+      # Instance: the failed unit. Muted for `cfg.muteFor`, as crash loops would flood the phone
       notifyFailure = pkgs.writeShellApplication {
         name = "notify-failure";
         runtimeInputs = [
@@ -75,6 +74,14 @@
           type = lib.types.str;
           default = config.networking.hostName;
           description = "Default ntfy topic";
+        };
+
+        package = lib.mkOption {
+          type = lib.types.package;
+          default = publish;
+          readOnly = true;
+          internal = true;
+          description = "The `ntfy-publish` command";
         };
 
         url = lib.mkOption {
