@@ -169,6 +169,12 @@ in
           }
         ) cfg.ociNetworks;
 
+        # The defaults (10% of the disk, up to 4G) add up: each container keeps a journal too
+        services.journald.settings.Journal.SystemMaxUse = "1G";
+        modules.nixos.containers.nspawnModules = [
+          { services.journald.settings.Journal.SystemMaxUse = "200M"; }
+        ];
+
         boot.enableContainers = true;
         virtualisation = {
           containers.enable = true;
@@ -355,6 +361,19 @@ in
                 };
               })
 
+              # nspawn only: OCI containers run in a scope of their own (see `--memory`)
+              (lib.mapAttrs' (
+                _: containerConfig:
+                lib.nameValuePair containerConfig.serviceName {
+                  serviceConfig = {
+                    # Slows it down and reclaims before the OOM killer steps in
+                    MemoryHigh = "${toString (containerConfig.memoryLimit * 1024 * 9 / 10)}M";
+                    MemoryMax = "${toString containerConfig.memoryLimit}G";
+                    MemorySwapMax = "${toString containerConfig.memoryLimit}G";
+                  };
+                }
+              ) (lib.filterAttrs (_: containerConfig: containerConfig.memoryLimit != null) nspawnContainers))
+
               # `podman run --rm` can remove the container before upstream's preStop runs,
               # whose `podman stop` then exits 125 and fails (and alerts) every stop
               (lib.mapAttrs' (
@@ -539,6 +558,10 @@ in
                 ++ lib.optional ipv6 "--ip6=${containerConfig.address6}"
                 ++ mkIdMap "uidmap" cfg.user.uid containerConfig
                 ++ mkIdMap "gidmap" config.users.groups.${cfg.user.group}.gid containerConfig
+                # Swap defaults to as much again
+                ++ lib.optional (
+                  containerConfig.memoryLimit != null
+                ) "--memory=${toString containerConfig.memoryLimit}g"
                 ++ lib.optional (ociHostId != 0) "--user=${toString ociHostId}:${toString ociHostId}"
                 ++ containerConfig.extraOptions;
 

@@ -51,6 +51,7 @@
           vertd = {
             uid = 21;
             containerPort = 24153;
+            memoryLimit = 4;
             # Stateless: input and output are transient, wiped at start
             enableBackup = false;
             gpuPassthrough = lib.mkDefault true;

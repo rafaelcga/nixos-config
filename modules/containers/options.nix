@@ -406,6 +406,16 @@
               '';
             };
 
+            memoryLimit = lib.mkOption {
+              type = lib.types.nullOr lib.types.ints.positive;
+              default = null;
+              example = 4;
+              description = ''
+                Most memory the container can use, in GiB, page cache included (and as much
+                swap): a leak then can't starve the others
+              '';
+            };
+
             vpn = lib.mkOption {
               type = lib.types.nullOr (lib.types.enum (lib.attrNames cfg.vpns));
               default = null;

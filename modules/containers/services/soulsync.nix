@@ -320,6 +320,7 @@
           engine = "oci";
           image = "docker.io/boulderbadgedad/soulsync:latest";
           containerPort = 8008;
+          memoryLimit = 4;
           # Its other folders are mounted inside it, so all of it is backed up
           dataDir = "/app/data";
           excludeFromBackup = [

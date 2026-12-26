@@ -19,6 +19,7 @@ in
         modules.nixos.containers.services.unmanic = {
           uid = 8;
           containerPort = 8888;
+          memoryLimit = 6;
           dataDir = "/var/lib/unmanic";
           gpuPassthrough = lib.mkDefault true;
           userMounts."/media" = {
