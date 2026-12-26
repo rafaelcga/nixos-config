@@ -52,7 +52,7 @@ in
               settings = {
                 ui_port = cfg.containerPort;
                 enable_library_scanner = true;
-                run_full_scan_on_start = true;
+                run_full_scan_on_start = false; # Its disk load locks the *arrs' databases after boot
                 cache_path = "${cfg.dataDir}/cache"; # Not /tmp, which may be in RAM
               };
             };
