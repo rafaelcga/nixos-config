@@ -57,10 +57,9 @@
     uv.enable = true;
     # Services
     llama-cpp = {
-      enable = true; # Local LLM for Zed
+      enable = true; # Local LLM for Zed, with a chat UI on http://127.0.0.1:8012
       vision = true; # Needed for images in Zed agent panels
     };
-    open-webui.enable = true; # Chat UI for llama-cpp, on http://127.0.0.1:8013
   };
 
   # Native NixOS modules and stand-alone configurations

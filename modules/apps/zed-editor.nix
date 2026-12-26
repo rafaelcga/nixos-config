@@ -270,21 +270,7 @@
         programs.zed-editor = {
           inherit userSettings;
           enable = true;
-          # FHS for dynamic libraries. llama-server's key is set at launch: it changes every boot
-          # and must stay out of the store
-          package =
-            if llama-cpp.enable then
-              pkgs.symlinkJoin {
-                inherit (pkgs.zed-editor-fhs) name meta;
-                paths = [ pkgs.zed-editor-fhs ];
-                nativeBuildInputs = [ pkgs.makeWrapper ];
-                postBuild = ''
-                  wrapProgram $out/bin/zeditor \
-                    --run 'if [[ -r ${llama-cpp.apiKey.file} ]]; then export LLAMACPP_API_KEY="$(<${llama-cpp.apiKey.file})"; fi'
-                '';
-              }
-            else
-              pkgs.zed-editor-fhs;
+          package = pkgs.zed-editor-fhs; # FHS for dynamic libraries
 
           extraPackages = with pkgs; [
             ty
