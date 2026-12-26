@@ -389,6 +389,18 @@
               };
             };
           }
+          # Clients resolving the domain to this host skip the router's port forward
+          (lib.mkIf (cfg.externalPort != 443) {
+            networking.nftables.tables.caddy-external-port = {
+              family = "inet";
+              content = ''
+                chain prerouting {
+                  type nat hook prerouting priority dstnat; policy accept;
+                  fib daddr type local tcp dport ${toString cfg.externalPort} redirect to :443
+                }
+              '';
+            };
+          })
           (lib.mkIf crowdsec.enable {
             modules.nixos.crowdsec.bouncers.caddy.enable = true;
 

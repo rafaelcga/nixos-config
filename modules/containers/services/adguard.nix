@@ -8,6 +8,8 @@
     let
       userName = config.modules.nixos.user.name;
       cfg = config.modules.nixos.containers.services.adguard;
+      inherit (config.modules.nixos) caddy;
+      inherit (config.modules.nixos.networking) staticIp;
       # IPv4 only: the LAN gets RA prefixes but no IPv6 default route, so v6 ones time out
       bootstrapDns = [
         "9.9.9.9"
@@ -35,6 +37,12 @@
       # Replaced at service start with the bcrypt hash from sops
       passwordSecret = config.sops.secrets."passwords/services_bcrypt".path;
       passwordPlaceholder = "@ADGUARD_PASSWORD_HASH@";
+
+      # Caddy's domain resolves to this host: no detour through the router's hairpin NAT, and
+      # Caddy sees the clients' own addresses
+      rewriteDomain = caddy.enable && staticIp != null;
+      domainSecret = config.sops.secrets."web_domain".path;
+      domainPlaceholder = "@WEB_DOMAIN@";
     in
     lib.mkMerge [
       {
@@ -45,9 +53,17 @@
           # Stopping it would take down DNS for the whole network during backups
           stopDuringBackup = false;
           sharedUserServices = [ "adguardhome" ];
-          secrets."passwords/services_bcrypt" = {
-            owner = "container";
-            mount = true;
+          secrets = {
+            "passwords/services_bcrypt" = {
+              owner = "container";
+              mount = true;
+            };
+          }
+          // lib.optionalAttrs rewriteDomain {
+            "web_domain" = {
+              owner = "container";
+              mount = true;
+            };
           };
         };
       }
@@ -89,14 +105,19 @@
               # filter (~@privileged); write and rename instead
               preStart = lib.mkAfter ''
                 config_file="$STATE_DIRECTORY/AdGuardHome.yaml"
-                if hash="$(< "${passwordSecret}")" && [ -n "$hash" ] \
-                  && sed "s|${passwordPlaceholder}|$hash|" "$config_file" > "$config_file.tmp" \
-                  && mv "$config_file.tmp" "$config_file"; then
-                  :
-                else
-                  rm -f "$config_file.tmp"
-                  echo "WARNING: could not set the web UI password from ${passwordSecret}" >&2
-                fi
+                fill_in() {
+                  local value
+                  if value="$(< "$2")" && [ -n "$value" ] \
+                    && sed "s|$1|$value|" "$config_file" > "$config_file.tmp" \
+                    && mv "$config_file.tmp" "$config_file"; then
+                    :
+                  else
+                    rm -f "$config_file.tmp"
+                    echo "WARNING: could not fill in $1 from $2" >&2
+                  fi
+                }
+                fill_in "${passwordPlaceholder}" "${passwordSecret}"
+                ${lib.optionalString rewriteDomain ''fill_in "${domainPlaceholder}" "${domainSecret}"''}
               '';
             };
 
@@ -139,7 +160,15 @@
                   enable_dnssec = true;
                   blocking_mode = "default";
                 };
-                filtering.filters_update_interval = 12;
+                filtering = {
+                  filters_update_interval = 12;
+                  rewrites_enabled = true;
+                  rewrites = lib.optional rewriteDomain {
+                    domain = "*.${domainPlaceholder}";
+                    answer = staticIp;
+                    enabled = true;
+                  };
+                };
                 filters = [
                   {
                     enabled = true;

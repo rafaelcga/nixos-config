@@ -126,6 +126,16 @@
             "net.ipv4.tcp_slow_start_after_idle" = 0;
           };
         }
+        # AdGuard answers our (signed) domain with a LAN address, unsigned: don't validate it.
+        # A sops template, as the domain is a secret
+        (lib.mkIf (config.services.resolved.settings.Resolve.DNSSEC != false) {
+          sops.templates."dnssec-trust-anchors/web_domain.negative" = {
+            content = config.sops.placeholder."web_domain";
+            path = "/etc/dnssec-trust-anchors.d/web_domain.negative";
+            owner = "systemd-resolve";
+            restartUnits = [ "systemd-resolved.service" ];
+          };
+        })
         (lib.mkIf (cfg.staticIp != null) {
           # networkd only: both managing it left NetworkManager holding stale IPv6
           # addresses and routes, duplicating networkd's
