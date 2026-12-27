@@ -35,7 +35,7 @@
 
         nix = {
           settings = {
-            # Default (64 MiB) fills up on large cache downloads, stalling them
+            # The default (1 MiB) fills up on large cache downloads, stalling them
             download-buffer-size = 256 * 1024 * 1024;
 
             experimental-features = [
@@ -72,10 +72,13 @@
           };
         };
 
+        # Builds yield the CPU to everything else. Not `daemonCPUSchedPolicy`: scx_lavd ignores `batch`
+        systemd.services.nix-daemon.serviceConfig.Nice = 10;
+
         programs.nh = {
           enable = true;
           clean = {
-            enable = true; # nh clean as a service
+            enable = true;
             extraArgs = "--keep-since 4d --keep 3";
           };
         };
