@@ -13,7 +13,7 @@
       options.modules.nixos.boot = {
         configurationLimit = lib.mkOption {
           type = lib.types.int;
-          # Bounds ESP use: a kernel and initrd pair is ~45 MiB on fractal
+          # Bounds ESP use: a kernel and initrd pair is ~60 MiB, or ~115 with NVIDIA's firmware
           default = 10;
           description = "Maximum number of latest generations in the boot menu.";
         };
