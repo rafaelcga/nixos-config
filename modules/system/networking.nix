@@ -122,14 +122,8 @@
 
             wireless.iwd = {
               enable = true;
-              settings = {
-                Network = {
-                  EnableIPv6 = true;
-                };
-                Settings = {
-                  AutoConnect = true;
-                };
-              };
+              # Every driver: power saving adds latency
+              settings.DriverQuirks.PowerSaveDisable = "?*";
             };
           };
 
