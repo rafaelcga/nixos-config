@@ -8,6 +8,7 @@
     }:
     let
       cfg = config.modules.nixos.containers.services.navidrome;
+      localLib = config.lib.local;
       inherit (config.modules.nixos.containers) user mediaDir bridge;
 
       musicDir = "/media/Music";
@@ -57,36 +58,16 @@
               NAVIDROME_DB = "${cfg.dataDir}/navidrome.db";
               PORT = toString cfg.containerPorts.share-links;
             };
-            serviceConfig = {
+            serviceConfig = localLib.hardening // {
               ExecStart = "${python.interpreter} ${./share-links.py}";
               # Navidrome's user: SQLite readers of a WAL database write its -shm file
               User = user.name;
               Group = user.group;
               Restart = "on-failure";
               RestartSec = 5;
-
-              CapabilityBoundingSet = [ "" ];
-              NoNewPrivileges = true;
-              ProtectSystem = "strict";
               ReadWritePaths = [ cfg.dataDir ];
-              ProtectHome = true;
               PrivateTmp = true;
               PrivateDevices = true;
-              ProtectClock = true;
-              ProtectHostname = true;
-              LockPersonality = true;
-              RestrictRealtime = true;
-              RestrictSUIDSGID = true;
-              RestrictAddressFamilies = [
-                "AF_UNIX"
-                "AF_INET"
-                "AF_INET6"
-              ];
-              SystemCallArchitectures = "native";
-              SystemCallFilter = [
-                "@system-service"
-                "~@privileged"
-              ];
             };
           };
 

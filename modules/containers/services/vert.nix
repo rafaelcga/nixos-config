@@ -12,6 +12,7 @@
       cfg_containers = config.modules.nixos.containers.services;
       cfg = cfg_containers.vert;
       vertd = cfg_containers.vertd;
+      localLib = config.lib.local;
       inherit (config.modules.nixos.containers) user;
 
       # vertd on the page's own origin: works over the Caddy vhost and the host port alike
@@ -103,7 +104,7 @@
                 VERTD_FORCE_GPU = lib.mkIf (vertd.gpuPassthrough && vaapiVendor != null) vaapiVendor;
                 LIBVA_DRIVER_NAME = config.environment.sessionVariables.LIBVA_DRIVER_NAME or null;
               };
-              serviceConfig = {
+              serviceConfig = localLib.hardening // {
                 ExecStart = lib.getExe pkgs.local.vertd;
                 User = user.name;
                 Group = user.group;
@@ -115,26 +116,6 @@
                 # Writes input/, output/ and permanent/ to its working directory
                 CacheDirectory = "vertd";
                 WorkingDirectory = "/var/cache/vertd";
-
-                CapabilityBoundingSet = [ "" ];
-                NoNewPrivileges = true;
-                ProtectSystem = "strict";
-                ProtectHome = true;
-                ProtectClock = true;
-                ProtectHostname = true;
-                LockPersonality = true;
-                RestrictRealtime = true;
-                RestrictSUIDSGID = true;
-                RestrictAddressFamilies = [
-                  "AF_UNIX"
-                  "AF_INET"
-                  "AF_INET6"
-                ];
-                SystemCallArchitectures = "native";
-                SystemCallFilter = [
-                  "@system-service"
-                  "~@privileged"
-                ];
               };
             };
           };

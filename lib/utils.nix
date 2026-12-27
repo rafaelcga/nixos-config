@@ -53,4 +53,27 @@ rec {
       addFun = if isIpv6 then addToLastHextet else addToLastOctet;
     in
     addFun address num;
+
+  # `serviceConfig` of the containers' own network services; it works inside nspawn
+  hardening = {
+    CapabilityBoundingSet = [ "" ];
+    NoNewPrivileges = true;
+    ProtectSystem = "strict";
+    ProtectHome = true;
+    ProtectClock = true;
+    ProtectHostname = true;
+    LockPersonality = true;
+    RestrictRealtime = true;
+    RestrictSUIDSGID = true;
+    RestrictAddressFamilies = [
+      "AF_UNIX"
+      "AF_INET"
+      "AF_INET6"
+    ];
+    SystemCallArchitectures = "native";
+    SystemCallFilter = [
+      "@system-service"
+      "~@privileged"
+    ];
+  };
 }
