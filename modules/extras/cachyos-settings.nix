@@ -70,6 +70,9 @@
             config.environment.etc."sysctl.d/70-cachyos-settings.conf".source
           ];
 
+          # At 5 mount events a second, the default, boot holds back /boot and /home
+          managerEnvironment.SYSTEMD_DEFAULT_MOUNT_RATE_LIMIT_BURST = lib.mkDefault "50";
+
           settings.Manager = {
             DefaultTimeoutStopSec = lib.mkDefault "10s";
             DefaultLimitNOFILE = lib.mkDefault "2048:2097152";
