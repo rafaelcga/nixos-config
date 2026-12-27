@@ -50,11 +50,17 @@ function update_pkg() {
 
 echo "Upgrading local packages..."
 
+backup="$(mktemp -d)"
+trap 'rm -rf "$backup"' EXIT
+
 failed=0
 for pkg_file in pkgs/*/package.nix; do
   pkg="$(basename "$(dirname "$pkg_file")")"
   printf "❖ %s " "$pkg"
+  cp -a "pkgs/$pkg" "$backup/"
   if ! update_pkg "$pkg"; then
+    # A new version with the old hashes wouldn't build
+    cp -a "$backup/$pkg/." "pkgs/$pkg/"
     echo "  [❌] $pkg update failed"
     failed=1
   fi
