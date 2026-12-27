@@ -169,9 +169,6 @@ in
 
         # The defaults (10% of the disk, up to 4G) add up: each container keeps a journal too
         services.journald.settings.Journal.SystemMaxUse = "1G";
-        modules.nixos.containers.nspawnModules = [
-          { services.journald.settings.Journal.SystemMaxUse = "200M"; }
-        ];
 
         boot.enableContainers = true;
         virtualisation = {
@@ -464,7 +461,10 @@ in
 
               config = lib.mkMerge [
                 {
-                  imports = cfg.nspawnModules;
+                  services.journald.settings.Journal.SystemMaxUse = "200M";
+
+                  # Built and updated by the host
+                  nix.enable = false;
 
                   # systemd-resolved; works around NixOS/nixpkgs#162686
                   networking.useHostResolvConf = lib.mkForce false;

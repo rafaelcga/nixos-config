@@ -603,12 +603,6 @@
           '';
         };
 
-        nspawnModules = lib.mkOption {
-          type = lib.types.listOf lib.types.deferredModule;
-          default = [ ];
-          description = "NixOS modules every nspawn container imports (e.g. the host's Nix setup)";
-        };
-
         lanSubnets = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [

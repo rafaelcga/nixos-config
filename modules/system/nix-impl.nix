@@ -1,6 +1,6 @@
 { inputs, ... }:
-let
-  nixImpl =
+{
+  flake.modules.nixos.nix-impl =
     {
       config,
       lib,
@@ -9,14 +9,6 @@ let
     }:
     let
       cfg = config.modules.nixos.nix-impl;
-
-      substituters = [
-        # Lower value means higher priority; default is 40
-        "https://cache.nixos.org?priority=10"
-        "https://nix-community.cachix.org"
-        "https://rafaelcga.cachix.org"
-        "https://cache.numtide.com"
-      ];
     in
     {
       imports = [ inputs.iets.nixosModules.default ];
@@ -58,8 +50,14 @@ let
             ];
 
             # Also trusted, so users can opt in explicitly (e.g. a flake's `extra-substituters`)
-            inherit substituters;
-            trusted-substituters = substituters;
+            trusted-substituters = config.nix.settings.substituters;
+            substituters = [
+              # Lower value means higher priority; default is 40
+              "https://cache.nixos.org?priority=10"
+              "https://nix-community.cachix.org"
+              "https://rafaelcga.cachix.org"
+              "https://cache.numtide.com"
+            ];
             trusted-public-keys = [
               "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
               "rafaelcga.cachix.org-1:rwBDDlTDx0rxoecuMjIx6yxPQU+0nc49Y7d04OaklG0="
@@ -69,12 +67,12 @@ let
 
           # Weekly hard-linking instead of `auto-optimise-store`, which slows every build
           optimise = {
-            automatic = !config.boot.isContainer;
+            automatic = true;
             dates = [ "weekly" ];
           };
         };
 
-        programs.nh = lib.mkIf (!config.boot.isContainer) {
+        programs.nh = {
           enable = true;
           clean = {
             enable = true; # nh clean as a service
@@ -82,20 +80,5 @@ let
           };
         };
       };
-    };
-in
-{
-  flake.modules.nixos.nix-impl =
-    { config, ... }:
-    {
-      imports = [ nixImpl ];
-
-      # nspawn containers get the host's Nix setup
-      modules.nixos.containers.nspawnModules = [
-        {
-          imports = [ nixImpl ];
-          modules.nixos.nix-impl = config.modules.nixos.nix-impl;
-        }
-      ];
     };
 }
