@@ -147,7 +147,9 @@
                   ];
                   bootstrap_dns = bootstrapDns;
                   upstream_mode = "load_balance";
-                  use_http3_upstreams = true; # DoH over QUIC; falls back to HTTP/2
+                  # Hangs for up to a minute when Quad9 drops connections. Explicit: the state file keeps old keys
+                  use_http3_upstreams = false;
+                  upstream_timeout = "3s"; # Then the other upstream is tried; clients give up at ~5s
                   cache_optimistic = true;
                   cache_size = 16 * 1024 * 1024;
                   # Ask router for client device names
