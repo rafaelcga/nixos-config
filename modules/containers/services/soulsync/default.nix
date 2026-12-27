@@ -56,8 +56,8 @@
           };
           # The 1.05 s default drew 503s; some remain, as every SoulSync install shares its User-Agent
           musicbrainz.request_interval = 2;
-          # The 0.35 s default drew a 22 h ban; paginated calls still burst to twice this rate
-          spotify.min_api_interval = 1.5;
+          # The 0.35 s default drew a 22 h ban, and 1.5 s another
+          spotify.min_api_interval = 3;
           # Half LRCLib's limit for identified clients: lyrics only follow imports
           lrclib = {
             request_min_gap_seconds = 1.5;
@@ -388,13 +388,13 @@
       }
       (lib.mkIf cfg.enable {
         virtualisation.oci-containers.containers.${cfg.name} = {
-          volumes = [ "${./trust-tidal.py}:/app/wsgi_trust_tidal.py:ro" ];
+          volumes = [ "${./patches.py}:/app/wsgi_patched.py:ro" ];
           # The image's command, with that entrypoint
           cmd = [
             "gunicorn"
             "-c"
             "gunicorn.conf.py"
-            "wsgi_trust_tidal:application"
+            "wsgi_patched:application"
           ];
         };
 
