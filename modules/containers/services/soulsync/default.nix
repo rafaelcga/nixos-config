@@ -323,6 +323,7 @@
           excludeFromBackup = [
             "logs/**"
             "Staging/**"
+            "music_library.db.backup_*" # Its own copies: restic snapshots the database, stopped
           ];
           # Read on the host by `applySettings`
           secrets = lib.genAttrs secretNames (_: { });
