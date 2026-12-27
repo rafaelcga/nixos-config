@@ -33,12 +33,8 @@
         boot.kernel.sysctl."kernel.split_lock_mitigate" = 0;
 
         environment = {
-          etc = {
-            "sysctl.d/70-cachyos-settings.conf".source =
-              "${cachyos-settings}/lib/sysctl.d/70-cachyos-settings.conf";
-            "security/limits.d/20-audio.conf".source =
-              "${cachyos-settings}/etc/security/limits.d/20-audio.conf";
-          };
+          etc."sysctl.d/70-cachyos-settings.conf".source =
+            "${cachyos-settings}/lib/sysctl.d/70-cachyos-settings.conf";
 
           sessionVariables = {
             __GL_SHADER_DISK_CACHE_SIZE = "12000000000"; # NVIDIA GPU cache
