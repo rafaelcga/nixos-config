@@ -47,41 +47,6 @@
         in
         "HOMEPAGE_VAR_${lib.toUpper service}_${suffix.${apiAuth}}";
 
-      # Service groups of `serviceData` entries; Network also gets Caddy (with a widget)
-      groups = {
-        Library = [
-          "radarr"
-          "sonarr"
-          "bazarr"
-          "unmanic"
-          "soulsync"
-        ];
-        Downloads = [
-          "prowlarr"
-          "trawl"
-          "qbittorrent"
-          "slskd"
-          "cobalt"
-        ];
-        Streaming = [
-          "jellyfin"
-          "navidrome"
-        ];
-        Network = [
-          "adguard"
-          "ddns-updater"
-          "ntfy"
-        ];
-        Apps = [
-          "trilium"
-          "sure"
-          "vert"
-        ];
-      };
-      extraWidgetCards.Network = lib.optional caddy.enable "caddy";
-
-      hasWidget = name: serviceData.${name}.widgetFields != [ ];
-
       lanUrl =
         service: data:
         "http://${hostLocalIp}:${toString cfg_containers.${data.container}.hostPorts.${service}}"
@@ -118,25 +83,160 @@
         in
         lib.optionalString (lanUrls != { }) "(${script})(${builtins.toJSON args});";
 
-      # Only enabled ones: an empty `{}` entry would crash Homepage. Widget cards first
-      groupMembers =
-        group:
+      mkService =
+        service: data:
         let
-          enabled = lib.filter (name: cfg_containers.${serviceData.${name}.container}.enable) groups.${group};
-          byWidget = lib.partition hasWidget enabled;
-        in
-        byWidget.right ++ byWidget.wrong;
+          containerConfig = cfg_containers.${data.container};
+          containerPort = toString containerConfig.containerPorts.${service};
+          subdomain = caddySubdomain service data;
 
-      # As many columns as widget cards (up to 4), so plain cards aren't stretched next to them
-      groupColumns =
-        group:
-        let
-          members = groupMembers group;
-          extra = lib.length (extraWidgetCards.${group} or [ ]);
-          widgets = extra + lib.count hasWidget members;
-          total = extra + lib.length members;
+          serviceUrl = "${data.protocol}://${containerConfig.address}:${containerPort}";
         in
-        if widgets == 0 || widgets == total then 4 else lib.min 4 widgets;
+        {
+          "${data.displayName}" = {
+            inherit (data) icon description;
+
+            href =
+              if subdomain != null then
+                "https://${subdomain}.{{HOMEPAGE_VAR_DOMAIN}}${caddy.externalPortSuffix}${data.extraUrlPath}"
+              else
+                lanUrl service data;
+            siteMonitor = lib.mkIf (data.protocol == "http") serviceUrl;
+
+            widget =
+              let
+                authConfig = lib.optionalAttrs (data.apiAuth != null) {
+                  "${data.apiAuth}" = "{{" + (getEnvVarName service) + "}}";
+                  username = lib.mkIf (data.apiAuth == "password") userName;
+                };
+              in
+              lib.mkIf (data.widgetFields != [ ]) (
+                lib.mkMerge [
+                  {
+                    inherit (data) type;
+                    url = serviceUrl;
+                    fields = data.widgetFields;
+                  }
+                  authConfig
+                  data.extraConfig
+                ]
+              );
+          };
+        };
+
+      # Only enabled ones: an empty `{}` entry would crash Homepage
+      mkCards =
+        names:
+        map (name: mkService name serviceData.${name}) (
+          lib.filter (name: cfg_containers.${serviceData.${name}.container}.enable) names
+        );
+
+      caddyCard = {
+        "Caddy" = {
+          icon = "caddy.svg";
+          description = "Web server with automatic HTTPS";
+          # The host can't reach its own public IP (no NAT hairpin), so check over the bridge
+          siteMonitor = "${caddyAdminUrl}/reverse_proxy/upstreams";
+          widget = {
+            type = "caddy";
+            url = caddyAdminUrl;
+          };
+        };
+      };
+
+      calendarCard = {
+        "" = {
+          widget = {
+            type = "calendar";
+            firstDayInWeek = "monday";
+            view = "monthly";
+            maxEvents = 10;
+            showTime = true;
+            integrations =
+              map
+                (service: {
+                  type = service;
+                  service_group = "Library";
+                  service_name = localLib.capitalizeFirst service;
+                  params.unmonitored = false;
+                })
+                [
+                  "radarr"
+                  "sonarr"
+                ];
+          };
+        };
+      };
+
+      # In display order; the first tab is the default. Without a `tab`, a group shows on all of them
+      groups = lib.filter (group: group.cards != [ ]) [
+        {
+          name = "Apps";
+          icon = "mdi-apps";
+          columns = 3;
+          cards = mkCards [
+            "jellyfin"
+            "navidrome"
+            "trilium"
+            "sure"
+            "cobalt"
+            "vert"
+          ];
+        }
+        {
+          name = "Library";
+          tab = "Media";
+          icon = "mdi-multimedia";
+          columns = 3;
+          cards = mkCards [
+            "radarr"
+            "sonarr"
+            "soulsync"
+          ];
+        }
+        {
+          name = "Downloads";
+          tab = "Media";
+          icon = "mdi-download";
+          columns = 4;
+          cards = mkCards [
+            "qbittorrent"
+            "slskd"
+            "prowlarr"
+            "trawl"
+          ];
+        }
+        {
+          name = "Post-processing";
+          tab = "Media";
+          icon = "mdi-auto-fix";
+          columns = 2;
+          cards = mkCards [
+            "unmanic"
+            "bazarr"
+          ];
+        }
+        {
+          name = "Release Calendar";
+          tab = "Media";
+          icon = "mdi-calendar";
+          columns = 1;
+          cards = lib.optional cfg_containers.servarr.enable calendarCard;
+        }
+        {
+          name = "Network";
+          tab = "System";
+          icon = "mdi-router-network-wireless";
+          columns = 4;
+          cards =
+            lib.optional caddy.enable caddyCard
+            ++ mkCards [
+              "adguard"
+              "ddns-updater"
+              "ntfy"
+            ];
+        }
+      ];
 
       # Layout tweaks (theme: external/catppuccin/homepage.nix)
       customCSS = ''
@@ -273,134 +373,19 @@
                 disableUpdateCheck = true;
                 statusStyle = "dot";
 
-                # A list keeps group order (attrsets sort keys); first tab is the default
-                layout =
-                  let
-                    mkLayout = tab: name: icon: columns: {
-                      ${name} = {
-                        inherit tab icon columns;
-                        style = "row";
-                      };
-                    };
-                  in
-                  [
-                    (mkLayout "Media" "Library" "mdi-multimedia" (groupColumns "Library"))
-                    (mkLayout "Media" "Downloads" "mdi-download" (groupColumns "Downloads"))
-                    (mkLayout "Media" "Streaming" "mdi-broadcast" (groupColumns "Streaming"))
-                    (mkLayout "Media" "Release Calendar" "mdi-calendar" 1)
-                    (mkLayout "Home" "Network" "mdi-router-network-wireless" (groupColumns "Network"))
-                    (mkLayout "Home" "Apps" "mdi-apps" (groupColumns "Apps"))
+                # Lists keep the order: attrsets would sort by name
+                layout = map (group: {
+                  ${group.name} = {
+                    style = "row";
+                  }
+                  // removeAttrs group [
+                    "name"
+                    "cards"
                   ];
+                }) groups;
               };
 
-              services =
-                let
-                  mkService =
-                    service: data:
-                    let
-                      containerConfig = cfg_containers.${data.container};
-                      containerPort = toString containerConfig.containerPorts.${service};
-                      subdomain = caddySubdomain service data;
-
-                      serviceUrl = "${data.protocol}://${containerConfig.address}:${containerPort}";
-                    in
-                    {
-                      "${data.displayName}" = {
-                        inherit (data) icon description;
-
-                        href =
-                          if subdomain != null then
-                            "https://${subdomain}.{{HOMEPAGE_VAR_DOMAIN}}${caddy.externalPortSuffix}${data.extraUrlPath}"
-                          else
-                            lanUrl service data;
-                        siteMonitor = lib.mkIf (data.protocol == "http") serviceUrl;
-
-                        widget =
-                          let
-                            authConfig = lib.optionalAttrs (data.apiAuth != null) {
-                              "${data.apiAuth}" = "{{" + (getEnvVarName service) + "}}";
-                              username = lib.mkIf (data.apiAuth == "password") userName;
-                            };
-                          in
-                          lib.mkIf (data.widgetFields != [ ]) (
-                            lib.mkMerge [
-                              {
-                                inherit (data) type;
-                                url = serviceUrl;
-                                fields = data.widgetFields;
-                              }
-                              authConfig
-                              data.extraConfig
-                            ]
-                          );
-                      };
-                    };
-
-                  # A list keeps the order (attrsets would sort by name)
-                  mkGroup = group: map (name: mkService name serviceData.${name}) (groupMembers group);
-                in
-                [
-                  {
-                    "Library" = mkGroup "Library";
-                  }
-                  {
-                    "Downloads" = mkGroup "Downloads";
-                  }
-                  {
-                    "Streaming" = mkGroup "Streaming";
-                  }
-                ]
-                ++ lib.optional cfg_containers.servarr.enable {
-                  "Release Calendar" = [
-                    {
-                      "" = {
-                        widget = {
-                          type = "calendar";
-                          firstDayInWeek = "monday";
-                          view = "monthly";
-                          maxEvents = 10;
-                          showTime = true;
-                          integrations =
-                            let
-                              template = service: {
-                                type = service;
-                                service_group = "Library";
-                                service_name = localLib.capitalizeFirst service;
-                                params = {
-                                  unmonitored = false;
-                                };
-                              };
-                            in
-                            lib.map template [
-                              "radarr"
-                              "sonarr"
-                            ];
-                        };
-                      };
-                    }
-                  ];
-                }
-                ++ [
-                  {
-                    "Network" =
-                      lib.optional caddy.enable {
-                        "Caddy" = {
-                          icon = "caddy.svg";
-                          description = "Web server with automatic HTTPS";
-                          # The host can't reach its own public IP (no NAT hairpin), so check over the bridge
-                          siteMonitor = "${caddyAdminUrl}/reverse_proxy/upstreams";
-                          widget = {
-                            type = "caddy";
-                            url = caddyAdminUrl;
-                          };
-                        };
-                      }
-                      ++ mkGroup "Network";
-                  }
-                  {
-                    "Apps" = mkGroup "Apps";
-                  }
-                ];
+              services = map (group: { ${group.name} = group.cards; }) groups;
 
               # The logo comes first (external/catppuccin/homepage.nix)
               widgets = [
