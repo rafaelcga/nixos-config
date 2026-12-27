@@ -2,8 +2,8 @@
 # shellcheck shell=bash
 #!nix-shell --quiet -i bash -p sops "python3.withPackages (p: [ p.bcrypt ])"
 
-# Sets the qBittorrent and AdGuard web UI password, in three secrets that must agree:
-#   passwords/services          plain text (Homepage widgets)
+# Sets the services' shared password, in three secrets that must agree:
+#   passwords/services          plain text (Trilium, Bazarr, slskd; SoulSync and Homepage log in with it)
 #   qbittorrent/password_hash   PBKDF2-SHA512, qBittorrent's @ByteArray format
 #   passwords/services_bcrypt   bcrypt (AdGuard and ntfy logins)
 # Read once from the terminal and only passed through stdin.

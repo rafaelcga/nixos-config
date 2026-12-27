@@ -53,8 +53,6 @@
             enable = true;
             drivers = extraDrivers;
           };
-
-          udev.packages = with pkgs; [ sane-airscan ];
         };
 
         hardware.sane = {

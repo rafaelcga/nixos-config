@@ -37,7 +37,7 @@
 
         port = mkOption {
           type = types.port;
-          default = 8012; # 8080 is taken by containers' defaults
+          default = 8012; # 8080, its default, is also CrowdSec's
           description = "Port llama-server listens on (localhost only)";
         };
 

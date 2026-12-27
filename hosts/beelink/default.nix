@@ -59,7 +59,7 @@
       };
       soulsync = {
         enable = true;
-        hostPort = 8004; # Formerly Lidarr's
+        hostPort = 8004;
       };
       servarr = {
         enable = true;
