@@ -35,7 +35,7 @@
 
       config = lib.mkIf cfg.enable {
         hardware.steam-hardware.enable = true; # Steam controllers and such
-        # For PROTON_USE_NTSYNC: a module that nothing autoloads
+        # Proton uses it when present, but nothing autoloads it
         boot.kernelModules = lib.mkIf (!config.boot.isContainer) [ "ntsync" ];
         programs.steam = {
           enable = true;
@@ -75,12 +75,11 @@
             # Upscaling
             PROTON_DLSS_UPGRADE = 1;
             PROTON_NVIDIA_LIBS = 1;
+            PROTON_NVIDIA_LIBS_NO_32BIT = 1; # Slow or crashing on RTX 4000 and 5000
             PROTON_FSR4_UPGRADE = 1;
             PROTON_XESS_UPGRADE = 1;
             # Compositor
             PROTON_NO_WM_DECORATION = 1;
-            # CPU
-            PROTON_USE_NTSYNC = 1;
           }
           (lib.mkIf cfg.protonWayland.enable {
             PROTON_ENABLE_WAYLAND = 1;
