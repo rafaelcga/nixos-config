@@ -86,17 +86,21 @@
       Write-Host '  no Firefox profile yet: start Firefox once and re-run for the Catppuccin colours'
     }
     $prefs = Get-Content "$bundle\firefox\user.js" | Where-Object { $_.Trim() }
+    $names = $prefs | ForEach-Object { ($_ -split '"')[1] }
     foreach ($p in $profiles) {
       foreach ($style in $styles) {
         Install-File $style.FullName "$($p.FullName)\chrome\$($style.Name)"
       }
-      # Added to the profile's user.js, keeping what is already there
+      # Its other prefs are kept; ours go last, as the last line for a pref wins
       $userJs = "$($p.FullName)\user.js"
       $existing = if (Test-Path $userJs) { [IO.File]::ReadAllText($userJs) } else { '' }
-      $missing = $prefs | Where-Object { ($existing -split '\r?\n') -notcontains $_ }
-      if ($missing) {
-        $lead = if ($existing -and -not $existing.EndsWith("`n")) { "`r`n" } else { '' }
-        [IO.File]::AppendAllText($userJs, $lead + (($missing | ForEach-Object { "$_`r`n" }) -join ''))
+      $kept = $existing.TrimEnd() -split '\r?\n' | Where-Object {
+        $existing.Trim() -and ($_ -notmatch '^\s*user_pref\("([^"]+)"' -or $names -notcontains $Matches[1])
+      }
+      $updated = (@($kept) + @($prefs) | ForEach-Object { "$_`r`n" }) -join ''
+      if ($updated -cne $existing) {
+        if ($existing) { Copy-Item $userJs "$userJs.bak-$stamp" }
+        [IO.File]::WriteAllText($userJs, $updated)
         Write-Host "  updated    $userJs"
       } else {
         Write-Host "  unchanged  $userJs"
