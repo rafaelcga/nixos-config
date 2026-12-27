@@ -4,6 +4,7 @@
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
@@ -78,7 +79,7 @@
           };
         };
 
-        # Needs Flathub: otherwise the boot-time run starts before DNS and fails once
+        # Needs Flathub: network-online.target can precede DNS over Wi-Fi, failing the boot-time run
         systemd.services =
           lib.genAttrs
             [
@@ -88,6 +89,12 @@
             (_: {
               wants = [ "network-online.target" ];
               after = [ "network-online.target" ];
+              preStart = ''
+                for _ in $(seq 30); do
+                  ${lib.getExe pkgs.getent} ahosts dl.flathub.org >/dev/null && break
+                  sleep 1
+                done
+              '';
             });
       };
     };
