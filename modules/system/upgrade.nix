@@ -14,7 +14,8 @@
 
         system.autoUpgrade = {
           enable = true;
-          flake = "github:rafaelcga/nixos-config";
+          # `main` as of its last successful CI build (.github/workflows/build-flake.yml)
+          flake = "github:rafaelcga/nixos-config/deployed";
           flags = [ "-L" ];
 
           dates = "04:00";

@@ -75,4 +75,9 @@ Regenerate the hardware configuration on the new system, then commit and push it
 ## Maintenance
 
 Once the system is deployed, use [`nh`](https://github.com/nix-community/nh) to
-rebuild and update it.
+rebuild and update it. Hosts with auto-upgrade follow the `deployed` branch, which CI
+moves to each commit on `main` whose builds pass: don't push to it by hand.
+
+```sh
+./scripts/lint.sh  # formatting and lints, as in CI
+```
