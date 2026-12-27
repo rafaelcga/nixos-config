@@ -12,7 +12,6 @@
 
       vendorPackages = with pkgs; {
         intel = [
-          intel-ocl
           vpl-gpu-rt
           intel-media-driver
           intel-compute-runtime
@@ -79,7 +78,7 @@
             services.xserver.videoDrivers = [ "amdgpu" ];
           })
           (lib.mkIf (lib.elem "nvidia" cfg.vendors && !config.boot.isContainer) {
-            hardware.nvidia.open = true; # Open-source kernel module
+            hardware.nvidia.open = true;
             services.xserver.videoDrivers = [ "nvidia" ];
             # Loaded in the initrd: in stage 2 the connectors get other names, which loses COSMIC's display layout
             boot.initrd.kernelModules = [
