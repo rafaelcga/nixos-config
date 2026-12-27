@@ -41,25 +41,6 @@
       config = lib.mkMerge [
         {
           networking = {
-            networkmanager = {
-              enable = true;
-              dns = "systemd-resolved";
-              wifi.backend = "iwd";
-              plugins = with pkgs; [ networkmanager-openvpn ];
-            };
-
-            wireless.iwd = {
-              enable = true;
-              settings = {
-                Network = {
-                  EnableIPv6 = true;
-                };
-                Settings = {
-                  AutoConnect = true;
-                };
-              };
-            };
-
             firewall = {
               enable = true;
               # SSH only from the IPv4 LAN and the home VPN: not global IPv6 nor the container bridge
@@ -103,11 +84,9 @@
 
           systemd.network = {
             enable = true;
-            # NetworkManager-wait-online ignores links it doesn't manage (the static one)
-            wait-online.enable = !config.networking.networkmanager.enable || cfg.staticIp != null;
+            # Else NetworkManager has its own
+            wait-online.enable = cfg.staticIp != null;
           };
-
-          users.users.${userName}.extraGroups = [ "networkmanager" ];
 
           # BBR (paced by fq): faster uploads over WAN. New network namespaces (containers) inherit it
           boot.kernelModules = [
@@ -132,9 +111,33 @@
             restartUnits = [ "systemd-resolved.service" ];
           };
         })
+        (lib.mkIf (cfg.staticIp == null) {
+          networking = {
+            networkmanager = {
+              enable = true;
+              dns = "systemd-resolved";
+              wifi.backend = "iwd";
+              plugins = with pkgs; [ networkmanager-openvpn ];
+            };
+
+            wireless.iwd = {
+              enable = true;
+              settings = {
+                Network = {
+                  EnableIPv6 = true;
+                };
+                Settings = {
+                  AutoConnect = true;
+                };
+              };
+            };
+          };
+
+          users.users.${userName}.extraGroups = [ "networkmanager" ];
+        })
         (lib.mkIf (cfg.staticIp != null) {
-          # networkd only: with both, NetworkManager held stale IPv6 addresses and routes
-          networking.networkmanager.unmanaged = [ "interface-name:${cfg.defaultInterface}" ];
+          # networkd only: without NetworkManager, NixOS would run dhcpcd too
+          networking.useDHCP = false;
 
           systemd.network.networks."10-lan" = {
             matchConfig.Name = cfg.defaultInterface;
