@@ -22,6 +22,12 @@ old_rev="${1:-HEAD~1}"
 new_rev="${2:-HEAD}"
 
 cd "$REPO_DIR"
+for rev in "$old_rev" "$new_rev"; do
+  [[ "$rev" == WORKTREE ]] || git rev-parse --quiet --verify "$rev^{commit}" >/dev/null || {
+    echo "[❌] No such revision: $rev" >&2
+    exit 1
+  }
+done
 umask 077
 tmp="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/diff-secrets.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
@@ -37,9 +43,9 @@ fi
 export SOPS_AGE_SSH_PRIVATE_KEY_FILE="$key"
 
 function decrypt() { # <rev> <file> <out>
-  if [[ "$1" == WORKTREE ]]; then
-    [[ -f "$2" ]] && sops decrypt "$2" >"$3" || echo "{}" >"$3"
-  elif git cat-file -e "$1:$2" 2>/dev/null; then
+  if [[ "$1" == WORKTREE && -f "$2" ]]; then
+    sops decrypt "$2" >"$3"
+  elif [[ "$1" != WORKTREE ]] && git cat-file -e "$1:$2" 2>/dev/null; then
     git show "$1:$2" >"$3.enc"
     sops decrypt --input-type yaml --output-type yaml "$3.enc" >"$3"
   else

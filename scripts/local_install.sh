@@ -37,13 +37,18 @@ if [[ -z "$hostname" || ! -f "$key_path" ]]; then
   usage
 fi
 
+# A private copy: ssh-keygen refuses keys others can read, as all are on a FAT USB drive
+key="$(mktemp)"
+trap 'rm -f "$key"' EXIT
+cp "$key_path" "$key"
+
 # The key must match the enrolled public key, or the system can't decrypt its secrets
 enrolled_pub="$REPO_DIR/hosts/$hostname/ssh_host_ed25519_key.pub"
 if [[ ! -f "$enrolled_pub" ]]; then
   echo "[❌] '$hostname' is not enrolled (no $enrolled_pub). See -h." >&2
   exit 1
 fi
-read -r _ key_data _ < <(ssh-keygen -y -f "$key_path")
+read -r _ key_data _ < <(ssh-keygen -y -f "$key")
 read -r _ enrolled_data _ <"$enrolled_pub"
 if [[ "$key_data" != "$enrolled_data" ]]; then
   echo "[❌] $key_path does not match the enrolled key in $enrolled_pub" >&2
@@ -61,7 +66,7 @@ sudo disko --mode destroy,format,mount --root-mountpoint "$ROOT_MNT" --flake "$f
 
 echo "--------------------------------------------------"
 echo "Installing the SSH host key (the host's sops identity)..."
-sudo install -D -m 600 -o root -g root "$key_path" "$ROOT_MNT/etc/ssh/ssh_host_ed25519_key"
+sudo install -D -m 600 -o root -g root "$key" "$ROOT_MNT/etc/ssh/ssh_host_ed25519_key"
 sudo install -D -m 644 -o root -g root "$enrolled_pub" "$ROOT_MNT/etc/ssh/ssh_host_ed25519_key.pub"
 
 echo "--------------------------------------------------"

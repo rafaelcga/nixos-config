@@ -32,6 +32,7 @@ while getopts ":n:p:s:g:" opt; do
   esac
 done
 [[ -n "$hostname" && -n "$source" ]] || usage
+[[ "$source" == s ]] || arg="$(realpath -m "$arg")" # Relative to where it was called from
 cd "$REPO_DIR"
 if [[ ! -d "hosts/$hostname" ]]; then
   echo "[❌] No host configuration at hosts/$hostname" >&2
