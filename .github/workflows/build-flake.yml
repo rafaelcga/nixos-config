@@ -117,7 +117,7 @@ jobs:
 
           # Same diff `nh` prints; --exit-code: 0 = identical, 1 = differs, 2 = error
           rc=0
-          nix run nixpkgs#dix -- --color=never diff --exit-code \
+          nix run --inputs-from . nixpkgs#dix -- --color=never diff --exit-code \
             "$old_out" "$NEW_OUT" >"$RUNNER_TEMP/diff" || rc=$?
           case $rc in
             0) printf '\n**%s**: _No changes._\n' "$HOST" >"$md" ;;
