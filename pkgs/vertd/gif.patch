@@ -1,0 +1,51 @@
+--- a/src/converter/format.rs
++++ b/src/converter/format.rs
+@@ -465,18 +465,25 @@
+                 }
+ 
+                 ConverterFormat::GIF => {
+-                    let mut args = vec![
++                    let scale = format!("fps={gif_fps},scale={gif_width}:-1:flags=lanczos");
++                    let palette = "palettegen=max_colors=64[p]";
++                    let mut args = Vec::new();
++                    let graph = if job.sequence_kind().is_none() {
++                        // read the input twice: with split, every frame is held in memory until
++                        // the palette is ready at the end of the video
++                        args.extend(["-i".to_string(), job.input_path()]);
++                        format!("[1:v:0]{scale},{palette};[0:v:0]{scale}[v];[v][p]paletteuse=dither=bayer[gif]")
++                    } else {
++                        format!("[0:v:0]{scale},split[s0][v];[s0]{palette};[v][p]paletteuse=dither=bayer[gif]")
++                    };
++                    args.extend([
+                         "-filter_complex".to_string(),
+-                        format!(
+-                            "[0:v:0]fps={},scale={}:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=64[p];[s1][p]paletteuse=dither=bayer[gif]",
+-                            gif_fps,
+-                            gif_width
+-                        ),
++                        graph,
+                         "-map".to_string(),
+                         "[gif]".to_string(),
+                         "-loop".to_string(),
+                         "0".to_string(),
+-                    ];
++                    ]);
+                     args.extend(strict_experimental());
+                     args
+                 }
+--- a/src/converter/gpu.rs
++++ b/src/converter/gpu.rs
+@@ -199,8 +199,11 @@
+ 
+                 args.push("-vaapi_device".to_string());
+                 args.push(device_path.to_string());
+-                args.push("-hwaccel_output_format".to_string());
+-                args.push("vaapi".to_string());
++                // software encoders and filters (e.g. gif's palette) can't read frames in GPU memory
++                if encoder.ends_with("_vaapi") {
++                    args.push("-hwaccel_output_format".to_string());
++                    args.push("vaapi".to_string());
++                }
+                 args
+             }
+             ConverterGPU::CPU => vec![], // should be redundant due to the check at the start of the function

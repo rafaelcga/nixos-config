@@ -25,6 +25,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     hash = "sha256-ooUYHHx+YeMfXUAjZja6e02yMkqyVMtvsVgKmcnZtic=";
   };
 
+  # GIFs always failed on VA-API, and long ones ran out of memory. Not fixed upstream as of this rev
+  patches = [ ./gif.patch ];
+
   cargoHash = "sha256-PeGuJzd0Lxycp4x1kGdhhkpVXKfOrTn88bp5nVk6FXo=";
 
   nativeBuildInputs = [
