@@ -347,6 +347,8 @@
             };
 
             systemd = {
+              services.caddy.serviceConfig.TimeoutStopSec = "20s"; # Past `grace_period`
+
               services.${envServiceName} = rec {
                 description = "Generate Caddy's environment file (secrets and public IP)";
                 wantedBy = [ "caddy.service" ];
@@ -450,8 +452,6 @@
                 }
               ];
             };
-
-            systemd.services.caddy.serviceConfig.TimeoutStopSec = "20s";
           })
         ]
       );
