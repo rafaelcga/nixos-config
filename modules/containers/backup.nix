@@ -94,6 +94,7 @@
           environment = resticEnv;
           serviceConfig = {
             Type = "oneshot";
+            TimeoutStopSec = "5min"; # When interrupted, it starts the containers again
             StateDirectory = baseNameOf rcloneStateDir;
             StateDirectoryMode = "0700";
             CacheDirectory = unit;

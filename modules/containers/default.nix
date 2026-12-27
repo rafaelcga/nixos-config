@@ -167,7 +167,7 @@ in
           }
         ) cfg.ociNetworks;
 
-        # The defaults (10% of the disk, up to 4G) add up: each container keeps a journal too
+        # Over the 50M of `cachyos-settings`, too short a history for a server
         services.journald.settings.Journal.SystemMaxUse = "1G";
 
         boot.enableContainers = true;
@@ -353,6 +353,14 @@ in
                 };
               })
 
+              # Time to shut down cleanly (databases), whatever the host's default; NixOS gives OCI ones 120 s
+              (lib.mapAttrs' (
+                _: containerConfig:
+                lib.nameValuePair containerConfig.serviceName {
+                  serviceConfig.TimeoutStopSec = "90s";
+                }
+              ) nspawnContainers)
+
               # nspawn only: OCI containers run in a scope of their own (see `--memory`)
               (lib.mapAttrs' (
                 _: containerConfig:
@@ -465,6 +473,10 @@ in
 
                   # Built and updated by the host
                   nix.enable = false;
+                  documentation.enable = false;
+
+                  # The host's covers them
+                  systemd.oomd.enable = false;
 
                   # systemd-resolved; works around NixOS/nixpkgs#162686
                   networking.useHostResolvConf = lib.mkForce false;
@@ -522,8 +534,6 @@ in
                       user.name = cfg.user.name;
                       inherit (config.modules.nixos) graphics;
                     };
-                    # Unfree GPU packages (Intel); the host allows them in flake/nixos.nix
-                    nixpkgs.config.allowUnfree = true;
                   };
                 })
               ];

@@ -312,6 +312,7 @@
               ExecStart = "${lib.getExe launcher} --update";
               # Only the launcher is told to stop, so it can finish merging
               KillMode = "mixed";
+              TimeoutStopSec = "90s";
               Nice = 19;
               TimeoutStartSec = "1h"; # A VM that no longer boots would never end
             };
