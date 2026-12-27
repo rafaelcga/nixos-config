@@ -18,13 +18,12 @@ jobs:
     name: Update and create PR
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ secrets.GH_TOKEN }}
 
       - uses: ./.github/actions/setup-nix
         with:
-          github-token: ${{ secrets.GH_TOKEN }}
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       # Logs are tee'd for the PR body (pipefail keeps tee from masking failures)
@@ -38,6 +37,8 @@ jobs:
         run: ./scripts/update_state_version.sh | tee "$RUNNER_TEMP/state-version.log"
 
       - name: Run local packages update script
+        # Failed packages are left as they were and listed in the PR
+        continue-on-error: true
         env:
           # Limit Nix concurrency to avoid OOM on standard runners
           NIX_CONFIG: |
@@ -49,6 +50,8 @@ jobs:
         run: |
           inputs="$(awk '/^• /{p=1; print; next} p && /^ /{print; next} {p=0}' "$RUNNER_TEMP/flake.log")"
           pkgs="$(sed -n '/updated:/s/^/- /p' "$RUNNER_TEMP/pkgs.log")"
+          # shellcheck disable=SC2016 # Markdown code spans
+          failed="$(sed -n 's/^ *\[❌\] \(.*\) update failed$/- `\1`/p' "$RUNNER_TEMP/pkgs.log")"
           kernel="$(grep -F 'Kernel pinned' "$RUNNER_TEMP/kernel.log" || true)"
           # The bump line and the gated modules it lists; empty when unchanged
           state="$(sed -n '/stateVersion raised/,$p' "$RUNNER_TEMP/state-version.log")"
@@ -65,6 +68,9 @@ jobs:
             echo
             echo "### Local packages"
             echo "${pkgs:-_No changes._}"
+            if [[ -n "$failed" ]]; then
+              printf '\nFailed to update (see the workflow log):\n%s\n' "$failed"
+            fi
             if [[ -n "$kernel" ]]; then
               printf '\n### Linux kernel\n%s\n' "$kernel"
             fi
@@ -74,7 +80,7 @@ jobs:
             fi
           } >"$RUNNER_TEMP/pr-body.md"
 
-      - uses: peter-evans/create-pull-request@v8
+      - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GH_TOKEN }}
           commit-message: "chore(flake): update inputs and local packages"

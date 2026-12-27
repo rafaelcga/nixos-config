@@ -2,9 +2,6 @@ name: Set up Nix
 description: Install Nix (with iets in front) with tuned substitution settings and configure the Cachix cache
 
 inputs:
-  github-token:
-    description: Token used by Nix to fetch GitHub flake inputs without rate limits
-    required: true
   cachix-auth-token:
     description: Cachix auth token (outputs built afterwards are pushed to the cache)
     required: true
@@ -18,16 +15,16 @@ runs:
 
     # Upstream Nix, as on the hosts; the installer's hash is checked
     - name: Install Nix
-      uses: cachix/install-nix-action@v32
+      uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       with:
-        github_access_token: ${{ inputs.github-token }}
+        github_access_token: ${{ github.token }} # Only against rate limits
         # Between Nix's default and 64 to spare Cachix; fallback builds failed downloads
         extra_nix_config: |
           max-substitution-jobs = 32
           http-connections = 40
           fallback = true
 
-    - uses: cachix/cachix-action@v18
+    - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d # v18.0.0
       with:
         name: rafaelcga
         authToken: ${{ inputs.cachix-auth-token }}
