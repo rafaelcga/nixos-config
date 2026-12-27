@@ -100,14 +100,58 @@ def trust_tidal():
     AcoustIDVerification.verify_audio_file = verify_audio_file
 
 
+def drop_repeated_tracks():
+    """Keep one of each track that Deezer lists twice.
+
+    It repeats some albums' whole track list ('Paseo De Gracia'). SoulSync files the repeats under
+    made-up discs, wants them forever and splits the album's files over those discs' folders.
+    """
+    from core.deezer_client import DeezerClient  # ty: ignore[import-not-found]
+    from core.library2 import completeness  # ty: ignore[import-not-found]
+
+    def unique(tracks):
+        seen = set()
+        kept = []
+        for track in tracks:
+            isrc = track.get("isrc") or (track.get("external_ids") or {}).get("isrc")
+            key = (track.get("disc_number") or 1, track.get("track_number"), isrc)
+            if isrc and key in seen:
+                continue
+            seen.add(key)
+            kept.append(track)
+        return kept
+
+    get_album_tracks = DeezerClient.get_album_tracks
+
+    @functools.wraps(get_album_tracks)
+    def get_unique_album_tracks(self, album_id):
+        result = get_album_tracks(self, album_id)
+        if not result or not result.get("items"):
+            return result
+        items = unique(result["items"])
+        return {**result, "items": items, "total": len(items)}
+
+    DeezerClient.get_album_tracks = get_unique_album_tracks
+
+    # Lists saved before this patch still hold the repeats
+    snapshot_tracks = completeness._snapshot_tracks
+
+    @functools.wraps(snapshot_tracks)
+    def unique_snapshot_tracks(snapshot, reference):
+        tracks = snapshot_tracks(snapshot, reference)
+        return unique(tracks) if tracks else tracks
+
+    completeness._snapshot_tracks = unique_snapshot_tracks
+
+
 def install():
     from core.startup_application import StartupApplication  # ty: ignore[import-not-found]
 
     load = StartupApplication._load
 
-    def load_trusting_tidal(self, loader):
+    def load_patched(self, loader):
         def load_app():
-            # Migrates the data folder, which must precede the settings `trust_tidal` imports
+            # Migrates the data folder, which must precede the settings these patches import
             import web_server  # noqa: F401  # ty: ignore[import-not-found]
 
             try:
@@ -117,11 +161,16 @@ def install():
                 logger.exception(
                     "Tidal downloads are not trusted: SoulSync's verifier changed"
                 )
+            try:
+                drop_repeated_tracks()
+                logger.info("Deezer's repeated tracks are dropped")
+            except Exception:
+                logger.exception("Deezer's repeated tracks stay: SoulSync changed")
             return loader()
 
         load(self, load_app)
 
-    StartupApplication._load = load_trusting_tidal
+    StartupApplication._load = load_patched
 
 
 # The image follows `latest`: an upstream change must not keep SoulSync from starting
@@ -134,6 +183,6 @@ except Exception:
 try:
     install()
 except Exception:
-    logger.exception("Tidal downloads are not trusted: SoulSync's startup changed")
+    logger.exception("SoulSync's startup changed: only Spotify's bans are patched")
 
 from wsgi import application  # noqa: F401  # ty: ignore[import-not-found]
