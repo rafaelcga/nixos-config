@@ -62,7 +62,7 @@
           };
 
           tmp = {
-            useTmpfs = true; # /tmp on RAM
+            useTmpfs = true;
             cleanOnBoot = true;
           };
         };
@@ -70,15 +70,7 @@
         # Builds go to $TMPDIR: large ones could fill the RAM-backed /tmp
         systemd.services.nix-daemon.environment.TMPDIR = lib.mkIf config.boot.tmp.useTmpfs "/var/tmp";
 
-        services.fwupd.enable = true; # firmware updates
-
-        # github:CachyOS/CachyOS-Settings/blob/master/usr/lib/systemd/zram-generator.conf
-        zramSwap = {
-          enable = true;
-          memoryPercent = 100; # amount of ZRAM == system RAM
-          priority = 100;
-          algorithm = "zstd";
-        };
+        services.fwupd.enable = true;
       };
     };
 }
