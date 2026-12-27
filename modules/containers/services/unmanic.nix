@@ -42,7 +42,8 @@
         };
       }
       (lib.mkIf cfg.enable {
-        # Yields the CPU to the others (default: 100). No IOWeight: NVMe's `none` scheduler ignores it
+        # Yields the CPU to the others (default: 100) under EEVDF, the fallback: scx_lavd ignores cgroup
+        # weights and goes by `Nice`, below. No IOWeight: NVMe's `none` scheduler ignores it
         systemd.services.${cfg.serviceName}.serviceConfig.CPUWeight = 20;
 
         containers.unmanic.config.systemd.services.unmanic = {

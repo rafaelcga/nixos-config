@@ -45,7 +45,7 @@ let
     '';
   };
 
-  # Exact versions pinned by Unmanic's requirements.txt, unlike nixpkgs'
+  # Missing from nixpkgs, or a major version past Unmanic's requirements.txt
   mkPythonDep =
     {
       pname,
@@ -78,16 +78,6 @@ let
       build-system = [ setuptools ];
     };
 
-    tornado = mkPythonDep {
-      pname = "tornado";
-      version = "6.3.3";
-      hash = "sha256-59jbQcAYHIDXbJgqrMRCwHg6LFTWQA/gKJVCAaLgMv4=";
-      build-system = [
-        setuptools
-        wheel
-      ];
-    };
-
     marshmallow = mkPythonDep {
       pname = "marshmallow";
       version = "3.22.0";
@@ -113,16 +103,6 @@ let
         peewee
       ];
     };
-
-    psutil = mkPythonDep {
-      pname = "psutil";
-      version = "6.0.0";
-      hash = "sha256-j6rk8xC22Wn6JsoFRTOLIfc8axXbfEqNk0pUgvqoGPI=";
-      build-system = [
-        setuptools
-        wheel
-      ];
-    };
   };
 in
 python3.pkgs.buildPythonApplication {
@@ -134,16 +114,24 @@ python3.pkgs.buildPythonApplication {
 
   nativeBuildInputs = [ git ];
 
+  # Tornado: the pinned 6.3.3 misses years of security fixes
+  pythonRelaxDeps = [
+    "psutil"
+    "tornado"
+  ];
+
   dependencies =
     (with python3.pkgs; [
       inquirer
       peewee
+      psutil
       py-cpuinfo
       requests
       requests-toolbelt
       schedule
       sentry-sdk
       swagger-ui-py
+      tornado
       watchdog
       xxhash
     ])
@@ -157,6 +145,9 @@ python3.pkgs.buildPythonApplication {
       --replace-fail "self.run_command('build-frontend')" "" \
       --replace-fail "versioninfo.version()" "'${version}'" \
       --replace-fail "versioninfo.full_version()" "'${version}'"
+    # peewee 4 only takes these from the class: the first start crashed
+    substituteInPlace unmanic/libs/session.py \
+      --replace-fail "db_installation.delete()" "Installation.delete()"
   '';
 
   postInstall =
