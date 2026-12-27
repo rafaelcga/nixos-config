@@ -1,11 +1,19 @@
 {
   flake.modules.nixos.upgrade =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.modules.nixos.upgrade;
 
       # `main` as of its last successful CI build (.github/workflows/build-flake.yml)
       flake = "github:rafaelcga/nixos-config/deployed";
+      # A local copy: iets can't evaluate remote flakes, and plain Nix is far slower.
+      # --refresh: Nix caches the branch's commit for an hour
+      localFlake = ''"path:$(nix flake prefetch --refresh --json ${flake} | ${lib.getExe pkgs.jq} -r .storePath)"'';
     in
     {
       options.modules.nixos.upgrade = {
@@ -14,10 +22,10 @@
 
       config = lib.mkMerge [
         {
-          # Manual upgrades, without a checkout. --refresh: Nix caches the branch's commit for an hour
+          # Manual upgrades, without a checkout
           environment.shellAliases = {
-            nh-switch = "nh os switch --refresh ${flake}";
-            nh-boot = "nh os boot --refresh ${flake}";
+            nh-switch = "nh os switch ${localFlake}";
+            nh-boot = "nh os boot ${localFlake}";
           };
         }
         (lib.mkIf cfg.enable {
