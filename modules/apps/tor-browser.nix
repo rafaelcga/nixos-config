@@ -12,6 +12,7 @@
       # Only to install from: the VMs then update themselves. Signature checked against
       # 916B8D99C38EAF5E8ADC7A2A8D66066A2EEACCDA (https://www.whonix.org/keys/derivative.asc)
       version = "18.2.4.3";
+      size = "1958054640";
       sha256 = "fd0a64f5b25ec4caf8eb205f6b824668a2741c21dd91f53a26851a20fa5b83e9";
 
       # "Safer", with only what the UI itself sets (kSecuritySettings in SecurityLevel.sys.mjs,
@@ -72,6 +73,8 @@
         run {
           # Instead of the first start's wizard
           "/usr/local/etc/torrc.d/40_tor_control_panel.conf" = "DisableNetwork 0\n";
+          # Outside Qubes, `update-torbrowser --postinst` does nothing without tb_updater_run
+          "/etc/torbrowser.d/50_user.conf" = "tb_updater_run=true\n";
           "/etc/default/grub.d/99_no_menu.cfg" = "GRUB_TIMEOUT=0\n";
           "/run/update" = ''
             #!/bin/bash
@@ -89,7 +92,7 @@
         } "Type=oneshot\nTimeoutStartSec=40min\nExecStart=/run/update";
 
       gatewayUpdate = update "";
-      workstationUpdate = update "apt-get -y install waypipe\nupdate-torbrowser --postinst";
+      workstationUpdate = update "apt-get -y install waypipe\nupdate-torbrowser --postinst --only-if-newer";
       # Only the browser's window leaves the VM, so it's drawn as a native one
       port = "1414";
       workstationRun = run { "/etc/torbrowser.d/user.js" = userJs; } ''
@@ -108,6 +111,7 @@
           gnutar
           libnotify
           passt
+          pv
           qemu_kvm
           socat
           systemd
@@ -129,8 +133,8 @@
 
           exec 9>"$state/lock"
           if [ "''${1:-}" = --update ]; then
-            # Nothing to do before the first start, nor while browsing
-            if [ ! -e "$vms" ] || ! flock -n 9; then exit 0; fi
+            # Nothing to do while browsing
+            flock -n 9 || exit 0
           else
             # A running update is dropped, to start right away
             systemctl --user stop tor-browser-update.service 2>/dev/null || true
@@ -144,9 +148,8 @@
           dir=$(mktemp -d "''${XDG_RUNTIME_DIR:?}/whonix.XXXXXX")
           stop_gateway() {
             [ -n "''${gateway:-}" ] || return 0
-            printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"system_powerdown"}' |
-              socat -t1 - "UNIX-CONNECT:$dir/qmp" >/dev/null 2>&1 || true
-            timeout 30 tail --pid="$gateway" -f /dev/null || true
+            echo system_powerdown | socat -t1 - "UNIX-CONNECT:$dir/monitor" >/dev/null 2>&1 || true
+            waitpid --timeout 30 "$gateway" 2>/dev/null || true
           }
           cleanup() {
             # The Gateway keeps its disk (Tor's entry relays): shut it down cleanly. An unfinished
@@ -165,7 +168,7 @@
             local name="$1" peer="$2" disk="$3"
             shift 3
             # GRUB hangs without a graphics card
-            exec qemu-system-x86_64 -name "Whonix-$name" -nodefaults -no-user-config \
+            exec qemu-system-x86_64 -name "Whonix-$name" -nodefaults -no-user-config -run-with exit-with-parent=on \
               -machine q35,accel=kvm,vmport=off,hpet=off,pit=off,dump-guest-core=off,mem-merge=off \
               -sandbox on,obsolete=deny,elevateprivileges=deny,spawn=deny,resourcecontrol=deny \
               -display none -device virtio-vga -device virtio-rng-pci -serial "file:$dir/$name.log" \
@@ -182,7 +185,7 @@
             vm Gateway Workstation "$@" -m 1G -smp 2 -cpu host,pmu=off \
               -netdev "stream,id=external,server=off,addr.type=unix,addr.path=$dir/passt" \
               -device virtio-net-pci,netdev=external \
-              -qmp "unix:$dir/qmp,server=on,wait=off" &
+              -monitor "unix:$dir/monitor,server=on,wait=off" &
             gateway=$!
           }
           start_workstation() {
@@ -225,23 +228,23 @@
             trap 'exit 130' INT TERM HUP
           }
 
+          bar() { zenity --progress --auto-close --no-cancel --title "Tor Browser" --text "$1\nOnly needed once." "''${@:2}"; }
           progress() {
-            tail --pid=$$ -f /dev/null | zenity --progress --pulsate --auto-close --no-cancel \
-              --title "Tor Browser" --text "$1\nOnly needed once." &
+            tail --pid=$$ -f /dev/null | bar "$1" --pulsate &
             progress=$!
           }
           first_start() {
             local new="$state/new" name
             mkdir -p "$new"
             verify() { echo "${sha256}  $new/archive" | sha256sum --check --status; }
-            progress "Downloading Whonix (2 GB)..."
             if [ ! -e "$new/archive" ] || ! verify; then
-              curl -fsSL -o "$new/archive" \
-                https://www.whonix.org/download/libvirt/${version}/Whonix-LXQt-${version}.Intel_AMD64.qcow2.libvirt.xz ||
+              curl -fsSL https://www.whonix.org/download/libvirt/${version}/Whonix-LXQt-${version}.Intel_AMD64.qcow2.libvirt.xz |
+                pv --numeric --size ${size} 2> >(bar "Downloading Whonix (2 GB)...") >"$new/archive" ||
                 fail "Couldn't download Whonix"
               verify || fail "The download doesn't match its pinned hash"
             fi
-            tar -C "$new" -xSf "$new/archive"
+            progress "Unpacking Whonix..."
+            tar -C "$new" -xJSf "$new/archive"
             kill "$progress" || true
             cat "$new"/WHONIX_* | zenity --text-info --title "Whonix's license and disclaimer" \
               --width 800 --height 600 --checkbox "I have read and accept them" || fail "License not accepted"
@@ -303,6 +306,7 @@
         systemd.user = {
           services.tor-browser-update = {
             description = "Update Tor Browser's Whonix VMs";
+            unitConfig.ConditionPathExists = "%D/whonix/vms"; # Not before the first start
             serviceConfig = {
               Type = "oneshot";
               ExecStart = "${lib.getExe launcher} --update";
