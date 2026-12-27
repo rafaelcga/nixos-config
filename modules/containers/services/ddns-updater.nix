@@ -40,17 +40,10 @@
                 # %d: the unit's credentials directory
                 CONFIG_FILEPATH = "%d/${credentialName}";
                 PERIOD = "5m";
-                UPDATE_COOLDOWN_PERIOD = "5m";
-                PUBLICIP_FETCHERS = "all";
-                PUBLICIP_HTTP_PROVIDERS = "all";
-                PUBLICIPV4_HTTP_PROVIDERS = "all";
-                PUBLICIPV6_HTTP_PROVIDERS = "all";
-                PUBLICIP_DNS_PROVIDERS = "all";
-                PUBLICIP_DNS_TIMEOUT = "3s";
                 HTTP_TIMEOUT = "10s";
                 LISTENING_ADDRESS = ":${toString cfg.containerPort}";
                 RESOLVER_ADDRESS = "9.9.9.9:53";
-                TZ = "Europe/Madrid";
+                TZ = config.time.timeZone;
               };
             };
 
