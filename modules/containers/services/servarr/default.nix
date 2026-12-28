@@ -253,7 +253,6 @@
             bazarr = 6767;
           };
           dataDir = "/var/lib/servarr";
-          vpn = "mask";
           # Recreated by the apps: logs and artwork (re-downloaded on the next refresh)
           excludeFromBackup = [
             "*/logs/**"

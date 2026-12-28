@@ -7,7 +7,6 @@
       containerPort = 8191;
       memoryLimit = 4;
       dataDir = "/data/metrics";
-      vpn = "mask";
       enableBackup = false;
       environment = {
         SESSION_CACHE_DRIVER = "memory";
