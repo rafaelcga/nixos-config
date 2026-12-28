@@ -94,6 +94,9 @@
                     IgnoreSlowTorrentsForQueueing = true;
                     SlowTorrentsDownloadRate = 100;
                     SlowTorrentsUploadRate = 100;
+                    # Queued seeds don't count towards private trackers' seeding time
+                    MaxActiveUploads = -1;
+                    MaxActiveTorrents = -1;
                     AnonymousModeEnabled = true;
                     Port = portPlaceholder;
                     DefaultSavePath = savePath;
@@ -142,18 +145,32 @@
                     orphaned_dir = "${savePath}/orphaned_data";
                   };
                   cat = { };
-                  # Either must be non-empty; tags are only applied with `tagUpdate`
+                  # Tags torrents with the private flag, for `share_limits.private`
+                  settings.private_tag = "private";
+                  # Either must be non-empty
                   tracker.other.tag = "other";
 
-                  # Ratio 2 or 14 days: stopped by qBittorrent, then removed on the next run
-                  share_limits.default = {
-                    priority = 1;
-                    max_ratio = 2.0;
-                    max_seeding_time = "14d";
-                    cleanup = true;
-                    share_limit_action = "Stop";
-                    add_group_to_tag = false;
-                  };
+                  # Stopped by qBittorrent at a limit, then removed on the next run
+                  share_limits =
+                    let
+                      limits = {
+                        max_seeding_time = "14d";
+                        cleanup = true;
+                        share_limit_action = "Stop";
+                        add_group_to_tag = false;
+                      };
+                    in
+                    {
+                      # No ratio limit: trackers require seeding time whatever the ratio (Milnueve: 96 h)
+                      private = limits // {
+                        priority = 1;
+                        include_any_tags = [ "private" ];
+                      };
+                      default = limits // {
+                        priority = 2;
+                        max_ratio = 2.0;
+                      };
+                    };
 
                   recyclebin = {
                     enabled = true;
@@ -175,6 +192,7 @@
                   remOrphaned = true;
                   remUnregistered = true;
                   shareLimits = true;
+                  tagUpdate = true;
                 };
               };
 
