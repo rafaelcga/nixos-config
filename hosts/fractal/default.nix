@@ -77,8 +77,15 @@
   };
 
   environment.systemPackages = with pkgs; [
+    # Audio interface
+    alsa-scarlett-gui
+    # Gaming
+    umu-launcher
+    # Internet
     google-chrome
     proton-vpn-cli
+    # Office
+    euro-office-desktopeditors
   ];
 
   # Windows has its own ESP on another disk: chainloaded by a non-interactive EDK2 shell

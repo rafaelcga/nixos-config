@@ -1,4 +1,3 @@
-{ pkgs, ... }:
 {
   modules.home-manager = {
     # Apps
@@ -9,11 +8,4 @@
     # Services
     easyeffects.enable = true;
   };
-
-  home.packages = with pkgs; [
-    # Audio interface
-    alsa-scarlett-gui
-    # Gaming
-    umu-launcher
-  ];
 }
