@@ -33,6 +33,10 @@ function update_pkg() {
   if grep -q 'bunDeps = ' "pkgs/$pkg/package.nix"; then
     args+=(--custom-dep=bunDeps)
   fi
+  # Release assets tagged v<version>: ignore pre-releases and other tags
+  if grep -q 'releases/download/v' "pkgs/$pkg/package.nix"; then
+    args+=(--version-regex '^v([0-9.-]+)$')
+  fi
 
   local output change
   if ! output="$(nix-update "$pkg" "${args[@]}" 2>&1)"; then
