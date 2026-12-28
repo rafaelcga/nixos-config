@@ -26,5 +26,6 @@ in
 # Overrides of nixpkgs packages; each gets the original as its `<name>` argument
 // lib.genAttrs [
   "catppuccin-papirus-folders"
+  "euro-office-desktopeditors"
   "papirus-icon-theme"
 ] (name: callPackage name { ${name} = prev.${name}; })
