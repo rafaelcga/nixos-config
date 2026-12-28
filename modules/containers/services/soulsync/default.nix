@@ -149,6 +149,7 @@
         # Superseded by `full_cleanup`
         library_cleanup = false;
         refresh_mirrored = false;
+        refresh_smart_playlists = false;
         player_notify_library = false;
         # No Last.fm or ListenBrainz account connected
         import_lastfm_listening = false;
@@ -186,6 +187,7 @@
         library_retag = true;
         mbid_mismatch_detector = true;
         metadata_gap_filler = true;
+        misfiled_song_repair = true;
         missing_cover_art = true;
         missing_lyrics = true;
         monitored_discography_refresh = true;
@@ -194,6 +196,7 @@
         native_enrichment_sweep = true;
         orphan_file_detector = true;
         path_drift_reconcile = true;
+        provider_id_check = true;
         quality_info_backfill = true;
         quality_profile_audit = true;
         replaygain_filler = true;
