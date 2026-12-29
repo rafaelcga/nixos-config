@@ -71,6 +71,9 @@
   services.flatpak.overrides.settings."org.telegram.desktop".Environment.WEBKIT_GST_DISABLE_GL_SINK =
     "1";
 
+  # Over the 50M of `cachyos-settings`, which only holds about two boots
+  services.journald.settings.Journal.SystemMaxUse = "500M";
+
   programs.appimage = {
     enable = true;
     binfmt = true;
