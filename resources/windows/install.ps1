@@ -196,6 +196,27 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
     }
     $effects = Join-Path $documents 'Wave Link effects.txt'
     Install-File "$bundle\wave-link\effects.txt" $effects
+
+    # LoudMax, the limiter: its licence forbids redistribution, so it comes from the author's link
+    $loudmaxUrl = 'https://www.dropbox.com/scl/fi/awgr2jne5rcfhkllzi3h2/LoudMax_v1_47_WIN_VST3.zip?rlkey=ag0u3ha99bmhvwlhi3rsawgjs&dl=1'
+    $loudmaxZipHash = '0C5804ABB4D3B2A31EB72D7E5E3D5F2912318B122B83C828AAB11B4C03E21B62'
+    $loudmaxTarget = "$env:CommonProgramFiles\VST3\LoudMax.vst3"
+    Invoke-WebRequest $loudmaxUrl -OutFile "$tmp\loudmax.zip" -UseBasicParsing
+    if ((Get-FileHash "$tmp\loudmax.zip" -Algorithm SHA256).Hash -ne $loudmaxZipHash) {
+      throw 'Checksum mismatch for LoudMax, aborting'
+    }
+    Expand-Archive "$tmp\loudmax.zip" "$tmp\loudmax"
+    if ((Test-Path $loudmaxTarget) -and (Get-FileHash "$tmp\loudmax\LoudMax.vst3").Hash -eq (Get-FileHash $loudmaxTarget).Hash) {
+      Write-Host "  unchanged  $loudmaxTarget"
+    } else {
+      $copy = "New-Item -ItemType Directory -Force -Path '$(Split-Path $loudmaxTarget)' | Out-Null; " +
+        "Copy-Item -Force '$tmp\loudmax\LoudMax.vst3' '$loudmaxTarget'"
+      Write-Host '  requesting admin rights to install LoudMax...'
+      $proc = Start-Process powershell -Verb RunAs -Wait -PassThru `
+        -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $copy
+      if ($proc.ExitCode -ne 0) { throw 'Installing LoudMax failed' }
+      Write-Host "  installed  $loudmaxTarget"
+    }
   }
 
   Remove-Item -Recurse -Force $tmp
@@ -208,6 +229,6 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
   Write-Host "  - Telegram theme: Settings > Chat Settings > Chat wallpaper > Choose from file, pick it in $themes, then Keep changes"
   Write-Host '  - Telegram font: Settings > Chat Settings > Font family'
   if ($effects) {
-    Write-Host "  - Wave Link effects: get Elgato EQ and Compressor from the Elgato Marketplace, then follow $effects"
+    Write-Host "  - Wave Link effects: add the mic (Analogue 1 + 2) as a channel, get Elgato EQ and Compressor from the Elgato Marketplace, then follow $effects"
   }
 }

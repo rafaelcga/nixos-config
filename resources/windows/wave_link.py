@@ -94,7 +94,7 @@ def describe(kind: str, fx: Settings) -> list[str]:
             ]
         case "limiter":
             return [
-                "A limiter plugin, such as LoudMax",
+                "LoudMax (installed by install.ps1)",
                 f"Ceiling {fx['threshold']} dB, no added gain",
             ]
         case "deepfilternet" | "rnnoise":
