@@ -1,4 +1,6 @@
 {
+  imports = [ ./easyeffects.nix ];
+
   modules.home-manager = {
     # Apps
     firefox.enable = true;
