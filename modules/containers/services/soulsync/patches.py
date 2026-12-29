@@ -1,5 +1,6 @@
 """SoulSync's WSGI entrypoint (its wsgi.py), patched: see each function."""
 
+import copy
 import functools
 import hashlib
 import inspect
@@ -151,6 +152,18 @@ def drop_repeated_tracks():
     completeness._snapshot_tracks = unique_snapshot_tracks
 
 
+def album_quota():
+    """Count of Spotify's artist album lists today, and when it restarts."""
+    try:
+        quota = json.loads(SPOTIFY_QUOTA_FILE.read_text())
+        # Presumably a day from its first call: the last block ended then
+        if time.time() < quota["resets"]:
+            return {"used": int(quota["used"]), "resets": quota["resets"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return {"used": 0, "resets": time.time() + 86400}
+
+
 def spare_spotify_quota():
     """Ration Spotify's artist album lists, and stop only those when they run out.
 
@@ -167,16 +180,6 @@ def spare_spotify_quota():
     album_list = re.compile(r"(^|/)artists/[^/]+/albums/?($|\?)")
     lock = threading.Lock()
 
-    def load():
-        try:
-            quota = json.loads(SPOTIFY_QUOTA_FILE.read_text())
-            # Presumably a day from its first call: the last block ended then
-            if time.time() < quota["resets"]:
-                return {"used": int(quota["used"]), "resets": quota["resets"]}
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
-        return {"used": 0, "resets": time.time() + 86400}
-
     def save(quota):
         try:
             SPOTIFY_QUOTA_FILE.write_text(json.dumps(quota))
@@ -184,16 +187,16 @@ def spare_spotify_quota():
             logger.exception("Spotify's album quota is not counted")
 
     def refusal(url, why):
-        # Not a 429, which would stop every other Spotify call: SoulSync takes this as no albums,
-        # and asks its next source (Deezer)
-        return spotipy.SpotifyException(403, -1, f"{url}:\n {why}")
+        # A 429 would stop every other Spotify call. SoulSync takes a 404 as no albums and asks its
+        # next source, but any other error as a reason not to
+        return spotipy.SpotifyException(404, -1, f"{url}:\n {why}")
 
     @functools.wraps(call)
     def _internal_call(self, method, url, payload, params):
         if not album_list.search(url):
             return call(self, method, url, payload, params)
         with lock:
-            quota = load()
+            quota = album_quota()
             if quota["used"] >= USED_UP:
                 raise refusal(url, "today's artist album lists are used up")
             if quota["used"] >= BACKGROUND_ALBUM_LISTS and not has_request_context():
@@ -217,6 +220,30 @@ def spare_spotify_quota():
             raise refusal(url, "today's artist album lists are used up") from error
 
     spotipy.Spotify._internal_call = _internal_call
+
+
+def list_albums_without_login():
+    """Open Spotify's artist pages from its public site once the album lists are used up.
+
+    Those pages ask no other source. SoulSync does this itself, but only while Spotify is banned.
+    """
+    from core.spotify_client import SpotifyClient  # ty: ignore[import-not-found]
+
+    get_albums = SpotifyClient.get_artist_albums
+    # Raises now, rather than on every page, if SoulSync renames it
+    free_available = SpotifyClient._free_available
+
+    @functools.wraps(get_albums)
+    def get_artist_albums(self, *args, **kwargs):
+        albums = get_albums(self, *args, **kwargs)
+        if albums or album_quota()["used"] < USED_UP or not free_available(self):
+            return albums
+        # A copy, as the client is shared and its other calls still work
+        client = copy.copy(self)
+        client._budget_exhausted_use_free = True
+        return get_albums(client, *args, **kwargs)
+
+    SpotifyClient.get_artist_albums = get_artist_albums
 
 
 def shrink_discover_refill():
@@ -263,6 +290,13 @@ def install():
                 logger.info("Deezer's repeated tracks are dropped")
             except Exception:
                 logger.exception("Deezer's repeated tracks stay: SoulSync changed")
+            try:
+                list_albums_without_login()
+                logger.info("Spotify's artist pages outlast its quota")
+            except Exception:
+                logger.exception(
+                    "Spotify's artist pages fail without quota: SoulSync changed"
+                )
             try:
                 shrink_discover_refill()
                 logger.info("Discover is refilled from fewer artists")
