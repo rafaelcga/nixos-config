@@ -5,7 +5,7 @@
 # Sets the services' shared password, in three secrets that must agree:
 #   passwords/services          plain text (Trilium, Bazarr, slskd; SoulSync and Homepage log in with it)
 #   qbittorrent/password_hash   PBKDF2-SHA512, qBittorrent's @ByteArray format
-#   passwords/services_bcrypt   bcrypt (AdGuard and ntfy logins)
+#   passwords/services_bcrypt   bcrypt (AdGuard, ntfy and Unmanic logins)
 # Read once from the terminal and only passed through stdin.
 
 set -euo pipefail

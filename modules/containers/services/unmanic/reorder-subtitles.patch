@@ -1,0 +1,27 @@
+--- a/plugin.py
++++ b/plugin.py
+@@ -133,7 +133,7 @@
+             # Test if the mapping is already in the correct order
+             counter = 0
+             for item in self.search_string_stream_mapping + self.unmatched_stream_mapping:
+-                if '-map' in item:
++                if not item.startswith('0:'):
+                     continue
+                 original_position = item.split(':')[-1]
+                 if int(original_position) != int(counter):
+@@ -147,8 +147,13 @@
+     def order_stream_mapping(self):
+         args = ['-c', 'copy']
+         args += self.first_stream_mapping
+-        args += self.search_string_stream_mapping
+-        args += self.unmatched_stream_mapping
++        position = 0
++        for item in self.search_string_stream_mapping + self.unmatched_stream_mapping:
++            if item.startswith('-disposition:'):
++                # Counts the output's streams, not the source's
++                item = '-disposition:s:{}'.format(position)
++                position += 1
++            args.append(item)
+         args += self.last_stream_mapping
+         self.advanced_options += args
+ 

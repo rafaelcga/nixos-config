@@ -1,0 +1,94 @@
+--- a/unmanic/libs/eventmonitor.py
++++ b/unmanic/libs/eventmonitor.py
+@@ -58,6 +58,10 @@
+ from unmanic.libs.filetest import FileTest
+ 
+ 
++# How long a new file must stay the same before it is tested
++SETTLE_SECONDS = 30
++
++
+ class EventHandler(FileSystemEventHandler):
+     """
+     Handle any library file modification events
+@@ -118,6 +122,8 @@
+ 
+         # Create an event queue
+         self.files_to_test = queue.Queue()
++        # (path, library ID): [size and mtime, when they were first seen]
++        self.settling = {}
+ 
+         self.abort_flag = threading.Event()
+         self.abort_flag.clear()
+@@ -137,11 +143,13 @@
+                 self.event.wait(2)
+                 continue
+ 
+-            if not self.files_to_test.empty():
++            while not self.files_to_test.empty():
+                 item = self.files_to_test.get()
+-                pathname = item.get('src_path')
+-                library_id = item.get('library_id')
+-                self.manage_event_queue(pathname, library_id)
++                self.settling.setdefault((item.get('src_path'), item.get('library_id')), [None, 0])
++
++            settled = self.next_settled_file()
++            if settled:
++                self.manage_event_queue(*settled)
+                 continue
+ 
+             # Check if monitor is enabled for at least one library
+@@ -175,6 +183,29 @@
+         self.stop_event_processor()
+         self.logger.info("Leaving EventMonitorManager loop...")
+ 
++    def next_settled_file(self):
++        """
++        Return a (path, library ID) that is no longer being written, if any
++
++        The 'created' event comes when a copy starts, and is the only one that moves and hardlinks send.
++
++        :return:
++        """
++        for key, seen in list(self.settling.items()):
++            try:
++                stat = os.stat(key[0])
++            except OSError:
++                # Moved or deleted since
++                del self.settling[key]
++                continue
++            state = (stat.st_size, stat.st_mtime_ns)
++            if state != seen[0]:
++                self.settling[key] = [state, time.monotonic()]
++            elif time.monotonic() - seen[1] >= SETTLE_SECONDS:
++                del self.settling[key]
++                return key
++        return None
++
+     def system_configuration_is_valid(self):
+         """
+         Check and ensure the system configuration is correct for running
+--- a/unmanic/libs/libraryscanner.py
++++ b/unmanic/libs/libraryscanner.py
+@@ -39,6 +39,7 @@
+ import schedule
+ 
+ from unmanic import config
++from unmanic.libs.eventmonitor import SETTLE_SECONDS
+ from unmanic.libs.filetest import FileTesterThread
+ from unmanic.libs.frontend_push_messages import FrontendPushMessages
+ from unmanic.libs.library import Library
+@@ -439,6 +440,13 @@
+                 if not self.wait_if_paused_or_cancelled(frontend_messages, percent_completed_string or 'Library scan paused'):
+                     break
+ 
++                # Leave files that are still being written to the file monitor or the next scan
++                try:
++                    if 0 <= time.time() - os.path.getmtime(os.path.join(root, file_path)) < SETTLE_SECONDS:
++                        continue
++                except OSError:
++                    pass
++
+                 # Place file's full path in queue to be tested
+                 self.files_to_test.put(os.path.join(root, file_path))
+                 total_file_count += 1

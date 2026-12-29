@@ -119,6 +119,7 @@ lib.mapAttrs mkServiceData {
 
   unmanic = {
     description = "Library optimiser";
+    apiAuth = "password";
     widgetFields = [
       "active_workers"
       "total_workers"

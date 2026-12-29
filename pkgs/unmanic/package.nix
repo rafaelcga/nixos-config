@@ -110,6 +110,10 @@ python3.pkgs.buildPythonApplication {
   inherit version src;
   pyproject = true;
 
+  # Took files still being copied in: wrong size metrics, and could have processed part of a film.
+  # On reviews: drop once upstream's `EventMonitorManager` waits for new files to stop changing
+  patches = [ ./settle.patch ];
+
   build-system = [ python3.pkgs.setuptools ];
 
   nativeBuildInputs = [ git ];
