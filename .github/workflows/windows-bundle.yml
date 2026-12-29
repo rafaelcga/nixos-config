@@ -203,12 +203,15 @@ jobs:
         run: |
           import subprocess
           import sys
+          from pathlib import Path
 
           subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pedalboard==0.9.26"], check=True)
           import numpy as np
           import pedalboard
 
-          plugin = pedalboard.load_plugin("plugins/DeepFilterNet.vst3")
+          # pedalboard opens the DLL itself, not the bundle around it
+          dll = Path("plugins/DeepFilterNet.vst3/Contents/x86_64-win/DeepFilterNet.vst3")
+          plugin = pedalboard.load_plugin(str(dll.resolve()))
           values = {name: parameter.raw_value for name, parameter in plugin.parameters.items()}
           print(values)
           expected = {"denoise_amount": 1, "post_filter": 0.02 / 0.05, "channel_mask_merge": 1}
