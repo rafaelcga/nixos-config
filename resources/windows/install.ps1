@@ -56,8 +56,9 @@
     if ((Get-FileHash $Target -Algorithm SHA256).Hash -ne $Hash) { throw "Checksum mismatch for $File" }
   }
 
-  # Tells running apps that something changed
-  function Send-Broadcast([uint32]$Message, [string]$Setting) {
+  # Tells running apps that something changed. Without a setting, lParam must be null: a
+  # [string] would turn it into '', whose address made Explorer crash
+  function Send-Broadcast([uint32]$Message, [object]$Setting = [NullString]::Value) {
     if (-not ('NixosConfig.User32' -as [type])) {
       Add-Type -Namespace NixosConfig -Name User32 -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -67,6 +68,15 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
     $result = [UIntPtr]::Zero
     # HWND_BROADCAST, SMTO_ABORTIFHUNG
     [NixosConfig.User32]::SendMessageTimeout([IntPtr]0xffff, $Message, [UIntPtr]::Zero, $Setting, 2, 5000, [ref]$result) | Out-Null
+  }
+
+  # Whether the value was different
+  function Set-RegistryValue([string]$Key, [string]$Name, $Value, [string]$Type) {
+    # Hex, as PowerShell 7 reads DWORDs as unsigned
+    $format = { ($args[0] | ForEach-Object { '{0:X}' -f $_ }) -join ',' }
+    if ((& $format (Get-Item $Key).GetValue($Name)) -eq (& $format $Value)) { return $false }
+    Set-ItemProperty $Key $Name $Value -Type $Type
+    return $true
   }
 
   # '#rrggbb' -> bytes R, G, B
@@ -174,19 +184,24 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
         if (-not (Test-Path $key)) { New-Item $key | Out-Null }
       }
       $accent = $colors.accentPalette[3]
-      Set-ItemProperty $personalize AppsUseLightTheme $light -Type DWord
-      Set-ItemProperty $personalize SystemUsesLightTheme $light -Type DWord
-      # Not picked from the wallpaper
-      Set-ItemProperty 'HKCU:\Control Panel\Desktop' AutoColorization 0 -Type DWord
-      Set-ItemProperty $accentKey AccentPalette ([byte[]]($colors.accentPalette | ForEach-Object { (Get-Rgb $_) + [byte]0 })) -Type Binary
-      Set-ItemProperty $accentKey AccentColorMenu (Get-ColorDword $accent 0xFF) -Type DWord
-      Set-ItemProperty $accentKey StartColorMenu (Get-ColorDword $colors.accentPalette[4] 0xFF) -Type DWord
-      Set-ItemProperty $dwm AccentColor (Get-ColorDword $accent 0xFF) -Type DWord
-      Set-ItemProperty $dwm ColorizationColor (Get-ColorDword $accent 0xC4 -Argb) -Type DWord
-      Set-ItemProperty $dwm ColorizationAfterglow (Get-ColorDword $accent 0xC4 -Argb) -Type DWord
-      # WM_SETTINGCHANGE; Explorer (taskbar, Start) may only follow after signing out
-      Send-Broadcast 0x1A 'ImmersiveColorSet'
-      Write-Host "  set        dark mode: $($colors.dark), accent: $accent"
+      $changed = @(
+        Set-RegistryValue $personalize AppsUseLightTheme $light DWord
+        Set-RegistryValue $personalize SystemUsesLightTheme $light DWord
+        # Not picked from the wallpaper
+        Set-RegistryValue 'HKCU:\Control Panel\Desktop' AutoColorization 0 DWord
+        Set-RegistryValue $accentKey AccentPalette ([byte[]]($colors.accentPalette | ForEach-Object { (Get-Rgb $_) + [byte]0 })) Binary
+        Set-RegistryValue $accentKey AccentColorMenu (Get-ColorDword $accent 0xFF) DWord
+        Set-RegistryValue $accentKey StartColorMenu (Get-ColorDword $colors.accentPalette[4] 0xFF) DWord
+        Set-RegistryValue $dwm AccentColor (Get-ColorDword $accent 0xFF) DWord
+        Set-RegistryValue $dwm ColorizationColor (Get-ColorDword $accent 0xC4 -Argb) DWord
+        Set-RegistryValue $dwm ColorizationAfterglow (Get-ColorDword $accent 0xC4 -Argb) DWord
+      ) -contains $true
+      if ($changed) {
+        # WM_SETTINGCHANGE; Explorer (taskbar, Start) may only follow after signing out
+        Send-Broadcast 0x1A 'ImmersiveColorSet'
+      }
+      $status = if ($changed) { 'updated  ' } else { 'unchanged' }
+      Write-Host "  $status  dark mode: $($colors.dark), accent: $accent"
     }
 
     # The sans-serif font, for the current user (no admin rights). A font in use can't be
@@ -197,6 +212,7 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
       $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
       $fontKey = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
       if (-not (Test-Path $fontKey)) { New-Item $fontKey -Force | Out-Null }
+      $changed = $false
       foreach ($font in $fonts) {
         $target = Join-Path $fontDir $font.Name
         try {
@@ -206,9 +222,12 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
           continue
         }
         $kind = if ($font.Extension -eq '.otf') { 'OpenType' } else { 'TrueType' }
-        Set-ItemProperty $fontKey "$($font.BaseName) ($kind)" $target
+        if ((Get-Item $fontKey).GetValue("$($font.BaseName) ($kind)") -ne $target) {
+          Set-ItemProperty $fontKey "$($font.BaseName) ($kind)" $target
+          $changed = $true
+        }
       }
-      Send-Broadcast 0x1D # WM_FONTCHANGE, so running apps list it
+      if ($changed) { Send-Broadcast 0x1D } # WM_FONTCHANGE, so running apps list new ones
     }
 
     # Applied from Telegram itself, which keeps its own copy
