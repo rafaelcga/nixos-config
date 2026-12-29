@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # Create and update the release
+  contents: read
 
 defaults:
   run:
@@ -21,9 +21,15 @@ env:
   TAG: windows-latest
 
 jobs:
-  publish:
-    name: Publish Zed, Firefox, Telegram, Wave Link, font and Catppuccin settings for Windows
+  bundle:
+    name: Build Zed, Firefox, Telegram, Wave Link, font and Catppuccin settings for Windows
     runs-on: ubuntu-latest
+    outputs:
+      bundle-changed: ${{ steps.check.outputs.bundle-changed }}
+      plugins-changed: ${{ steps.check.outputs.plugins-changed }}
+      plugins-fingerprint: ${{ steps.check.outputs.plugins-fingerprint }}
+      lsp-url: ${{ steps.check.outputs.lsp-url }}
+      lsp-sha256: ${{ steps.check.outputs.lsp-sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -31,76 +37,75 @@ jobs:
         with:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      # The fingerprint hashes the provisioned files only: evaluating it builds nothing
-      - name: Compare with the published bundle
+      # The bundle's fingerprint hashes the provisioned files only: evaluating it builds nothing.
+      # The plugins' is LSP's version and this file, and not Airwindows' frequent builds
+      - name: Compare with the published files
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKFLOW_HASH: ${{ hashFiles('.github/workflows/windows-bundle.yml') }}
         run: |
-          new=$(nix eval --raw .#windows-bundle.fingerprint)
-          old=$(gh release download "$TAG" --pattern fingerprint --output - 2>/dev/null || true)
-          if [[ "$new" == "$old" ]]; then
-            echo "::notice title=Windows bundle unchanged::$new is already published; skipping"
-            echo "changed=false" >>"$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >>"$GITHUB_OUTPUT"
-          fi
+          compare() { # <output> <asset> <fingerprint>
+            local old changed=true
+            old=$(gh release download "$TAG" --pattern "$2" --output - 2>/dev/null || true)
+            if [[ "$3" == "$old" ]]; then
+              echo "::notice title=$2 unchanged::$3 is already published"
+              changed=false
+            fi
+            echo "$1=$changed" >>"$GITHUB_OUTPUT"
+          }
+          bundle=$(nix eval --raw .#windows-bundle.fingerprint)
+          lsp=$(nix eval --json .#windows-bundle.lsp)
+          plugins="$(jq -r .version <<<"$lsp") $WORKFLOW_HASH"
+          compare bundle-changed fingerprint "$bundle"
+          compare plugins-changed vst3-plugins.fingerprint "$plugins"
+          {
+            echo "plugins-fingerprint=$plugins"
+            jq -r '"lsp-url=\(.url)", "lsp-sha256=\(.sha256)"' <<<"$lsp"
+          } >>"$GITHUB_OUTPUT"
 
-      - name: Build and publish
-        if: steps.check.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build
+        if: steps.check.outputs.bundle-changed == 'true'
         run: |
           out=$(nix build --no-link --print-out-paths .#windows-bundle)
-          notes="Zed, Firefox, Telegram, Wave Link, Windows Terminal, font and Windows colour settings from $GITHUB_SHA. Install or update on Windows:
+          cp -rL --no-preserve=mode "$out" bundle
 
-          \`\`\`powershell
-          irm https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.ps1 | iex
-          \`\`\`"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.check.outputs.bundle-changed == 'true'
+        with:
+          name: windows-bundle
+          path: bundle
+          retention-days: 1
 
-          if ! gh release view "$TAG" &>/dev/null; then
-            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
-              --title "Windows settings bundle" --notes "$notes"
-          fi
-          gh release upload "$TAG" --clobber \
-            "$out/windows-bundle.zip" "$out/install.ps1" "$out/SHA256SUMS"
-          # Last, so a failed upload is retried by the next run
-          gh release upload "$TAG" --clobber "$out/fingerprint"
-          gh release edit "$TAG" --notes "$notes"
-
-  # For install.ps1. LSP publishes no Windows builds, so it's built as in its own CI
-  vst3-plugins:
-    name: Publish LSP and Airwindows VST3 plugins for Wave Link
-    needs: publish
+  publish:
+    name: Build the VST3 plugins for Wave Link, test and publish
+    needs: bundle
+    if: needs.bundle.outputs.bundle-changed == 'true' || needs.bundle.outputs.plugins-changed == 'true'
     runs-on: windows-2022
     timeout-minutes: 45
+    permissions:
+      contents: write # Create and update the release
     env:
-      # The version EasyEffects uses in nixpkgs, so that presets sound the same
-      LSP_VERSION: 1.2.38
-      LSP_SHA256: 85f1e6784b3f417551723f92eb03a0f8f3e697f990c8ca93bf9a0427bbe3b22c
+      GH_REPO: ${{ github.repository }}
+      BUNDLE_CHANGED: ${{ needs.bundle.outputs.bundle-changed }}
+      PLUGINS_CHANGED: ${{ needs.bundle.outputs.plugins-changed }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Rebuilt when this file changes, and not for each of Airwindows' frequent builds
-      - name: Compare with the published plugins
-        id: check
+      # Only the parts that changed are in new/; the test needs the others too
+      - name: Download the published files
         env:
           GH_TOKEN: ${{ github.token }}
-          FINGERPRINT: ${{ hashFiles('.github/workflows/windows-bundle.yml') }}
         run: |
-          old=$(gh release download "$TAG" --pattern vst3-plugins.fingerprint --output - 2>/dev/null || true)
-          if [[ "$FINGERPRINT" == "$old" ]]; then
-            echo "::notice title=VST3 plugins unchanged::$FINGERPRINT is already published; skipping"
-            echo "changed=false" >>"$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >>"$GITHUB_OUTPUT"
-          fi
-          echo "$FINGERPRINT" >vst3-plugins.fingerprint
+          mkdir -p new release
+          gh release download "$TAG" --dir release || echo "Nothing is published yet"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.BUNDLE_CHANGED == 'true'
+        with:
+          name: windows-bundle
+          path: new
 
       - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
-        if: steps.check.outputs.changed == 'true'
+        if: env.PLUGINS_CHANGED == 'true'
         with:
           msystem: MINGW64
           release: false
@@ -109,15 +114,20 @@ jobs:
             base-devel
             mingw-w64-x86_64-gcc
 
+      # LSP publishes no Windows builds, so it's built as in its own CI
       - name: Build LSP
-        if: steps.check.outputs.changed == 'true'
+        if: env.PLUGINS_CHANGED == 'true'
         shell: msys2 {0}
+        env:
+          URL: ${{ needs.bundle.outputs.lsp-url }}
+          SHA256: ${{ needs.bundle.outputs.lsp-sha256 }}
         run: |
           set -euo pipefail
-          url="https://github.com/lsp-plugins/lsp-plugins/releases/download/$LSP_VERSION/lsp-plugins-src-$LSP_VERSION.tar.gz"
-          curl -fsSL -o lsp.tar.gz "$url"
-          echo "$LSP_SHA256  lsp.tar.gz" | sha256sum -c
+          curl -fsSL -o lsp.tar.gz "$URL"
+          echo "$SHA256  lsp.tar.gz" | sha256sum -c
           tar -xzf lsp.tar.gz
+          # Only the plugins that wave_link.py uses, of some 200
+          sed -Ei '/^  LSP_PLUGINS_/{/_(SHARED|PARA_EQUALIZER)\b/b;/ LSP_PLUGINS_(COMPRESSOR|LIMITER)\b/b;d}' lsp-plugins/plugins.mk
           # Windows PCs don't have the MinGW runtime; LSP leaves out winpthread
           find lsp-plugins -name tools.mk -exec sed -i 's/ -static-libgcc / -static&/' {} +
           make -C lsp-plugins config FEATURES='ui vst3'
@@ -128,7 +138,7 @@ jobs:
           cp -r lsp-plugins/INSTALL/lib/vst3/lsp-plugins.vst3 plugins/
           cp lsp-plugins/COPYING plugins/licenses/LSP-COPYING
           cp lsp-plugins/COPYING.LESSER plugins/licenses/LSP-COPYING.LESSER
-          echo "LSP Plugins: $url" >plugins/licenses/SOURCES
+          echo "LSP Plugins: $URL" >plugins/licenses/SOURCES
 
           # Wave Link couldn't load it
           deps=$(objdump -p plugins/lsp-plugins.vst3/Contents/x86_64-win/lsp-plugins.vst3 | sed -n 's/.*DLL Name: //p')
@@ -140,11 +150,12 @@ jobs:
 
       # MIT, built with JUCE under the GPL. Only the latest build is kept, under this tag
       - name: Add Airwindows
-        if: steps.check.outputs.changed == 'true'
+        if: env.PLUGINS_CHANGED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: baconpaul/airwin2rack
           RELEASE: DAWPlugin
+          FINGERPRINT: ${{ needs.bundle.outputs.plugins-fingerprint }}
         run: |
           read -r asset digest < <(gh release view "$RELEASE" -R "$REPO" --json assets \
             --jq '.assets[] | select(.name | endswith("-Windows.zip")) | "\(.name) \(.digest)"')
@@ -155,13 +166,47 @@ jobs:
           cp airwindows/LICENSE.gpl3 plugins/licenses/Airwindows-LICENSE.gpl3
           echo "Airwindows Consolidated: https://github.com/$REPO, $asset" >>plugins/licenses/SOURCES
 
+          (cd plugins && 7z a -tzip ../new/vst3-plugins.zip . >/dev/null)
+          (cd new && sha256sum vst3-plugins.zip >vst3-plugins.sha256)
+          echo "$FINGERPRINT" >new/vst3-plugins.fingerprint
+
+      # As a user would, in both PowerShell versions: the second run has nothing to do
+      - name: Test the installer
+        shell: powershell
+        run: |
+          Copy-Item new\* release -Force
+          $env:NIXOS_CONFIG_RELEASE = 'http://127.0.0.1:8000'
+          Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', '127.0.0.1', '--directory', 'release' -WindowStyle Hidden
+          Start-Sleep 5
+          New-Item -ItemType Directory -Force "$env:APPDATA\Mozilla\Firefox\Profiles\test" | Out-Null
+
+          $install = 'irm "$env:NIXOS_CONFIG_RELEASE/install.ps1" | iex'
+          powershell -NoProfile -Command $install
+          if ($LASTEXITCODE) { throw 'The first installation failed' }
+          $again = pwsh -NoProfile -Command $install
+          $again
+          if ($LASTEXITCODE) { throw 'The second installation failed' }
+          if ($again -match '^  (installed|updated|removed) ') { throw 'The second installation changed files again' }
+          $plugins = Get-ChildItem "$env:CommonProgramFiles\VST3" -Filter *.vst3
+          if ($plugins.Count -ne 2) { throw "Expected 2 plugins, found: $plugins" }
+
       - name: Publish
-        if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd plugins && 7z a -tzip ../vst3-plugins.zip . >/dev/null)
-          sha256sum vst3-plugins.zip >vst3-plugins.sha256
-          gh release upload "$TAG" --clobber vst3-plugins.zip vst3-plugins.sha256
-          # Last, so a failed upload is retried by the next run
-          gh release upload "$TAG" --clobber vst3-plugins.fingerprint
+          notes="Zed, Firefox, Telegram, Wave Link, Windows Terminal, font and Windows colour settings from $GITHUB_SHA. Install or update on Windows:
+
+          \`\`\`powershell
+          irm https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/install.ps1 | iex
+          \`\`\`"
+
+          if ! gh release view "$TAG" &>/dev/null; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+              --title "Windows settings bundle" --notes "$notes"
+          fi
+          # Fingerprints last, so a failed upload is retried by the next run
+          mkdir -p fingerprints
+          mv new/*fingerprint fingerprints/
+          gh release upload "$TAG" --clobber new/*
+          gh release upload "$TAG" --clobber fingerprints/*
+          gh release edit "$TAG" --notes "$notes"

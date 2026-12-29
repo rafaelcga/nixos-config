@@ -9,11 +9,10 @@ effects.txt lists the effects to add to each Wave Link channel.
 
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-type Settings = dict[str, Any]
 type Ports = dict[str, str]  # LSP port -> value, as written in a settings file
 
 # Ports, options and the defaults of unset keys are those of EasyEffects 8.3.3
@@ -69,6 +68,32 @@ class ExportError(Exception):
     """The preset can't be reproduced in Wave Link."""
 
 
+class Settings(dict[str, Any]):
+    """An effect's settings, which knows those that weren't read."""
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        super().__init__(
+            (key, Settings(value) if isinstance(value, dict) else value)
+            for key, value in data.items()
+        )
+        self.read: set[str] = set()
+
+    def __getitem__(self, key: str) -> Any:
+        self.read.add(key)
+        return super().__getitem__(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        self.read.add(key)
+        return super().get(key, default)
+
+    def unread(self) -> Iterator[str]:
+        for key, value in self.items():
+            if key not in self.read:
+                yield key
+            elif isinstance(value, Settings):
+                yield from (f"{key}.{name}" for name in value.unread())
+
+
 def number(value: float) -> str:
     return repr(float(value))
 
@@ -111,13 +136,11 @@ def sidechain_mix(fx: Settings) -> Ports:
 
 
 def equalizer(fx: Settings) -> Ports:
-    left, right = (
-        [fx[side][f"band{i}"] for i in range(fx["num-bands"])]
-        for side in ("left", "right")
-    )
     # EasyEffects uses the left channel's bands for both unless they're split
-    if fx.get("split-channels") and left != right:
+    if fx.get("split-channels") and fx["left"] != fx["right"]:
         raise ExportError("left and right are equalized separately")
+    fx.pop("right", None)
+    left = [fx["left"][f"band{i}"] for i in range(fx["num-bands"])]
     pitch = fx.get("pitch-left", 0)
     if pitch != fx.get("pitch-right", 0):
         raise ExportError("left and right are pitched separately")
@@ -148,7 +171,7 @@ def equalizer(fx: Settings) -> Ports:
 
 
 def compressor(fx: Settings) -> Ports:
-    sidechain = fx.get("sidechain", {})
+    sidechain = fx.get("sidechain", Settings({}))
     split_source = sidechain.get("stereo-split-source", "Left/Right")
     return {
         **common_gains(fx),
@@ -229,21 +252,24 @@ def other_effect(kind: str, fx: Settings) -> list[str]:
 
 
 def convert(
-    name: str, source: str, preset: Settings
+    name: str, source: str, preset: dict[str, Any]
 ) -> tuple[dict[str, str], list[str]]:
     """Return the LSP settings files, by name, and the lines for effects.txt."""
     files: dict[str, str] = {}
     steps: list[list[str]] = []
     for plugin in preset["plugins_order"]:
-        fx = preset[plugin]
+        fx = Settings(preset[plugin])
         if fx.get("bypass"):
             continue
         kind = plugin.partition("#")[0]
         try:
             if kind in LSP_EFFECTS:
                 title, get_ports = LSP_EFFECTS[kind]
+                ports = get_ports(fx)
+                if unknown := list(fx.unread()):
+                    raise ExportError(f"unknown settings: {', '.join(unknown)}")
                 file = f"{name} {SOURCES[source]} {len(steps) + 1} {kind}.cfg"
-                lines = [f"{port} = {value}" for port, value in get_ports(fx).items()]
+                lines = [f"{port} = {value}" for port, value in ports.items()]
                 files[file] = "\n".join([f"# LSP {title}", *lines, ""])
                 step = [f"{title} (LSP)", f'Import "{file}"']
             else:

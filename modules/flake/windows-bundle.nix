@@ -159,7 +159,21 @@
         };
       };
 
-      fingerprint = builtins.hashString "sha256" (builtins.toJSON (files // built));
+      # With this file, which packs them
+      fingerprint = builtins.hashString "sha256" (
+        builtins.toJSON (files // built) + builtins.readFile ./windows-bundle.nix
+      );
+
+      # EasyEffects' LSP Plugins: the workflow builds the same release for Windows
+      lsp = {
+        inherit (pkgs.lsp-plugins) version;
+        inherit (pkgs.lsp-plugins.src) url;
+        sha256 = builtins.convertHash {
+          hash = pkgs.lsp-plugins.src.outputHash;
+          hashAlgo = "sha256";
+          toHashFormat = "base16";
+        };
+      };
     in
     {
       packages.windows-bundle =
@@ -176,7 +190,7 @@
               "files"
               "easyeffects"
             ];
-            passthru = { inherit fingerprint; };
+            passthru = { inherit fingerprint lsp; };
           }
           ''
             mkdir -p bundle $out
