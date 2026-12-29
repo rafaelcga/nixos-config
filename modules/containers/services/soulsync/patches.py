@@ -2,14 +2,21 @@
 
 import functools
 import hashlib
+import inspect
 import json
 import logging
+import re
+import threading
 import time
 from pathlib import Path
 
 logger = logging.getLogger("soulsync.patches")
 
 SPOTIFY_BAN_FILE = Path("/app/data/spotify_ban.json")
+SPOTIFY_QUOTA_FILE = Path("/app/data/spotify_album_quota.json")
+# Of about 100 a day; the rest is for pages opened in the UI
+BACKGROUND_ALBUM_LISTS = 70
+USED_UP = 1_000_000
 
 
 def respect_spotify_bans():
@@ -144,6 +151,96 @@ def drop_repeated_tracks():
     completeness._snapshot_tracks = unique_snapshot_tracks
 
 
+def spare_spotify_quota():
+    """Ration Spotify's artist album lists, and stop only those when they run out.
+
+    Personal apps get daily quotas per group of endpoints, unpublished. `artists/{id}/albums` has
+    the smallest: it ran out here after 97, 98 and 101 calls whatever their pace, and after about
+    100 in github.com/Oblivios/NewReleases/pull/16, where the others still worked. Albums, tracks
+    and artists share about 440 (github.com/luispflamminger/your_spotify/pull/9). SoulSync stopped
+    using Spotify altogether for the day.
+    """
+    import spotipy  # ty: ignore[import-not-found]
+    from flask import has_request_context  # ty: ignore[import-not-found]
+
+    call = spotipy.Spotify._internal_call
+    album_list = re.compile(r"(^|/)artists/[^/]+/albums/?($|\?)")
+    lock = threading.Lock()
+
+    def load():
+        try:
+            quota = json.loads(SPOTIFY_QUOTA_FILE.read_text())
+            # Presumably a day from its first call: the last block ended then
+            if time.time() < quota["resets"]:
+                return {"used": int(quota["used"]), "resets": quota["resets"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return {"used": 0, "resets": time.time() + 86400}
+
+    def save(quota):
+        try:
+            SPOTIFY_QUOTA_FILE.write_text(json.dumps(quota))
+        except OSError:
+            logger.exception("Spotify's album quota is not counted")
+
+    def refusal(url, why):
+        # Not a 429, which would stop every other Spotify call: SoulSync takes this as no albums,
+        # and asks its next source (Deezer)
+        return spotipy.SpotifyException(403, -1, f"{url}:\n {why}")
+
+    @functools.wraps(call)
+    def _internal_call(self, method, url, payload, params):
+        if not album_list.search(url):
+            return call(self, method, url, payload, params)
+        with lock:
+            quota = load()
+            if quota["used"] >= USED_UP:
+                raise refusal(url, "today's artist album lists are used up")
+            if quota["used"] >= BACKGROUND_ALBUM_LISTS and not has_request_context():
+                raise refusal(
+                    url, "the remaining artist album lists are kept for the UI"
+                )
+            save({**quota, "used": quota["used"] + 1})
+        try:
+            return call(self, method, url, payload, params)
+        except spotipy.SpotifyException as error:
+            wait = str((error.headers or {}).get("Retry-After", ""))
+            if error.reason != "QUOTA_EXCEEDED" or not wait.isdecimal():
+                raise
+            logger.warning(
+                "Spotify's artist album lists ran out after %d calls, for %s s",
+                quota["used"],
+                wait,
+            )
+            with lock:
+                save({"used": USED_UP, "resets": time.time() + int(wait)})
+            raise refusal(url, "today's artist album lists are used up") from error
+
+    spotipy.Spotify._internal_call = _internal_call
+
+
+def shrink_discover_refill():
+    """Refill the Discover page from fewer similar artists each night.
+
+    50 artists with 10 albums each took both quotas (see `spare_spotify_quota`).
+    """
+    from core.watchlist_scanner import (  # ty: ignore[import-not-found]
+        WatchlistScanner,
+    )
+
+    # Artists rotate as Discover shows them, and their tracks stay for a year
+    limits = {"top_artists_limit": 10, "albums_per_artist": 4}
+    populate = WatchlistScanner.populate_discovery_pool
+    # Raises now, rather than every night, if SoulSync renames them
+    inspect.signature(populate).bind_partial(**limits)
+
+    @functools.wraps(populate)
+    def populate_discovery_pool(self, *args, **kwargs):
+        return populate(self, *args, **{**limits, **kwargs})
+
+    WatchlistScanner.populate_discovery_pool = populate_discovery_pool
+
+
 def install():
     from core.startup_application import StartupApplication  # ty: ignore[import-not-found]
 
@@ -166,6 +263,11 @@ def install():
                 logger.info("Deezer's repeated tracks are dropped")
             except Exception:
                 logger.exception("Deezer's repeated tracks stay: SoulSync changed")
+            try:
+                shrink_discover_refill()
+                logger.info("Discover is refilled from fewer artists")
+            except Exception:
+                logger.exception("Discover uses up Spotify's quota: SoulSync changed")
             return loader()
 
         load(self, load_app)
@@ -174,6 +276,13 @@ def install():
 
 
 # The image follows `latest`: an upstream change must not keep SoulSync from starting
+# Before the bans' patch, which would store a used-up quota as a ban on every call
+try:
+    spare_spotify_quota()
+    logger.info("Spotify's artist album lists are rationed")
+except Exception:
+    logger.exception("Spotify's artist album lists may run out: a library changed")
+
 try:
     respect_spotify_bans()
     logger.info("Spotify's bans are waited out in full")

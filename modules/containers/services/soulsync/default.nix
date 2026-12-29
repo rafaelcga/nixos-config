@@ -56,8 +56,8 @@
           };
           # The 1.05 s default drew 503s; some remain, as every SoulSync install shares its User-Agent
           musicbrainz.request_interval = 2;
-          # The 0.35 s default drew a 22 h ban, and 1.5 s another
-          spotify.min_api_interval = 3;
+          # Against bursts only: the day-long bans came from daily quotas (`patches.py`)
+          spotify.min_api_interval = 1;
           # Half LRCLib's limit for identified clients: lyrics only follow imports
           lrclib = {
             request_min_gap_seconds = 1.5;
