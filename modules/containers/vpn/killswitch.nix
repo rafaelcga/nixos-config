@@ -11,14 +11,13 @@
       proton = import ./_proton.nix;
 
       enabledVpns = lib.attrValues (lib.filterAttrs (_: vpn: vpn.enable) cfg.vpns);
-      vpnContainerNames = map (vpn: vpn.containerName) (lib.attrValues cfg.vpns);
 
       vpnAddresses = map (vpn: cfg.services.${vpn.containerName}.address) enabledVpns;
       # Allowlists rather than denylists: any other source (VPN'd, new or made up) is dropped
       directContainers = lib.attrValues (
         lib.filterAttrs (
           name: containerConfig:
-          containerConfig.enable && containerConfig.vpn == null && !lib.elem name vpnContainerNames
+          containerConfig.enable && containerConfig.vpn == null && !lib.elem name cfg.vpnContainerNames
         ) cfg.services
       );
       directAddresses = map (containerConfig: containerConfig.address) directContainers;
@@ -53,8 +52,6 @@
         )
       ) enabledVpns;
 
-      lanSubnets = lib.filter (subnet: !lib.hasInfix ":" subnet) cfg.lanSubnets;
-
       toSet = lib.concatStringsSep ", ";
       fromBridgeToInternet = ''iifname "${cfg.bridge.name}" oifname "${config.modules.nixos.networking.defaultInterface}"'';
     in
@@ -79,7 +76,7 @@
             # All but direct and VPN containers: LAN/VPN subnets only; the internet via a tunnel
             ${fromBridgeToInternet} ip saddr != { ${
               toSet (directAddresses ++ vpnAddresses)
-            } } ip daddr != { ${toSet lanSubnets} } counter drop
+            } } ip daddr != { ${toSet cfg.lanSubnets4} } counter drop
 
             # The VPN containers themselves: only their WireGuard traffic to the endpoints
             ${fromBridgeToInternet} ip saddr { ${toSet vpnAddresses} } meta l4proto != udp counter drop

@@ -614,6 +614,22 @@
           description = "Subnets considered local: allowed to query DNS and, IPv4 ones, bypassing the VPN";
         };
 
+        lanSubnets4 = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = lib.filter (subnet: !lib.hasInfix ":" subnet) cfg.lanSubnets;
+          readOnly = true;
+          internal = true;
+          description = "The IPv4 ones of `lanSubnets`: those bypassing the (IPv4-only) VPN tunnels";
+        };
+
+        vpnContainerNames = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = lib.mapAttrsToList (_: vpn: vpn.containerName) cfg.vpns;
+          readOnly = true;
+          internal = true;
+          description = "Names of the VPN containers, running or not";
+        };
+
         ociNetworks = lib.mkOption {
           type = lib.types.attrsOf (
             lib.types.submodule {

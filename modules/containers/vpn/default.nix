@@ -23,9 +23,6 @@
           )
         ) enabledVpns;
 
-      # Subnets bypassing the (IPv4-only) tunnel: LAN, home VPN, containers
-      lanSubnets = lib.filter (subnet: !lib.hasInfix ":" subnet) cfg.lanSubnets;
-
       mkWireguardConfig =
         vpn:
         let
@@ -36,7 +33,7 @@
             action:
             lib.concatMapStringsSep "\n" (
               block: "${lib.getExe' pkgs.iproute2 "ip"} rule ${action} to ${block} lookup main prio 2500"
-            ) lanSubnets;
+            ) cfg.lanSubnets4;
         in
         ''
           [Interface]

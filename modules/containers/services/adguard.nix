@@ -21,13 +21,12 @@
 
       # Resolve through AdGuard, as public DNS over port 53 can drop out. Not VPN'd ones: it'd leak
       cfg_containers = config.modules.nixos.containers;
-      vpnContainers = lib.mapAttrsToList (_: vpn: vpn.containerName) cfg_containers.vpns;
       usingAdguard =
         engine:
         lib.filterAttrs (
           name: containerConfig:
           name != cfg.name
-          && !lib.elem name vpnContainers
+          && !lib.elem name cfg_containers.vpnContainerNames
           && containerConfig.enable
           && containerConfig.vpn == null
           && containerConfig.engine == engine
