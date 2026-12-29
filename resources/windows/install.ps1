@@ -23,6 +23,14 @@
     Write-Host "  installed  $Target"
   }
 
+  # Runs a command with admin rights; any error in it stops it and the installer
+  function Invoke-Elevated([string]$Command, [string]$Purpose) {
+    Write-Host "  requesting admin rights to $Purpose..."
+    $proc = Start-Process powershell -Verb RunAs -Wait -PassThru `
+      -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', "`$ErrorActionPreference = 'Stop'; $Command"
+    if ($proc.ExitCode -ne 0) { throw "Failed to $Purpose" }
+  }
+
   # '#rrggbb' -> bytes R, G, B
   function Get-Rgb([string]$Hex) {
     [byte[]](1, 3, 5 | ForEach-Object { [Convert]::ToByte($Hex.Substring($_, 2), 16) })
@@ -66,13 +74,9 @@
     if ((Test-Path $target) -and (Get-FileHash $source).Hash -eq (Get-FileHash $target).Hash) {
       Write-Host "  unchanged  $target"
     } else {
-      $copy = "New-Item -ItemType Directory -Force -Path '$firefoxDir\distribution' | Out-Null; " +
+      Invoke-Elevated ("New-Item -ItemType Directory -Force -Path '$firefoxDir\distribution' | Out-Null; " +
         "if (Test-Path '$target') { Copy-Item '$target' '$target.bak-$stamp' }; " +
-        "Copy-Item -Force '$source' '$target'"
-      Write-Host '  requesting admin rights to install policies.json...'
-      $proc = Start-Process powershell -Verb RunAs -Wait -PassThru `
-        -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $copy
-      if ($proc.ExitCode -ne 0) { throw 'Installing Firefox policies failed' }
+        "Copy-Item -Force '$source' '$target'") 'install policies.json'
       Write-Host "  installed  $target"
     }
   }
@@ -187,8 +191,7 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
     Install-File $theme.FullName (Join-Path $themes $theme.Name)
   }
 
-  # Wave Link: EasyEffects' effects as settings for the same LSP plugins. The plugins, and
-  # Airwindows for the mono input, are built or fetched by the workflow that publishes this
+  # Wave Link: EasyEffects' settings for the same LSP plugins, which are published with the bundle
   if (Test-Path "$bundle\wave-link") {
     Write-Host 'Wave Link:'
     $waveLink = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Wave Link'
@@ -198,33 +201,34 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
     $effects = Join-Path $waveLink 'effects.txt'
     Install-File "$bundle\wave-link\effects.txt" $effects
 
-    Invoke-WebRequest "$release/vst3-plugins.zip" -OutFile "$tmp\vst3-plugins.zip" -UseBasicParsing
-    Invoke-WebRequest "$release/vst3-plugins.sha256" -OutFile "$tmp\vst3-plugins.sha256" -UseBasicParsing
-    $pluginsHash = (Get-Content "$tmp\vst3-plugins.sha256").Split(' ')[0]
-    if ((Get-FileHash "$tmp\vst3-plugins.zip" -Algorithm SHA256).Hash -ne $pluginsHash) {
-      throw 'Checksum mismatch for vst3-plugins.zip, aborting'
-    }
-    Expand-Archive "$tmp\vst3-plugins.zip" "$tmp\vst3-plugins"
     $vst3 = "$env:CommonProgramFiles\VST3"
-    $plugins = Get-ChildItem "$tmp\vst3-plugins" -Directory -Filter *.vst3
-    if (-not $plugins) { throw 'vst3-plugins.zip has no VST3 plugins, aborting' }
-    # Program Files can't be written without admin rights, so what was installed is noted here
-    $marker = Join-Path $env:LOCALAPPDATA 'nixos-config\vst3-plugins.sha256'
-    $missing = $plugins | Where-Object { -not (Test-Path (Join-Path $vst3 $_.Name)) }
-    if ((Test-Path $marker) -and (Get-Content $marker) -eq $pluginsHash -and -not $missing) {
-      $plugins | ForEach-Object { Write-Host "  unchanged  $vst3\$($_.Name)" }
+    # What was installed: the hash of the zip, then the plugins in it
+    $marker = Join-Path $env:LOCALAPPDATA 'nixos-config\vst3-plugins.txt'
+    $installedHash, $installed = Get-Content $marker -ErrorAction SilentlyContinue
+    $missing = $installed | Where-Object { -not (Test-Path "$vst3\$_") }
+    Invoke-WebRequest "$release/vst3-plugins.sha256" -OutFile "$tmp\vst3-plugins.sha256" -UseBasicParsing
+    $hash = (Get-Content "$tmp\vst3-plugins.sha256").Split(' ')[0]
+    if ($installed -and -not $missing -and $installedHash -eq $hash) {
+      $installed | ForEach-Object { Write-Host "  unchanged  $vst3\$_" }
+    } elseif (Get-Process Elgato.WaveLink -ErrorAction SilentlyContinue) {
+      # It locks the plugins it has loaded, and only looks for new ones when it starts
+      Write-Warning 'Wave Link is running: quit it from the tray and re-run to install its VST3 plugins'
     } else {
-      $copy = "New-Item -ItemType Directory -Force -Path '$vst3' | Out-Null; " + (($plugins | ForEach-Object {
-            "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue '$vst3\$($_.Name)'; " +
-            "Copy-Item -Recurse '$($_.FullName)' '$vst3\$($_.Name)'"
-          }) -join '; ')
-      Write-Host '  requesting admin rights to install the VST3 plugins...'
-      $proc = Start-Process powershell -Verb RunAs -Wait -PassThru `
-        -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $copy
-      if ($proc.ExitCode -ne 0) { throw 'Installing the VST3 plugins failed' }
+      Invoke-WebRequest "$release/vst3-plugins.zip" -OutFile "$tmp\vst3-plugins.zip" -UseBasicParsing
+      if ((Get-FileHash "$tmp\vst3-plugins.zip" -Algorithm SHA256).Hash -ne $hash) {
+        throw 'Checksum mismatch for vst3-plugins.zip, aborting'
+      }
+      Expand-Archive "$tmp\vst3-plugins.zip" "$tmp\vst3-plugins"
+      $plugins = (Get-ChildItem "$tmp\vst3-plugins" -Directory -Filter *.vst3).Name
+      if (-not $plugins) { throw 'No plugins in vst3-plugins.zip, aborting' }
+      # Removed first: Copy-Item would nest a folder in one that exists
+      $copy = $plugins | ForEach-Object {
+        "if (Test-Path '$vst3\$_') { Remove-Item -Recurse -Force '$vst3\$_' }; Copy-Item -Recurse '$tmp\vst3-plugins\$_' '$vst3\$_'"
+      }
+      Invoke-Elevated "New-Item -ItemType Directory -Force -Path '$vst3' | Out-Null; $($copy -join '; ')" 'install VST3 plugins'
       New-Item -ItemType Directory -Force -Path (Split-Path $marker) | Out-Null
-      Set-Content $marker $pluginsHash
-      $plugins | ForEach-Object { Write-Host "  installed  $vst3\$($_.Name)" }
+      Set-Content $marker (@($hash) + $plugins)
+      $plugins | ForEach-Object { Write-Host "  installed  $vst3\$_" }
     }
   }
 
