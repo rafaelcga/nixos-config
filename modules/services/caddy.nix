@@ -68,6 +68,10 @@
             Referrer-Policy strict-origin-when-cross-origin
         }
         header -Server
+      ''
+      # Caddy advertises HTTP/3 on the port it listens on, which outside clients can't reach
+      + lib.optionalString (cfg.externalPort != 443) ''
+        header Alt-Svc `h3=":${toString cfg.externalPort}"; ma=86400`
       '';
 
       abortNonLocal = ''
@@ -298,7 +302,7 @@
           type = lib.types.port;
           default = 443;
           example = 4433;
-          description = "HTTPS port clients use to reach Caddy (e.g. a router port forward)";
+          description = "HTTPS port clients use to reach Caddy (e.g. a router port forward, TCP and UDP for HTTP/3)";
         };
 
         externalPortSuffix = lib.mkOption {
@@ -387,14 +391,14 @@
               };
             };
           }
-          # Clients resolving the domain to this host skip the router's port forward
+          # Clients resolving the domain to this host skip the router's port forward. UDP: HTTP/3
           (lib.mkIf (cfg.externalPort != 443) {
             networking.nftables.tables.caddy-external-port = {
               family = "inet";
               content = ''
                 chain prerouting {
                   type nat hook prerouting priority dstnat; policy accept;
-                  fib daddr type local tcp dport ${toString cfg.externalPort} redirect to :443
+                  fib daddr type local meta l4proto { tcp, udp } th dport ${toString cfg.externalPort} redirect to :443
                 }
               '';
             };

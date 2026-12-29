@@ -35,7 +35,7 @@
     # Services
     caddy = {
       enable = true;
-      externalPort = 4433; # Router port forward to 443
+      externalPort = 4433; # Router port forward to 443, TCP and UDP
     };
     crowdsec.enable = true;
     # Containers
