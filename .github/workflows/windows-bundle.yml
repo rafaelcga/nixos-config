@@ -82,7 +82,7 @@ jobs:
     needs: bundle
     if: needs.bundle.outputs.bundle-changed == 'true' || needs.bundle.outputs.plugins-changed == 'true'
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: write # Create and update the release
     env:
@@ -148,6 +148,79 @@ jobs:
             exit 1
           fi
 
+      # EasyEffects' noise remover. Its fixed settings and defaults are changed to EasyEffects',
+      # which wave_link.py expects
+      - name: Build DeepFilterNet
+        if: env.PLUGINS_CHANGED == 'true'
+        env:
+          REPO: https://github.com/Rygtx/DeepFilterNet-VST
+          REV: 7dc936c47e716de8e416c763e2abfdece3b0e899 # 2026.7.16.5
+          # Without the Visual C++ runtime, which Windows doesn't come with
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          git init -q dfn
+          cd dfn
+          git config core.longpaths true
+          git fetch -q --depth 1 "$REPO" "$REV"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --depth 1
+
+          change() { # <file> <old> <new>
+            if [[ $(grep -c "$2" "$1") != 1 ]]; then
+              echo "::error::Expected '$2' once in $1"
+              exit 1
+            fi
+            sed -i "s/$2/$3/" "$1"
+          }
+          change rust/deepfilter_runtime_bridge/src/lib.rs \
+            'with_thresholds(-15.0, 35.0, 35.0)' 'with_thresholds(-10.0, 30.0, 20.0)'
+          processor=DeepFilterNetVst/PluginProcessor.cpp
+          change $processor '^        0.0f,' '        0.02f,' # Post Filter
+          change $processor '^        0));' '        2));' # Channel Mask Merge: mean
+          git diff
+
+          cmake -S DeepFilterNetVst -B build -G 'Visual Studio 17 2022' -A x64 \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build build --config Release --parallel --target DeepFilterNetVst_VST3
+
+          cd ..
+          cp -r dfn/build/DeepFilterNetVst_artefacts/Release/VST3/DeepFilterNet.vst3 plugins/
+          if grep -aiqE 'vcruntime140|msvcp140' plugins/DeepFilterNet.vst3/Contents/x86_64-win/DeepFilterNet.vst3; then
+            echo "::error::DeepFilterNet needs the Visual C++ runtime"
+            exit 1
+          fi
+          cp dfn/LICENSE plugins/licenses/DeepFilterNet-VST-LICENSE
+          for license in LICENSE LICENSE-APACHE LICENSE-MIT; do
+            cp "dfn/extern/DeepFilterNet/$license" "plugins/licenses/DeepFilterNet-$license"
+          done
+          echo "DeepFilterNet-VST: $REPO/tree/$REV, changed and built by" \
+            "https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/.github/workflows/windows-bundle.yml" \
+            >>plugins/licenses/SOURCES
+
+      - name: Test DeepFilterNet
+        if: env.PLUGINS_CHANGED == 'true'
+        shell: python
+        run: |
+          import subprocess
+          import sys
+
+          subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pedalboard==0.9.26"], check=True)
+          import numpy as np
+          import pedalboard
+
+          plugin = pedalboard.load_plugin("plugins/DeepFilterNet.vst3")
+          values = {name: parameter.raw_value for name, parameter in plugin.parameters.items()}
+          print(values)
+          expected = {"denoise_amount": 1, "post_filter": 0.02 / 0.05, "channel_mask_merge": 1}
+          for name, value in expected.items():
+              assert abs(values[name] - value) < 0.01, name
+
+          noise = np.random.default_rng(0).normal(0, 0.05, (2, 5 * 48000)).astype(np.float32)
+          output = plugin(noise, 48000)[:, 48000:]
+          reduction = 20 * np.log10(noise.std() / max(output.std(), 1e-9))
+          print(f"Noise reduced by {reduction:.0f} dB")
+          assert reduction > 20
+
       # MIT, built with JUCE under the GPL. Only the latest build is kept, under this tag
       - name: Add Airwindows
         if: env.PLUGINS_CHANGED == 'true'
@@ -188,7 +261,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'The second installation failed' }
           if ($again -match '^  (installed|updated|removed) ') { throw 'The second installation changed files again' }
           $plugins = Get-ChildItem "$env:CommonProgramFiles\VST3" -Filter *.vst3
-          if ($plugins.Count -ne 2) { throw "Expected 2 plugins, found: $plugins" }
+          if ($plugins.Count -ne 3) { throw "Expected 3 plugins, found: $plugins" }
 
       - name: Publish
         env:
