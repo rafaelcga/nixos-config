@@ -67,3 +67,109 @@ jobs:
           # Last, so a failed upload is retried by the next run
           gh release upload "$TAG" --clobber "$out/fingerprint"
           gh release edit "$TAG" --notes "$notes"
+
+  # install.ps1 copies these to the VST3 folder for Wave Link. LSP publishes no Windows
+  # builds, so it's built here from its source release, as LSP's own CI does
+  vst3-plugins:
+    name: Build LSP and fetch Airwindows VST3 plugins for Wave Link
+    needs: publish
+    runs-on: windows-2022
+    timeout-minutes: 150
+    env:
+      # https://github.com/lsp-plugins/lsp-plugins/releases
+      LSP_VERSION: 1.2.38
+      LSP_SHA256: 85f1e6784b3f417551723f92eb03a0f8f3e697f990c8ca93bf9a0427bbe3b22c
+      # Airwindows Consolidated only publishes its latest build, under this tag
+      AIRWINDOWS_REPO: baconpaul/airwin2rack
+      AIRWINDOWS_TAG: DAWPlugin
+    steps:
+      - name: Compare with the published plugins
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          airwindows=$(gh release view "$AIRWINDOWS_TAG" -R "$AIRWINDOWS_REPO" --json assets \
+            --jq '.assets[] | select(.name | endswith("-Windows.zip")) | "\(.name) \(.digest)"')
+          if [[ $(wc -l <<<"$airwindows") -ne 1 || "$airwindows" != *" sha256:"* ]]; then
+            echo "::error::Expected one Airwindows Windows zip with a digest, got: $airwindows"
+            exit 1
+          fi
+          new="lsp $LSP_VERSION $LSP_SHA256, airwindows $airwindows"
+          old=$(gh release download "$TAG" -R "$GITHUB_REPOSITORY" \
+            --pattern vst3-plugins.fingerprint --output - 2>/dev/null || true)
+          if [[ "$new" == "$old" ]]; then
+            echo "::notice title=VST3 plugins unchanged::$new is already published; skipping"
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+          {
+            echo "fingerprint=$new"
+            echo "airwindows-asset=${airwindows%% *}"
+            echo "airwindows-sha256=${airwindows##*sha256:}"
+          } >>"$GITHUB_OUTPUT"
+
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        if: steps.check.outputs.changed == 'true'
+        with:
+          msystem: MINGW64
+          release: false
+          update: false
+          install: >-
+            base-devel
+            mingw-w64-x86_64-gcc
+
+      - name: Build LSP
+        if: steps.check.outputs.changed == 'true'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          curl -fsSL -o lsp.tar.gz \
+            "https://github.com/lsp-plugins/lsp-plugins/releases/download/$LSP_VERSION/lsp-plugins-src-$LSP_VERSION.tar.gz"
+          echo "$LSP_SHA256  lsp.tar.gz" | sha256sum -c
+          tar -xzf lsp.tar.gz
+          cd lsp-plugins
+          make config FEATURES='ui vst3'
+          make -j"$(nproc)"
+          make install PREFIX="$PWD/../lsp-install"
+          cd ..
+          mkdir -p plugins/licenses
+          find lsp-install -name '*.vst3' -prune -exec cp -r -t plugins {} +
+          cp lsp-plugins/COPYING plugins/licenses/LSP-COPYING
+          cp lsp-plugins/COPYING.LESSER plugins/licenses/LSP-COPYING.LESSER
+          ls plugins
+          # Wave Link loads plugins without the MinGW runtime
+          find plugins -type f -name '*.vst3' -print0 | while IFS= read -r -d '' dll; do
+            deps=$(objdump -p "$dll" | sed -n 's/.*DLL Name: //p')
+            echo "$dll: $(tr '\n' ' ' <<<"$deps")"
+            if grep -iqE 'libstdc|libgcc|libwinpthread' <<<"$deps"; then
+              echo "::error::$dll needs the MinGW runtime"
+              exit 1
+            fi
+          done
+
+      - name: Add Airwindows
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ steps.check.outputs.airwindows-asset }}
+          SHA256: ${{ steps.check.outputs.airwindows-sha256 }}
+        run: |
+          gh release download "$AIRWINDOWS_TAG" -R "$AIRWINDOWS_REPO" --pattern "$ASSET" --output airwindows.zip
+          echo "$SHA256  airwindows.zip" | sha256sum -c
+          7z x -oairwindows airwindows.zip >/dev/null
+          cp -r "airwindows/Airwindows Consolidated.vst3" plugins/
+          cp airwindows/LICENSE.gpl3 plugins/licenses/Airwindows-Consolidated-LICENSE.gpl3
+
+      - name: Publish
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FINGERPRINT: ${{ steps.check.outputs.fingerprint }}
+        run: |
+          (cd plugins && 7z a -tzip ../vst3-plugins.zip . >/dev/null)
+          sha256sum vst3-plugins.zip | sed 's/ \*/  /' >vst3-plugins.sha256
+          echo "$FINGERPRINT" >vst3-plugins.fingerprint
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber vst3-plugins.zip vst3-plugins.sha256
+          # Last, so a failed upload is retried by the next run
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber vst3-plugins.fingerprint

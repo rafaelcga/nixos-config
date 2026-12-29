@@ -187,35 +187,44 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
     Install-File $theme.FullName (Join-Path $themes $theme.Name)
   }
 
-  # Wave Link: EasyEffects' equalizers as Elgato EQ presets; the other effects are set by hand
+  # Wave Link: EasyEffects' effects as settings for the same LSP plugins. The plugins, and
+  # Airwindows for the mono input, are built or fetched by the workflow that publishes this
   if (Test-Path "$bundle\wave-link") {
     Write-Host 'Wave Link:'
-    $documents = [Environment]::GetFolderPath('MyDocuments')
-    foreach ($preset in Get-ChildItem "$bundle\wave-link\eq" -Filter *.xml -ErrorAction SilentlyContinue) {
-      Install-File $preset.FullName (Join-Path $documents "VST3 Presets\Elgato\EQ\$($preset.Name)")
+    $waveLink = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Wave Link'
+    foreach ($config in Get-ChildItem "$bundle\wave-link\lsp" -Filter *.cfg -ErrorAction SilentlyContinue) {
+      Install-File $config.FullName (Join-Path $waveLink $config.Name)
     }
-    $effects = Join-Path $documents 'Wave Link effects.txt'
+    $effects = Join-Path $waveLink 'effects.txt'
     Install-File "$bundle\wave-link\effects.txt" $effects
 
-    # LoudMax, the limiter: its licence forbids redistribution, so it comes from the author's link
-    $loudmaxUrl = 'https://www.dropbox.com/scl/fi/awgr2jne5rcfhkllzi3h2/LoudMax_v1_47_WIN_VST3.zip?rlkey=ag0u3ha99bmhvwlhi3rsawgjs&dl=1'
-    $loudmaxZipHash = '0C5804ABB4D3B2A31EB72D7E5E3D5F2912318B122B83C828AAB11B4C03E21B62'
-    $loudmaxTarget = "$env:CommonProgramFiles\VST3\LoudMax.vst3"
-    Invoke-WebRequest $loudmaxUrl -OutFile "$tmp\loudmax.zip" -UseBasicParsing
-    if ((Get-FileHash "$tmp\loudmax.zip" -Algorithm SHA256).Hash -ne $loudmaxZipHash) {
-      throw 'Checksum mismatch for LoudMax, aborting'
+    Invoke-WebRequest "$release/vst3-plugins.zip" -OutFile "$tmp\vst3-plugins.zip" -UseBasicParsing
+    Invoke-WebRequest "$release/vst3-plugins.sha256" -OutFile "$tmp\vst3-plugins.sha256" -UseBasicParsing
+    $pluginsHash = (Get-Content "$tmp\vst3-plugins.sha256").Split(' ')[0]
+    if ((Get-FileHash "$tmp\vst3-plugins.zip" -Algorithm SHA256).Hash -ne $pluginsHash) {
+      throw 'Checksum mismatch for vst3-plugins.zip, aborting'
     }
-    Expand-Archive "$tmp\loudmax.zip" "$tmp\loudmax"
-    if ((Test-Path $loudmaxTarget) -and (Get-FileHash "$tmp\loudmax\LoudMax.vst3").Hash -eq (Get-FileHash $loudmaxTarget).Hash) {
-      Write-Host "  unchanged  $loudmaxTarget"
+    Expand-Archive "$tmp\vst3-plugins.zip" "$tmp\vst3-plugins"
+    $vst3 = "$env:CommonProgramFiles\VST3"
+    $plugins = Get-ChildItem "$tmp\vst3-plugins" -Directory -Filter *.vst3
+    if (-not $plugins) { throw 'vst3-plugins.zip has no VST3 plugins, aborting' }
+    # Program Files can't be written without admin rights, so what was installed is noted here
+    $marker = Join-Path $env:LOCALAPPDATA 'nixos-config\vst3-plugins.sha256'
+    $missing = $plugins | Where-Object { -not (Test-Path (Join-Path $vst3 $_.Name)) }
+    if ((Test-Path $marker) -and (Get-Content $marker) -eq $pluginsHash -and -not $missing) {
+      $plugins | ForEach-Object { Write-Host "  unchanged  $vst3\$($_.Name)" }
     } else {
-      $copy = "New-Item -ItemType Directory -Force -Path '$(Split-Path $loudmaxTarget)' | Out-Null; " +
-        "Copy-Item -Force '$tmp\loudmax\LoudMax.vst3' '$loudmaxTarget'"
-      Write-Host '  requesting admin rights to install LoudMax...'
+      $copy = "New-Item -ItemType Directory -Force -Path '$vst3' | Out-Null; " + (($plugins | ForEach-Object {
+            "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue '$vst3\$($_.Name)'; " +
+            "Copy-Item -Recurse '$($_.FullName)' '$vst3\$($_.Name)'"
+          }) -join '; ')
+      Write-Host '  requesting admin rights to install the VST3 plugins...'
       $proc = Start-Process powershell -Verb RunAs -Wait -PassThru `
         -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $copy
-      if ($proc.ExitCode -ne 0) { throw 'Installing LoudMax failed' }
-      Write-Host "  installed  $loudmaxTarget"
+      if ($proc.ExitCode -ne 0) { throw 'Installing the VST3 plugins failed' }
+      New-Item -ItemType Directory -Force -Path (Split-Path $marker) | Out-Null
+      Set-Content $marker $pluginsHash
+      $plugins | ForEach-Object { Write-Host "  installed  $vst3\$($_.Name)" }
     }
   }
 
@@ -229,6 +238,6 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
   Write-Host "  - Telegram theme: Settings > Chat Settings > Chat wallpaper > Choose from file, pick it in $themes, then Keep changes"
   Write-Host '  - Telegram font: Settings > Chat Settings > Font family'
   if ($effects) {
-    Write-Host "  - Wave Link effects: add the mic (Analogue 1 + 2) as a channel, get Elgato EQ and Compressor from the Elgato Marketplace, then follow $effects"
+    Write-Host "  - Wave Link effects: add the mic as a channel, then follow $effects"
   }
 }
