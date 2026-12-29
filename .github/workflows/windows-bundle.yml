@@ -118,6 +118,8 @@ jobs:
           curl -fsSL -o lsp.tar.gz "$url"
           echo "$LSP_SHA256  lsp.tar.gz" | sha256sum -c
           tar -xzf lsp.tar.gz
+          # Windows PCs don't have the MinGW runtime; LSP leaves out winpthread
+          find lsp-plugins -name tools.mk -exec sed -i 's/ -static-libgcc / -static&/' {} +
           make -C lsp-plugins config FEATURES='ui vst3'
           make -C lsp-plugins -j"$(nproc)"
           make -C lsp-plugins install
@@ -128,7 +130,7 @@ jobs:
           cp lsp-plugins/COPYING.LESSER plugins/licenses/LSP-COPYING.LESSER
           echo "LSP Plugins: $url" >plugins/licenses/SOURCES
 
-          # Windows PCs don't have the MinGW runtime
+          # Wave Link couldn't load it
           deps=$(objdump -p plugins/lsp-plugins.vst3/Contents/x86_64-win/lsp-plugins.vst3 | sed -n 's/.*DLL Name: //p')
           echo "$deps"
           if grep -iE 'libstdc|libgcc|libwinpthread' <<<"$deps"; then
