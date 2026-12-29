@@ -13,6 +13,12 @@
       telegramTheme = host.modules.nixos.catppuccin.telegram.theme;
       inherit (host.modules.nixos) fonts;
 
+      # Without the fallback for other hardware
+      easyeffectsPresets = lib.optionalAttrs hm.services.easyeffects.enable (
+        removeAttrs hm.services.easyeffects.extraPresets [ "default" ]
+      );
+      waveLinkExporter = "${inputs.self}/resources/windows/wave_link.py";
+
       zedTheme = hm.xdg.configFile."zed/themes/catppuccin.json".source or null;
       # Catppuccin stylesheets (modules/apps/firefox/catppuccin.nix)
       firefoxStyles = lib.filterAttrs (_: css: css != "") {
@@ -139,15 +145,21 @@
           ];
         };
 
-      # Binary files, copied in at build time; fingerprinted by what they hold
-      binaries = {
+      # Made at build time; fingerprinted by what they hold or are made from
+      built = {
         telegram = telegramTheme.content;
       }
       // lib.optionalAttrs fonts.enable {
         fonts = "${fonts.sansSerif.family} ${fonts.sansSerif.package.name}";
+      }
+      // lib.optionalAttrs (easyeffectsPresets != { }) {
+        wave-link = {
+          presets = easyeffectsPresets;
+          exporter = builtins.readFile waveLinkExporter;
+        };
       };
 
-      fingerprint = builtins.hashString "sha256" (builtins.toJSON (files // binaries));
+      fingerprint = builtins.hashString "sha256" (builtins.toJSON (files // built));
     in
     {
       packages.windows-bundle =
@@ -155,10 +167,15 @@
           {
             nativeBuildInputs = with pkgs; [
               jq
+              python3
               zip
             ];
             files = builtins.toJSON files;
-            passAsFile = [ "files" ];
+            easyeffects = builtins.toJSON easyeffectsPresets;
+            passAsFile = [
+              "files"
+              "easyeffects"
+            ];
             passthru = { inherit fingerprint; };
           }
           ''
@@ -181,6 +198,14 @@
               find "$dir" -maxdepth 1 -type f \( -name '*.ttf' -o -name '*.otf' \) ! -name '*\[*' \
                 -exec cp -t bundle/fonts {} +
               [[ -n "$(ls bundle/fonts)" ]]
+            ''}
+            ${lib.optionalString (easyeffectsPresets != { }) ''
+              mkdir -p easyeffects/{input,output}
+              jq -r 'to_entries[] | .key as $name | .value | keys[] | [., $name] | @tsv' "$easyeffectsPath" |
+                while IFS=$'\t' read -r source name; do
+                  jq --arg n "$name" '.[$n]' "$easyeffectsPath" >"easyeffects/$source/$name.json"
+                done
+              python3 -I ${waveLinkExporter} easyeffects bundle/wave-link
             ''}
 
             (cd bundle && zip -qrX "$out/windows-bundle.zip" .)
