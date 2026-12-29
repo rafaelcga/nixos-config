@@ -35,8 +35,6 @@
 
       config = lib.mkIf cfg.enable {
         hardware.steam-hardware.enable = true; # Steam controllers and such
-        # Proton uses it when present, but nothing autoloads it
-        boot.kernelModules = lib.mkIf (!config.boot.isContainer) [ "ntsync" ];
         programs.steam = {
           enable = true;
           package = lib.mkIf (!cfg.preferNonDefaultGpu) (

@@ -84,6 +84,7 @@
         };
 
         boot = {
+          # Proton uses it when present, but nothing autoloads it
           kernelModules = [ "ntsync" ];
 
           # The initrd only gets NixOS' own modprobe file, but may load the GPU drivers
