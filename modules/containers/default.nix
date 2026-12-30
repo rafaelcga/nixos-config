@@ -120,6 +120,10 @@ in
           ++ lib.optional (ociContainers != { }) "podman-update-images"
           ++ lib.optional (userMountPaths != [ ]) "setfacl-user-mounts";
 
+        modules.nixos.scheduler.background.services = lib.mapAttrsToList (
+          _: containerConfig: containerConfig.serviceName
+        ) (lib.filterAttrs (_: containerConfig: containerConfig.background) enabledContainers);
+
         modules.nixos.caddy.virtualHosts = lib.mkIf config.modules.nixos.caddy.enable (
           lib.concatMapAttrs (
             _: containerConfig:
@@ -566,6 +570,8 @@ in
                 ++ lib.optional (
                   containerConfig.memoryLimit != null
                 ) "--memory=${toString containerConfig.memoryLimit}g"
+                # Its scope is outside the service, which only passes on `Nice`
+                ++ lib.optional containerConfig.background "--cgroup-parent=${config.modules.nixos.scheduler.background.slice}"
                 ++ lib.optional (ociHostId != 0) "--user=${toString ociHostId}:${toString ociHostId}"
                 ++ containerConfig.extraOptions;
 

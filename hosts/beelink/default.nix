@@ -1,7 +1,7 @@
 {
   modules.nixos = {
     # System
-    scheduler.mode = "Server";
+    scheduler.enable = false; # EEVDF enforces the background services' weight; scx_lavd doesn't
     networking = {
       staticIp = "192.168.1.2";
       defaultInterface = "enp1s0";

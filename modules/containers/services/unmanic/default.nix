@@ -41,6 +41,7 @@
           uid = 8;
           containerPort = 8888;
           memoryLimit = 6;
+          background = true;
           dataDir = "/var/lib/unmanic";
           gpuPassthrough = lib.mkDefault true;
           userMounts."/media" = {
@@ -79,10 +80,6 @@
         };
       }
       (lib.mkIf cfg.enable {
-        # Yields the CPU to the others (default: 100) under EEVDF, the fallback: scx_lavd ignores cgroup
-        # weights and goes by `Nice`, below. No IOWeight: NVMe's `none` scheduler ignores it
-        systemd.services.${cfg.serviceName}.serviceConfig.CPUWeight = 20;
-
         containers.unmanic.config.services.caddy = {
           enable = true;
           # Plain HTTP on the LAN, as before
@@ -147,8 +144,6 @@
             WorkingDirectory = cfg.dataDir;
             Restart = "always";
             RestartSec = 30;
-            # Inherited by its ffmpeg workers, as Cobalt's `PROCESSING_PRIORITY`
-            Nice = 10;
 
             ProtectSystem = true; # Writes to the library and its data
             RemoveIPC = true;

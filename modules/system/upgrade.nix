@@ -32,7 +32,11 @@
           };
         }
         (lib.mkIf cfg.enable {
-          modules.nixos.notify.onFailure = [ "nixos-upgrade" ];
+          modules.nixos = {
+            notify.onFailure = [ "nixos-upgrade" ];
+            # As root, it builds in its own unit instead of the daemon's
+            scheduler.background.services = [ "nixos-upgrade" ];
+          };
 
           system.autoUpgrade = {
             enable = true;

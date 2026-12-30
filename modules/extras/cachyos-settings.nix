@@ -1,5 +1,6 @@
-# All that CachyOS' `cachyos-settings` package sets up, except what contacts its servers. Its files
-# are used as they are, unless NixOS writes the same setting: its option then defaults to upstream's.
+# All that CachyOS' `cachyos-settings` package sets up, except what contacts its servers and ananicy,
+# whose renicing would override `system/scheduler.nix`. Its files are used as they are, unless NixOS
+# writes the same setting: its option then defaults to upstream's.
 {
   flake.modules.nixos.cachyos-settings =
     {
@@ -36,9 +37,6 @@
 
       config = lib.mkIf cfg.enable {
         services = {
-          # Its renicing skews sched_ext's own latency heuristics
-          ananicy.enable = lib.mkDefault (!config.modules.nixos.scheduler.enable);
-
           resolved.enable = lib.mkDefault true;
 
           udev = {

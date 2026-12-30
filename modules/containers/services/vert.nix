@@ -51,6 +51,7 @@
             uid = 21;
             containerPort = 24153;
             memoryLimit = 4;
+            background = true;
             # Stateless: input and output are transient, wiped at start
             enableBackup = false;
             gpuPassthrough = lib.mkDefault true;
@@ -89,9 +90,6 @@
         };
       })
       (lib.mkIf vertd.enable {
-        # Conversions yield the CPU to the other containers, as unmanic's
-        systemd.services.${vertd.serviceName}.serviceConfig.CPUWeight = 20;
-
         containers.vertd.config =
           { config, ... }:
           {
@@ -108,8 +106,6 @@
                 ExecStart = lib.getExe pkgs.local.vertd;
                 User = user.name;
                 Group = user.group;
-                # Inherited by its ffmpeg workers
-                Nice = 10;
                 Restart = "always";
                 RestartSec = 10;
 

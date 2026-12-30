@@ -416,6 +416,15 @@
               '';
             };
 
+            background = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = ''
+                Whether the container yields the CPU to everything else (`scheduler.background`),
+                e.g. for transcodes
+              '';
+            };
+
             vpn = lib.mkOption {
               type = lib.types.nullOr (lib.types.enum (lib.attrNames cfg.vpns));
               default = null;

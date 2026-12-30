@@ -71,8 +71,8 @@
           };
         };
 
-        # Builds yield the CPU to everything else. Not `daemonCPUSchedPolicy`: scx_lavd ignores `batch`
-        systemd.services.nix-daemon.serviceConfig.Nice = 10;
+        # Builds. Not `daemonCPUSchedPolicy`: scx_lavd ignores `batch`
+        modules.nixos.scheduler.background.services = [ "nix-daemon" ];
 
         programs.nh = {
           enable = true;
