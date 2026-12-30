@@ -1,5 +1,7 @@
 { pkgs, ... }:
 {
+  imports = [ ./scarlett-driver.nix ];
+
   modules.nixos = {
     # System
     scheduler.mode = "Gaming";
