@@ -154,7 +154,8 @@
                   restart
 
                   restic forget --prune ${lib.escapeShellArgs cfg.backup.forgetArgs}
-                  restic check
+                  # Also downloads and verifies a random part of the data, not only the metadata
+                  restic check --read-data-subset=5%
                 '';
               }
             );
