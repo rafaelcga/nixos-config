@@ -11,13 +11,13 @@
 # Compiled to plain CSS: $out/share/catppuccin-userstyles/<style>.css
 stdenvNoCC.mkDerivation {
   pname = "catppuccin-userstyles";
-  version = "all-userstyles-export-unstable-2026-12-17";
+  version = "all-userstyles-export-unstable-2026-12-27";
 
   src = fetchFromGitHub {
     owner = "catppuccin";
     repo = "userstyles";
-    rev = "e60d1fc2afd0f8e28598f06f6df9c8458fbbfbe5";
-    hash = "sha256-3FhCJxEhr54lxtXDyuUrroWrOVl0aHGypta1vmxIHxs=";
+    rev = "c16feb86b2ffffac880df66dda901e8b74d668f8";
+    hash = "sha256-cFInmOye7Rw9be6KDV++ABkiUZzd95JBbYU8o6o7eBA=";
   };
 
   nativeBuildInputs = [ lessc ];
