@@ -4,7 +4,7 @@ Usage: wave_link.py <presets dir> <output dir>, with presets in input/ and outpu
 
 EasyEffects' equalizer, compressor and limiter are LSP plugins, so their settings go
 to LSP settings files (lsp/*.cfg), to import in the VST3 builds of the same plugins.
-DeepFilterNet's are the defaults of the VST3 built by the windows-bundle workflow.
+DPDFNet's are the defaults of the VST3 built by the windows-bundle workflow.
 effects.txt lists the effects to add to each Wave Link channel.
 """
 
@@ -62,21 +62,14 @@ LIMITER_SIDECHAINS = ["Internal", "External", "Link"]
 UNSET_GAIN = -80.01  # Default of the gains that are off, in dB
 SILENCE = -100  # EasyEffects mutes these gains from here down
 
-# EasyEffects' defaults, which the workflow builds into the VST3
-DEEPFILTERNET_FIXED = {
-    "input-gain": 0,
-    "output-gain": 0,
-    "model": "DeepFilterNet",
-    "mono-processing": False,
-    "min-processing-threshold": -10,
-    "max-erb-processing-threshold": 30,
-    "max-df-processing-threshold": 20,
-    "min-processing-buffer": 0,
+# EasyEffects' default, then the only value that the VST3 can reproduce
+DPDFNET_FIXED = {
+    "model": ("DeepFilterNet", "DPDFNet"),
+    "mono-processing": (False, True),
+    "input-gain": (0, 0),
+    "output-gain": (0, 0),
 }
-DEEPFILTERNET_KNOBS = {
-    "attenuation-limit": ("Denoise Amount", 100),
-    "post-filter-beta": ("Post Filter", 0.02),
-}
+UNLIMITED_ATTENUATION = 100  # EasyEffects' default, in dB
 
 SOURCES = {"input": "mic", "output": "speakers"}
 
@@ -254,25 +247,25 @@ LSP_EFFECTS: dict[str, tuple[str, Callable[[Settings], Ports]]] = {
 }
 
 
-def deepfilternet(fx: Settings) -> list[str]:
-    for key, built in DEEPFILTERNET_FIXED.items():
-        if (value := fx.get(key, built)) != built:
-            raise ExportError(f"{key} is {value}, but the VST3 is built with {built}")
-    knobs = [
-        f"Set {knob} to {value}"
-        for key, (knob, built) in DEEPFILTERNET_KNOBS.items()
-        if (value := fx.get(key, built)) != built
-    ]
+def deep_noise_remover(fx: Settings) -> list[str]:
+    for key, (default, supported) in DPDFNET_FIXED.items():
+        if (value := fx.get(key, default)) != supported:
+            raise ExportError(f"{key} is {value}, but the VST3 only does {supported}")
+    limit = fx.get("attenuation-limit", UNLIMITED_ATTENUATION)
     if unknown := list(fx.unread()):
         raise ExportError(f"unknown settings: {', '.join(unknown)}")
-    return ["DeepFilterNet", *(knobs or ["Leave its settings as they are"])]
+    if limit >= UNLIMITED_ATTENUATION:
+        return ["DPDFNet Soft", "Leave its settings as they are"]
+    # Both mix the original back in
+    strength = 100 * (1 - 10 ** (-limit / 20))
+    return ["DPDFNet Soft", f"Set Denoise strength to {strength:.1f} %"]
 
 
 def other_effect(kind: str, fx: Settings) -> list[str]:
     """Return what to add in Wave Link for an effect that isn't an LSP plugin."""
     match kind, fx.get("mode"):
         case "deepfilternet", None:
-            return deepfilternet(fx)
+            return deep_noise_remover(fx)
         case "stereo_tools", None | "LR > LR (Stereo Default)":
             return []
         case "stereo_tools", "LR > LL (Mono Left Channel)":

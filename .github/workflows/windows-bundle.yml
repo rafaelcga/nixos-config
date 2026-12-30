@@ -148,59 +148,74 @@ jobs:
             exit 1
           fi
 
-      # EasyEffects' noise remover. Its fixed settings and defaults are changed to EasyEffects',
-      # which wave_link.py expects
-      - name: Build DeepFilterNet
+      # The model of EasyEffects' noise remover, set to what wave_link.py expects
+      - name: Build DPDFNet
         if: env.PLUGINS_CHANGED == 'true'
         env:
-          REPO: https://github.com/Rygtx/DeepFilterNet-VST
-          REV: 7dc936c47e716de8e416c763e2abfdece3b0e899 # 2026.7.16.5
-          # Without the Visual C++ runtime, which Windows doesn't come with
-          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+          REPO: https://github.com/toolewdpersona/DPDFNet-Soft
+          REV: 69704d7348e39df3eb5b3869b5bc90d601fcad13 # 1.0.0
+          # The versions in its README
+          JUCE: 3af3ce009f6a02f6fa651008fffb5b41743a9fab # 8.0.10
+          DSP: 71482ff07d908efb1abfbb4511c092d76e779365 # 1.0.0
+          ORT: https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.23.2/microsoft.ml.onnxruntime.1.23.2.nupkg
+          ORT_SHA256: 25fe172f7fcdf34f2b5b02c8b997f6b88abc282956849d4af4335af23d0c4e4a
         run: |
-          git init -q dfn
-          cd dfn
-          git config core.longpaths true
-          git fetch -q --depth 1 "$REPO" "$REV"
-          git checkout -q FETCH_HEAD
-          git submodule update --init --depth 1
-
-          change() { # <file> <old> <new>
-            if [[ $(grep -c "$2" "$1") != 1 ]]; then
-              echo "::error::Expected '$2' once in $1"
-              exit 1
-            fi
-            sed -i "s/$2/$3/" "$1"
+          fetch() { # <dir> <repo> <rev>
+            git init -q "$1"
+            git -C "$1" config core.longpaths true
+            git -C "$1" fetch -q --depth 1 "$2" "$3"
+            git -C "$1" checkout -q FETCH_HEAD
           }
-          change rust/deepfilter_runtime_bridge/src/lib.rs \
-            'with_thresholds(-15.0, 35.0, 35.0)' 'with_thresholds(-10.0, 30.0, 20.0)'
-          processor=DeepFilterNetVst/PluginProcessor.cpp
-          change $processor '^        0.0f,' '        0.02f,' # Post Filter
-          change $processor '^        0));' '        2));' # Channel Mask Merge: mean
-          git diff
+          fetch dpdfnet "$REPO" "$REV"
+          cd dpdfnet
+          fetch deps/JUCE https://github.com/juce-framework/JUCE "$JUCE"
+          fetch deps/DPDFNet https://github.com/outsidepro-arts/DPDFNet "$DSP"
+          curl -fsSL -o ort.zip "$ORT"
+          echo "$ORT_SHA256  ort.zip" | sha256sum -c
+          7z x -odeps/ort ort.zip >/dev/null
 
-          cmake -S DeepFilterNetVst -B build -G 'Visual Studio 17 2022' -A x64 \
-            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
-          cmake --build build --config Release --parallel --target DeepFilterNetVst_VST3
-
-          cd ..
-          cp -r dfn/build/DeepFilterNetVst_artefacts/Release/VST3/DeepFilterNet.vst3 plugins/
-          if grep -aiqE 'vcruntime140|msvcp140' plugins/DeepFilterNet.vst3/Contents/x86_64-win/DeepFilterNet.vst3; then
-            echo "::error::DeepFilterNet needs the Visual C++ runtime"
+          # Default to DPDFNet8, as on Linux, and not to the smaller DPDFNet2
+          old='{"DPDFNet8 HR","DPDFNet2 HR"},1)'
+          if [[ $(grep -cF "$old" Processor.cpp) != 1 ]]; then
+            echo "::error::Expected '$old' once in Processor.cpp"
             exit 1
           fi
-          cp dfn/LICENSE plugins/licenses/DeepFilterNet-VST-LICENSE
-          for license in LICENSE LICENSE-APACHE LICENSE-MIT; do
-            cp "dfn/extern/DeepFilterNet/$license" "plugins/licenses/DeepFilterNet-$license"
+          sed -i "s/$old/${old%1)}0)/" Processor.cpp
+          git diff
+
+          # Without the Visual C++ runtime, which Windows doesn't come with
+          deps=$(cygpath -m "$PWD/deps")
+          cmake -S . -B build -G 'Visual Studio 17 2022' -A x64 \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DJUCE_DIR="$deps/JUCE" -DDPDF_DIR="$deps/DPDFNet" -DORT_DIR="$deps/ort"
+          cmake --build build --config Release --parallel --target DpdfNetSoft_VST3
+
+          cd ..
+          bundle='plugins/DPDFNet Soft.vst3'
+          cp -r 'dpdfnet/build/DpdfNetSoft_artefacts/Release/VST3/DPDFNet Soft.vst3' plugins/
+          if grep -aiqE 'vcruntime140|msvcp140' "$bundle/Contents/x86_64-win/DPDFNet Soft.vst3"; then
+            echo "::error::DPDFNet needs the Visual C++ runtime"
+            exit 1
+          fi
+          # ONNX Runtime does need it, and looks for it next to itself
+          vs=$('/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -property installationPath)
+          crt=$(find "$(cygpath "$vs")/VC/Redist/MSVC" -path '*/x64/Microsoft.VC143.CRT' -not -path '*/onecore/*' | sort -V | tail -n 1)
+          grep -aoiE '(msvcp|vcruntime|concrt)140[_0-9a-z]*\.dll' "$bundle/Contents/Resources/onnxruntime.dll" |
+            tr '[:upper:]' '[:lower:]' | sort -u | while IFS= read -r dll; do
+            cp -v "$crt/$dll" "$bundle/Contents/Resources/"
           done
-          echo "DeepFilterNet-VST: $REPO/tree/$REV, changed and built by" \
+
+          # Its other licenses are in the plugin's Resources folder
+          cp dpdfnet/LICENSE plugins/licenses/DPDFNet-Soft-LICENSE
+          echo "DPDFNet Soft: $REPO/tree/$REV, changed and built by" \
             "https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/.github/workflows/windows-bundle.yml" \
             >>plugins/licenses/SOURCES
 
-      - name: Test DeepFilterNet
+      - name: Test DPDFNet
         if: env.PLUGINS_CHANGED == 'true'
         shell: python
         run: |
+          import struct
           import subprocess
           import sys
           from pathlib import Path
@@ -210,18 +225,26 @@ jobs:
           import pedalboard
 
           # pedalboard opens the DLL itself, not the bundle around it
-          dll = Path("plugins/DeepFilterNet.vst3/Contents/x86_64-win/DeepFilterNet.vst3")
+          dll = Path("plugins/DPDFNet Soft.vst3/Contents/x86_64-win/DPDFNet Soft.vst3")
           plugin = pedalboard.load_plugin(str(dll.resolve()))
-          values = {name: parameter.raw_value for name, parameter in plugin.parameters.items()}
-          print(values)
-          expected = {"denoise_amount": 1, "post_filter": 0.02 / 0.05, "channel_mask_merge": 1}
-          for name, value in expected.items():
-              assert abs(values[name] - value) < 0.01, name
+
+
+          def settings():
+              """Version, voice detail, strength, model, AGC, gain, protection, INT8, removed sound, bypass."""
+              size, text = plugin.raw_state.split(b"<IComponent>")[1].split(b"</IComponent>")[0].split(b".", 1)
+              # JUCE's own base64: another alphabet, and the lowest bits first
+              alphabet = b".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"
+              bits = sum(alphabet.index(char) << (6 * i) for i, char in enumerate(text))
+              return struct.unpack_from("<i7f2B", bits.to_bytes(int(size) + 1, "little"))
+
+
+          print(settings())
+          assert settings() == (11, 0, 100, 0, 0, 0, 0, 1, 0, 0)
 
           noise = np.random.default_rng(0).normal(0, 0.05, (2, 5 * 48000)).astype(np.float32)
           output = plugin(noise, 48000)[:, 48000:]
           reduction = 20 * np.log10(noise.std() / max(output.std(), 1e-9))
-          print(f"Noise reduced by {reduction:.0f} dB")
+          print(f"Noise reduced by {reduction:.0f} dB, {plugin.reported_latency_samples / 48:.0f} ms late")
           assert reduction > 20
 
       # MIT, built with JUCE under the GPL. Only the latest build is kept, under this tag
@@ -255,6 +278,10 @@ jobs:
           Start-Process python -ArgumentList '-m', 'http.server', '8000', '--bind', '127.0.0.1', '--directory', 'release' -WindowStyle Hidden
           Start-Sleep 5
           New-Item -ItemType Directory -Force "$env:APPDATA\Mozilla\Firefox\Profiles\test" | Out-Null
+          # A plugin from an older bundle, which has to go, and one of the user's, which has to stay
+          $vst3 = "$env:CommonProgramFiles\VST3"
+          New-Item -ItemType Directory -Force "$vst3\Dropped.vst3", "$vst3\User.vst3", "$env:LOCALAPPDATA\nixos-config" | Out-Null
+          Set-Content "$env:LOCALAPPDATA\nixos-config\vst3-plugins.txt" 'old-hash', 'Dropped.vst3'
 
           $install = 'irm "$env:NIXOS_CONFIG_RELEASE/install.ps1" | iex'
           powershell -NoProfile -Command $install
@@ -263,8 +290,9 @@ jobs:
           $again
           if ($LASTEXITCODE) { throw 'The second installation failed' }
           if ($again -match '^  (installed|updated|removed) ') { throw 'The second installation changed files again' }
-          $plugins = Get-ChildItem "$env:CommonProgramFiles\VST3" -Filter *.vst3
-          if ($plugins.Count -ne 3) { throw "Expected 3 plugins, found: $plugins" }
+          $plugins = (Get-ChildItem $vst3 -Filter *.vst3).Name | Sort-Object
+          $expected = 'Airwindows Consolidated.vst3', 'DPDFNet Soft.vst3', 'lsp-plugins.vst3', 'User.vst3'
+          if (Compare-Object $plugins $expected) { throw "Expected $expected, found: $plugins" }
 
       - name: Publish
         env:

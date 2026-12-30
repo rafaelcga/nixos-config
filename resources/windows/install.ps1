@@ -286,11 +286,17 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wP
         $copy = $plugins | ForEach-Object {
           "if (Test-Path '$vst3\$_') { Remove-Item -Recurse -Force '$vst3\$_' }; Copy-Item -Recurse '$tmp\vst3-plugins\$_' '$vst3\$_'"
         }
-        $command = "New-Item -ItemType Directory -Force -Path '$vst3' | Out-Null; $($copy -join '; ')"
+        # Only plugins installed before: others there are the user's
+        $dropped = @($installed | Where-Object { $_ -and $_ -notin $plugins })
+        $remove = $dropped | ForEach-Object {
+          "if (Test-Path '$vst3\$_') { Remove-Item -Recurse -Force '$vst3\$_' }"
+        }
+        $command = "New-Item -ItemType Directory -Force -Path '$vst3' | Out-Null; $(@($copy) + @($remove) -join '; ')"
         Add-AdminTask 'Wave Link plugins' $command {
           New-Item -ItemType Directory -Force -Path (Split-Path $list) | Out-Null
           Set-Content $list (@($hash) + $plugins)
           $plugins | ForEach-Object { Write-Host "  installed  $vst3\$_" }
+          $dropped | ForEach-Object { Write-Host "  removed    $vst3\$_" }
         }.GetNewClosure()
       }
     }

@@ -16,6 +16,7 @@ in
     "catppuccin-userstyles"
     "caddy-with-plugins"
     "cobalt-web"
+    "dpdfnet-ladspa"
     "theme-park"
     "trilium-stylesheets"
     "unmanic"

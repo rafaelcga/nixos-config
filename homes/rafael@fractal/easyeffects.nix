@@ -1,7 +1,7 @@
 # Edifier MR4 speakers (Monitor mode, trimmers at 0) and an Audio-Technica AT2040 on
 # input 1 of a Scarlett 2i2. EasyEffects keeps the previous preset's value for any mode,
 # type or model left out, so those are always set.
-{ lib, ... }:
+{ lib, pkgs, ... }:
 let
   mkEqualizer =
     inputGain: filters:
@@ -80,6 +80,9 @@ let
 in
 {
   services.easyeffects = {
+    # DPDFNet's plugin instead of DeepFilterNet's, for the Deep Noise Remover
+    package = pkgs.easyeffects.override { deepfilternet = pkgs.local.dpdfnet-ladspa; };
+
     preset = {
       output = "mr4";
       input = "at2040";
@@ -107,7 +110,10 @@ in
         ];
         # A mono sum would halve the level and add input 2's noise
         "stereo_tools#0".mode = "LR > LL (Mono Left Channel)";
-        "deepfilternet#0".model = "DeepFilterNet";
+        "deepfilternet#0" = {
+          model = "DPDFNet";
+          mono-processing = true; # Both channels are the same here
+        };
         "equalizer#0" = mkEqualizer 0 [
           {
             frequency = 300;
