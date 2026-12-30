@@ -230,9 +230,20 @@
 
         sops.secrets."crowdsec/enroll_key" = { };
 
-        systemd.services = lib.mapAttrs' mkRegisterService (
-          lib.filterAttrs (_: bouncer: bouncer.enable) cfg.bouncers
-        );
+        systemd.services = lib.mkMerge [
+          (lib.mapAttrs' mkRegisterService (lib.filterAttrs (_: bouncer: bouncer.enable) cfg.bouncers))
+          {
+            # Updates the hub online, but at boot DNS (AdGuard's container) may not be up yet
+            crowdsec-setup = {
+              startLimitBurst = 5;
+              startLimitIntervalSec = 600;
+              serviceConfig = {
+                Restart = "on-failure";
+                RestartSec = 15;
+              };
+            };
+          }
+        ];
       };
     };
 }
