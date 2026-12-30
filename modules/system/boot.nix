@@ -22,6 +22,7 @@
       config = {
         boot = {
           loader = {
+            timeout = lib.mkDefault 3;
             efi = {
               canTouchEfiVariables = true;
               efiSysMountPoint = "/boot";
