@@ -90,12 +90,15 @@
 
             # Search: built-in engines for en-US/en-GB in Spain
             SearchEngines = {
-              Default = "Google";
+              Default = "DuckDuckGo";
               PreventInstalls = true;
               Remove = [
                 "Bing"
                 "eBay"
+                "Ecosia"
+                "Google"
                 "Perplexity"
+                "Qwant"
                 "Reddit"
                 "Wikipedia (en)"
                 "YouTube"
