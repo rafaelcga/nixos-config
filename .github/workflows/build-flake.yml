@@ -231,3 +231,39 @@ jobs:
             gh api --method POST "$REFS" -f ref=refs/heads/deployed -f sha="$GITHUB_SHA" --silent
           fi
           echo "::notice title=Deployed branch::Now at $GITHUB_SHA"
+
+  # Merged update PRs already built, so don't wait for the jobs above. Anything unproven is left
+  # to `deploy`: admins can merge past the required check
+  deploy-update:
+    name: Deploy a merged update PR
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      checks: read
+      contents: write
+      pull-requests: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: repos/${{ github.repository }}
+        run: |
+          head=$(gh api "$REPO/commits/$GITHUB_SHA/pulls" --jq \
+            '.[] | select(.head.ref == "nix-flake-update" and .merge_commit_sha == env.GITHUB_SHA) | .head.sha')
+          if [[ -z "$head" ]]; then
+            echo "Not a merged update PR"
+            exit 0
+          fi
+
+          # Same tree = the merge added nothing the PR's build didn't have
+          tree() { gh api "$REPO/commits/$1" --jq .commit.tree.sha; }
+          merged_tree=$(tree "$GITHUB_SHA")
+          built_tree=$(tree "$head")
+          built=$(gh api --method GET "$REPO/commits/$head/check-runs" -f check_name="Check builds" \
+            --jq '.check_runs | length > 0 and all(.conclusion == "success")')
+          if [[ "$merged_tree" != "$built_tree" || "$built" != true ]]; then
+            echo "::notice title=Deployed branch::Merge differs from what the PR built; waiting for this build"
+            exit 0
+          fi
+
+          gh api --method PATCH "$REPO/git/refs/heads/deployed" -f sha="$GITHUB_SHA" --silent
+          echo "::notice title=Deployed branch::Now at $GITHUB_SHA, built in its PR"
