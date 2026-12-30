@@ -52,11 +52,10 @@
             # Also trusted, so users can opt in explicitly (e.g. a flake's `extra-substituters`)
             trusted-substituters = config.nix.settings.substituters;
             substituters = [
-              # Lower value means higher priority; default is 40
-              "https://cache.nixos.org?priority=10"
               "https://nix-community.cachix.org"
               "https://rafaelcga.cachix.org"
-              "https://cache.numtide.com"
+              # Its own priority (30) would put it before cache.nixos.org (40), which NixOS adds
+              "https://cache.numtide.com?priority=42"
             ];
             trusted-public-keys = [
               "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
