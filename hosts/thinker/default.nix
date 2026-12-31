@@ -39,6 +39,7 @@
       ];
     };
     # Apps
+    sonora.enable = true;
     uv.enable = true;
   };
 
