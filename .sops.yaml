@@ -4,6 +4,7 @@ keys:
   - &admin_rafael "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILRjL1QhaJsgPcz2VgN1Wee+VwwX2JXihkFGypsdMGX+"
   - &host_beelink age19sh3pnaeapde97njpz0dn3rdlz8fycura6fwvvgn0dr3n6rreerq5p63xl
   - &host_fractal age1q2dnnnxa45lhen5cc6vrfzvu567apkyjhpqkud08s3f56umhcgds84dulh
+  - &host_striker age1mz4dszs9geqx3cqnwkx0ugnzf5seyfgkk3267lxw99ttj4z824nqev6mwp
   - &host_thinker age1yen7z6gvacawnjswf9k55d2qenm6uf49dx237pyx2ptxtamrcgqqnqfzn3
 creation_rules:
   # Shared by every host
@@ -13,6 +14,7 @@ creation_rules:
           - *admin_rafael
           - *host_beelink
           - *host_fractal
+          - *host_striker
           - *host_thinker
   - path_regex: (^|/)secrets/beelink\.yaml$
     key_groups:
@@ -24,6 +26,11 @@ creation_rules:
       - age:
           - *admin_rafael
           - *host_fractal
+  - path_regex: (^|/)secrets/striker\.yaml$
+    key_groups:
+      - age:
+          - *admin_rafael
+          - *host_striker
   - path_regex: (^|/)secrets/thinker\.yaml$
     key_groups:
       - age:
