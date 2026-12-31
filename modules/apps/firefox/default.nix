@@ -153,6 +153,11 @@
             };
             DisableSetDesktopBackground = true;
             DisplayBookmarksToolbar = "always";
+            # As if already added: keeps "Import bookmarks…" off new profiles' toolbar, but not the feature
+            Preferences."browser.bookmarks.addedImportButton" = {
+              Value = true;
+              Status = "locked";
+            };
 
             # Web apps ("Add tab to taskbar" in the URL bar): on by default only on Windows
             Preferences."browser.taskbarTabs.enabled" = {
