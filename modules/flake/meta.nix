@@ -52,6 +52,7 @@ in
       fractal.user = "rafael";
       beelink.user = "rafael";
       thinker.user = "rafael";
+      striker.user = "rafael";
     };
 
     linuxVersion = "7.3";
