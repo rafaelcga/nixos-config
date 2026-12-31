@@ -17,12 +17,20 @@
       config = lib.mkIf cfg.enable {
         programs.firefox = {
           enable = true;
-          # Offered for PDFs (built-in viewer): nixpkgs' entry doesn't declare them
-          package = pkgs.firefox.overrideAttrs (old: {
-            buildCommand = old.buildCommand + ''
-              sed -i '/^MimeType=/ s|;*$|;application/pdf;|' $out/share/applications/firefox.desktop
-            '';
-          });
+          package =
+            (pkgs.firefox.override {
+              # Else Sync enables other devices' theme, dropping ./catppuccin.nix's colours. Policies can't set
+              # `services.` prefs, and Sync resets user.js' before applying the theme (engines/prefs.sys.mjs)
+              extraPrefs = ''
+                lockPref("services.sync.prefs.sync.extensions.activeThemeID", false);
+              '';
+            }).overrideAttrs
+              (old: {
+                # Offered for PDFs (built-in viewer): nixpkgs' entry doesn't declare them
+                buildCommand = old.buildCommand + ''
+                  sed -i '/^MimeType=/ s|;*$|;application/pdf;|' $out/share/applications/firefox.desktop
+                '';
+              });
 
           # Extensions come from Sync; Catppuccin through stylesheets (./catppuccin.nix)
           profiles.default = {
@@ -144,6 +152,7 @@
               Locked = true;
             };
             DisableSetDesktopBackground = true;
+            DisplayBookmarksToolbar = "always";
 
             # Web apps ("Add tab to taskbar" in the URL bar): on by default only on Windows
             Preferences."browser.taskbarTabs.enabled" = {
