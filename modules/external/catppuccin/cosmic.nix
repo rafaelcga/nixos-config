@@ -16,9 +16,9 @@
         qt.style = "kvantum"; # qt5ct (COSMIC default) + Kvantum, themed below
 
         # Export the theme to GTK and match the GTK icon theme
-        modules.nixos.cosmic.toolkit = {
-          apply_theme_global = "true";
-          icon_theme = ''"${config.home-manager.users.${userName}.gtk.iconTheme.name}"'';
+        modules.nixos.cosmic = {
+          toolkit.apply_theme_global = "true";
+          theme.icon_theme = ''"${config.home-manager.users.${userName}.gtk.iconTheme.name}"'';
         };
 
         # Outside Plasma, KDE apps fall back to Breeze unless [UiSettings] names a scheme

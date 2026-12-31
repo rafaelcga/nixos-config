@@ -23,6 +23,18 @@
             activation, so Settings can still change them until the next.
           '';
         };
+
+        theme = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = { };
+          example = {
+            icon_theme = ''"Papirus-Dark"'';
+          };
+          description = ''
+            Settings of the dark and light themes (com.system76.CosmicTheme), RON values by key.
+            Written on activation, over the ones of an imported theme.
+          '';
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -39,12 +51,12 @@
         ];
 
         # GTK and Qt (qtct) get the fonts and their size below
-        modules.nixos.cosmic.toolkit = lib.mkIf fonts.enable (
+        modules.nixos.cosmic.theme = lib.mkIf fonts.enable (
           lib.mapAttrs
             (_: font: ''(family: "${font.family}", weight: Normal, stretch: Normal, style: Normal)'')
             {
-              interface_font = fonts.sansSerif;
-              monospace_font = fonts.monospace;
+              font = fonts.sansSerif;
+              mono_font = fonts.monospace;
             }
         );
 
@@ -76,18 +88,34 @@
               fixed = ''"${fonts.monospace.family},${fonts.size},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"'';
             };
 
-            # Only on change: COSMIC reacts to each write
-            home.activation.cosmicToolkit = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-              tk=${config.xdg.configHome}/cosmic/com.system76.CosmicTk/v1
-              run mkdir -p "$tk"
-              ${lib.concatLines (
-                lib.mapAttrsToList (key: value: ''
-                  if [ "$(cat "$tk/${key}" 2>/dev/null)" != ${lib.escapeShellArg value} ]; then
-                    run sh -c 'printf %s "$1" > "$2"' _ ${lib.escapeShellArg value} "$tk/${key}"
-                  fi
-                '') cfg.toolkit
-              )}
-            '';
+            # After the theme's import, which resets the keys it doesn't have (icons, fonts)
+            home.activation.cosmicSettings =
+              let
+                # Only on change: COSMIC reacts to each write
+                write =
+                  component: settings:
+                  lib.optionalString (settings != { }) ''
+                    dir=${config.xdg.configHome}/cosmic/com.system76.${component}
+                    run mkdir -p "$dir"
+                    ${lib.concatLines (
+                      lib.mapAttrsToList (key: value: ''
+                        if [ "$(cat "$dir/${key}" 2>/dev/null)" != ${lib.escapeShellArg value} ]; then
+                          run sh -c 'printf %s "$1" > "$2"' _ ${lib.escapeShellArg value} "$dir/${key}"
+                        fi
+                      '') settings
+                    )}
+                  '';
+              in
+              lib.hm.dag.entryAfter [ "writeBoundary" "catppuccinCosmic" ] (
+                write "CosmicTk/v1" cfg.toolkit
+                # The builder too: Settings rebuilds the theme from it
+                + lib.concatMapStrings (component: write "${component}/v2" cfg.theme) [
+                  "CosmicTheme.Dark"
+                  "CosmicTheme.Dark.Builder"
+                  "CosmicTheme.Light"
+                  "CosmicTheme.Light.Builder"
+                ]
+              );
 
             # COSMIC's own dconf database takes precedence: clear Home Manager's keys from it
             home.activation.cosmicDconf =
