@@ -26,7 +26,10 @@
         home-manager.users.${userName}.modules.home-manager.ghostty.enable = lib.mkDefault true;
 
         environment = {
-          systemPackages = [ pkgs.haruna ];
+          systemPackages = with pkgs; [
+            haruna
+            wl-clipboard # For terminal apps to copy with (gh, micro...)
+          ];
 
           sessionVariables.NIXOS_OZONE_WL = "1"; # Hint Electron apps to use Wayland
         };
