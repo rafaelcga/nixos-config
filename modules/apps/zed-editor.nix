@@ -19,6 +19,11 @@
         buffer_font_size = 14;
         preferred_line_length = 80;
         wrap_guides = [ 80 ];
+        # Files and git on the left, terminals and agents on the right
+        project_panel.dock = "left";
+        outline_panel.dock = "left";
+        git_panel.dock = "left";
+        collaboration_panel.dock = "left";
         terminal.dock = "right";
         # AI
         agent_servers = {
@@ -28,6 +33,7 @@
           };
         };
         agent = {
+          dock = "right";
           # Unsandboxed: bwrap blocks nix's daemon socket. tool_permissions is the only guard: it
           # catches mistakes and naive injections, not a model set on bypassing it (`uv run python
           # -c`), and read_file/grep aren't gated at all
