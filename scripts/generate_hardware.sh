@@ -1,6 +1,6 @@
 #!/usr/bin/env nix-shell
 # shellcheck shell=bash
-#!nix-shell --quiet -i bash -p nixos-install-tools coreutils git nixfmt
+#!nix-shell --quiet -i bash -p nixos-install-tools coreutils deadnix git nixfmt
 
 set -euo pipefail
 
@@ -24,8 +24,8 @@ done
 config_path="$REPO_DIR/hosts/$hostname/hardware-configuration.nix"
 echo "Generating hardware configuration for '$hostname'..."
 
-# Warnings (stderr) stay out of the file; nixfmt formats it like the repo
-config="$(nixos-generate-config --show-hardware-config --no-filesystems | nixfmt -)"
+# Warnings (stderr) stay out of the file
+config="$(nixos-generate-config --show-hardware-config --no-filesystems)"
 if [[ -z "$config" ]]; then
   echo "[❌] Generated configuration is empty. Aborting." >&2
   exit 1
@@ -33,5 +33,8 @@ fi
 
 mkdir -p "$(dirname "$config_path")"
 echo "$config" >"$config_path"
+# Like the rest of the repo: no unused arguments (it always adds `pkgs`), then formatted
+deadnix --quiet --edit "$config_path"
+nixfmt "$config_path"
 git -C "$REPO_DIR" add "$config_path"
 echo "[✔️] Successfully generated hardware configuration at $config_path"
