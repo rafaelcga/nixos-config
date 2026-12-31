@@ -62,8 +62,8 @@
   # Native NixOS modules and stand-alone configurations
   hardware.opentabletdriver.enable = true;
 
-  # NVIDIA's EGL driver (620.85.02) crashes Telegram's webviews when they play video, e.g. adding
-  # a video sticker: skip WebKit's GL video sink. Drop once a newer driver plays them without it.
+  # NVIDIA's EGL driver (620.85.02) crashes Telegram's webviews on video, e.g. adding a video sticker:
+  # skip WebKit's GL video sink. Drop once a newer driver plays them
   services.flatpak.overrides.settings."org.telegram.desktop".Environment.WEBKIT_GST_DISABLE_GL_SINK =
     "1";
 

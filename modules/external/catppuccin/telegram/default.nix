@@ -54,8 +54,7 @@
         bubbleInSelected
         bubbleOutSelected
       ];
-      # Moved as little as reaches 4.5:1 (text) or 3:1 (icons, lines); hues towards white or black,
-      # not to grey out
+      # Moved the least that reaches 4.5:1 (text) or 3:1 (icons, lines); hues towards white or black, not grey
       ink = lib.genAttrs color.channels (_: if palette.dark then 255 else 0);
       hue = against: {
         text = towards ink 4.5 against;
@@ -163,9 +162,8 @@
         description = "Telegram Desktop theme in the flavor and accent (also for the Windows bundle)";
       };
 
-      # Telegram keeps its own copy: apply this once (and on flavor/accent changes) via Chat
-      # Settings > Chat wallpaper > Choose from file, "Keep changes" (the theme editor's import
-      # reverts)
+      # Telegram keeps its own copy: apply it once per flavor/accent, in Chat Settings > Chat wallpaper >
+      # Choose from file, "Keep changes" (the theme editor's import reverts)
       config = lib.mkIf telegram {
         home-manager.users.${userName} =
           { config, lib, ... }:

@@ -1,6 +1,5 @@
-# Edifier MR4 speakers (Monitor mode, trimmers at 0) and an Audio-Technica AT2040 on
-# input 1 of a Scarlett 2i2. EasyEffects keeps the previous preset's value for any mode,
-# type or model left out, so those are always set.
+# Edifier MR4 speakers (Monitor mode, trimmers at 0) and an Audio-Technica AT2040 (Scarlett 2i2, input 1).
+# Modes and types are always set: EasyEffects keeps the previous preset's for any left out.
 { lib, pkgs, ... }:
 let
   mkEqualizer =
@@ -49,8 +48,7 @@ let
           "equalizer#0"
           "limiter#0"
         ];
-        # Only corrects peaks found in both the ASR and Audio Lab Insight measurements on
-        # spinorama.org, which disagree elsewhere
+        # Only the peaks in both of spinorama.org's measurements (ASR, Audio Lab Insight)
         "equalizer#0" = mkEqualizer inputGain [
           {
             type = "Hi-pass"; # The woofers can't play lower

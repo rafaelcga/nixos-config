@@ -1,5 +1,4 @@
-# NAT-PMP: the VPN container keeps Proton's lease, DNATs the port to the container using it and
-# shares the number through a host directory mounted in both
+# NAT-PMP: the VPN container keeps Proton's lease, and shares the port with the container using it
 {
   flake.modules.nixos.containers =
     {

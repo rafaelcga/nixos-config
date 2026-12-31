@@ -21,8 +21,7 @@ let
     dpdfnet2_48khz_hr = weights "dpdfnet2_48khz_hr" "sha256-y3JIuPzL/3sy8lTsLtAGHmBFFLLM2Y2ZfNCBqHZCTns=";
   };
 in
-# HushMic's noise suppression plugin alone, on its native engine (x86-64 with AVX2), without
-# the app or ONNX Runtime
+# HushMic's noise suppression plugin alone, on its native engine (x86-64 with AVX2), not ONNX Runtime
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "dpdfnet-ladspa";
   version = "1.1.1";

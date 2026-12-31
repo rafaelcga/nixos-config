@@ -1,5 +1,4 @@
-# https://github.com/VERT-sh/VERT: a frontend, and vertd, which converts videos on the GPU.
-# LAN-only: a local Caddy vhost, or plain HTTP on its host port
+# https://github.com/VERT-sh/VERT: a frontend, and vertd, which converts videos on the GPU. LAN-only
 {
   flake.modules.nixos.containers =
     {

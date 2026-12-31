@@ -84,8 +84,7 @@
 
                 settings = {
                   web.port = cfg.containerPort;
-                  # `downloads` and `incomplete` left to their defaults: set, they'd become
-                  # ReadWritePaths, which fail the unit if missing
+                  # No `downloads` nor `incomplete`: as ReadWritePaths, they'd fail the unit if missing
                   shares = {
                     directories = [ musicDir ];
                     # Minutes; by default it never rescans, so new music isn't shared

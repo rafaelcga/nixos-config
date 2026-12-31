@@ -1,6 +1,5 @@
-# All that CachyOS' `cachyos-settings` package sets up, except what contacts its servers and ananicy,
-# whose renicing would override `system/scheduler.nix`. Its files are used as they are, unless NixOS
-# writes the same setting: its option then defaults to upstream's.
+# CachyOS' `cachyos-settings` package, without what contacts its servers nor ananicy (it would renice over
+# `system/scheduler.nix`). Where NixOS writes the same setting, its option defaults to upstream's
 {
   flake.modules.nixos.cachyos-settings =
     {

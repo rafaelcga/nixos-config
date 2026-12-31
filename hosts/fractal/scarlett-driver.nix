@@ -1,7 +1,6 @@
-# Scarlett 2i2 (4th Gen) firmware 2449+ moved its settings, and the driver in Linux before 7.5
-# reads and writes the wrong ones, crashing alsa-scarlett-gui. Rebuild only the USB audio modules
-# with the upstream fix: https://github.com/geoffreybennett/alsa-scarlett-gui/issues/278
-# Drop once the patches fail as already applied: the fix is also tagged for stable kernels.
+# Before Linux 7.5, the driver crashes alsa-scarlett-gui on a Scarlett 2i2 (4th Gen) with firmware 2449+:
+# rebuild the USB audio modules with the upstream fix (geoffreybennett/alsa-scarlett-gui#278). Drop once
+# the patches fail as already applied: the fix is also tagged for stable kernels
 {
   config,
   lib,

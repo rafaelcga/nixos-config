@@ -13,9 +13,8 @@
 
       config_paths = cfgCrowdsec.settings.config.config_paths;
 
-      # Adapted from nixpkgs' crowdsec-firewall-bouncer-register. Each needs its own key: LAPI
-      # tracks bouncers by key and IP, so local ones sharing a key share a stream cursor and miss
-      # decisions
+      # Adapted from nixpkgs' crowdsec-firewall-bouncer-register. A key each: LAPI tracks bouncers by key and
+      # IP, so local ones sharing it would share a stream cursor and miss decisions
       mkRegisterService =
         _:
         {

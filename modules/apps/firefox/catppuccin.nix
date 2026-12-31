@@ -1,5 +1,4 @@
-# Stylesheets rather than Firefox Color: they apply before the first window draws. They recolour
-# Alpenglow, which Firefox treats as an installed theme (`[lwtheme]`)
+# Stylesheets over Alpenglow (an `[lwtheme]`): Firefox Color only applies after the first window draws
 {
   flake.modules.homeManager.firefox =
     { config, lib, ... }:
@@ -20,8 +19,7 @@
       fill = hue: color.toHex (fillRgb hue);
       accentHex = fill accent;
 
-      # Theme colour -> the CSS variables Firefox sets from it (toolkit/modules/
-      # LightweightThemeConsumer.sys.mjs, browser/themes/ThemeVariableMap.sys.mjs)
+      # Theme colour -> Firefox's CSS variables (LightweightThemeConsumer.sys.mjs, ThemeVariableMap.sys.mjs)
       chromeVariables = {
         frame = [ "--lwt-accent-color" ];
         frame_inactive = [ "--lwt-accent-color-inactive" ];
@@ -326,8 +324,7 @@
           '';
         };
 
-        # Policies, so the Windows bundle gets them too. The stylesheets' pref is in user.js: a
-        # policy sets it too late for existing profiles
+        # Policies reach the Windows bundle too. Not the stylesheets' pref (user.js): they set it too late
         policies.Preferences = {
           # Read only for new profiles: existing ones enable Alpenglow once in about:addons > Themes
           "extensions.activeThemeID" = {

@@ -1,5 +1,4 @@
-# https://github.com/we-promise/sure: the official image as web app and job worker (syncs, imports),
-# and an nspawn container with their PostgreSQL and Redis
+# https://github.com/we-promise/sure: web app and job worker (OCI), PostgreSQL and Redis (nspawn)
 {
   flake.modules.nixos.containers =
     {

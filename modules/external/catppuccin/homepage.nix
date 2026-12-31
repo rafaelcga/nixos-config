@@ -85,9 +85,8 @@
           { config, pkgs, ... }:
           {
             services.homepage-dashboard = {
-              # The cached package plus the logo, not rebuilt. Next.js serves public/ from
-              # server.js's directory: server.js is copied, and its path in the wrapper rewritten
-              # (same name, so same length)
+              # The cached package plus the logo, not rebuilt. Next.js serves public/ from server.js's directory,
+              # so that is copied and its path in the wrapper rewritten (same name, so same length)
               package =
                 let
                   stock = pkgs.homepage-dashboard;
