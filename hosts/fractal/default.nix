@@ -61,6 +61,7 @@
 
   # Native NixOS modules and stand-alone configurations
   hardware.opentabletdriver.enable = true;
+  hardware.amdgpu.initrd.enable = false; # Room in the ESP; the monitors are on the NVIDIA card
 
   # NVIDIA's EGL driver (620.85.02) crashes Telegram's webviews on video, e.g. adding a video sticker:
   # skip WebKit's GL video sink. Drop once a newer driver plays them

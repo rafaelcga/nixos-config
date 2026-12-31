@@ -76,8 +76,7 @@
           })
           (lib.mkIf (lib.elem "amd" cfg.vendors && !config.boot.isContainer) {
             services.xserver.videoDrivers = [ "amdgpu" ];
-            # Before the login screen. Not next to NVIDIA, whose initrd is large and already has a driver
-            hardware.amdgpu.initrd.enable = lib.mkDefault (!lib.elem "nvidia" cfg.vendors);
+            hardware.amdgpu.initrd.enable = lib.mkDefault true; # Ready before the login screen
           })
           (lib.mkIf (lib.elem "nvidia" cfg.vendors && !config.boot.isContainer) {
             hardware.nvidia.open = true;

@@ -9,7 +9,23 @@
     let
       userName = config.modules.nixos.user.name;
       cfg = config.modules.nixos.cosmic;
-      inherit (config.modules.nixos) fonts;
+      inherit (config.modules.nixos) fonts graphics;
+
+      # Whichever GPU has the monitors, its driver is loaded before the login screen
+      gpusInInitrd =
+        graphics.enable
+        && graphics.vendors != [ ]
+        && lib.all (
+          vendor:
+          lib.elem
+            {
+              amd = "amdgpu";
+              intel = "i915";
+              nvidia = "nvidia_drm";
+            }
+            .${vendor}
+            config.boot.initrd.kernelModules
+        ) graphics.vendors;
     in
     {
       options.modules.nixos.cosmic = {
@@ -44,9 +60,8 @@
           system76-scheduler.enable = lib.mkIf config.modules.nixos.cachyos-settings.enable false;
         };
 
-        # The login screen without waiting for other boot jobs (`idle`: up to 5 s, for the Wi-Fi). Needs the
-        # GPU's driver by then: loaded in the initrd (hardware/graphics.nix)
-        systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
+        # The default, `idle`, waits up to 5 s for other boot jobs, which also gives the GPU time to load
+        systemd.services.greetd.serviceConfig = lib.mkIf gpusInInitrd { Type = lib.mkForce "simple"; };
 
         environment.cosmic.excludePackages = with pkgs; [
           cosmic-term
