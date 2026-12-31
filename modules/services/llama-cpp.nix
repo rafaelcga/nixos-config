@@ -78,9 +78,9 @@
               mmproj = glimmerMmproj;
             };
             "muse-glimmer-1.5-30b-abliterated" = {
-              # The same file with 13 of 731 tensors edited: refusals 9 → 0/12 (author's test)
-              repo = "Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-GGUF";
-              quant = "IQ3_XXS";
+              # Best of 6 in our tests: answers 96/100 harmful prompts (stock: 4), and drifts least from Q8_0
+              repo = "AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF";
+              quant = "IQ3_S_RCO";
               displayName = "Muse Glimmer 1.5 30B Abliterated";
               mmproj = glimmerMmproj;
             };
