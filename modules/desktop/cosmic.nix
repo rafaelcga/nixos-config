@@ -69,6 +69,12 @@
           cosmic-store
         ];
 
+        # Close can't be hidden
+        modules.nixos.cosmic.toolkit = {
+          show_minimize = "true";
+          show_maximize = "true";
+        };
+
         # GTK and Qt (qtct) get the fonts and their size below
         modules.nixos.cosmic.theme = lib.mkIf fonts.enable (
           lib.mapAttrs
@@ -81,6 +87,10 @@
 
         home-manager.users.${userName} =
           { config, lib, ... }:
+          let
+            # The daemon can't export it to GTK: its `gsettings` finds no schemas
+            buttonLayout = ":minimize,maximize,close";
+          in
           {
             # The daemon only picks adw-gtk3 from /usr/share/themes; it handles GTK 4 itself (gtk.css)
             gtk = {
@@ -89,7 +99,12 @@
                 name = "adw-gtk3-dark";
                 package = pkgs.adw-gtk3;
               };
+              # For apps without the GSettings schemas
+              gtk3.extraConfig.gtk-decoration-layout = buttonLayout;
+              gtk4.extraConfig.gtk-decoration-layout = buttonLayout;
             };
+
+            dconf.settings."org/gnome/desktop/wm/preferences".button-layout = buttonLayout;
 
             # GTK, Flatpaks and Firefox's UI; COSMIC only syncs these on font change
             dconf.settings."org/gnome/desktop/interface" = lib.mkIf fonts.enable {
