@@ -8,9 +8,7 @@
     boot.configurationLimit = 4; # The ESP (599 MiB) can't hold 5 distinct kernels and initrds
     networking.defaultInterface = "wlan0"; # Wi-Fi; the Ethernet port (enp8s0) is unused
     agent-access.enable = false; # The agents run here
-    fonts.enable = true;
     # Hardware
-    audio.enable = true;
     graphics = {
       enable = true;
       enable32Bit = true;
@@ -27,16 +25,12 @@
     disko.disks = {
       main = {
         device = "/dev/disk/by-id/nvme-KIOXIA-EXCERIA_PLUS_G3_SSD_4EAKF0X9Z0EA";
-        format = "ext4";
         isBootable = true;
       };
     };
     # Desktop
     cosmic.enable = true;
     # plasma.enable = true;
-    # Theming
-    cursor.enable = true;
-    papirus.enable = true;
     # Features
     flatpak = {
       enable = true;

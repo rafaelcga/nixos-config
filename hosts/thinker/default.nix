@@ -3,9 +3,8 @@
   modules.nixos = {
     # System
     networking.defaultInterface = "wlan0"; # Wi-Fi; iwd keeps the kernel's name
-    fonts.enable = true;
     # Hardware
-    audio.enable = true;
+    battery.enable = true;
     graphics = {
       enable = true;
       vendors = [ "amd" ];
@@ -18,16 +17,12 @@
     disko.disks = {
       main = {
         device = "/dev/disk/by-id/nvme-SKHynix_HFS512GDE9X081N_CJ0CN78481110CO6V";
-        format = "ext4";
         isBootable = true;
         windowsSize = "100G"; # The rest, about 375 GiB, is for NixOS
       };
     };
     # Desktop
     cosmic.enable = true;
-    # Theming
-    cursor.enable = true;
-    papirus.enable = true;
     # Features
     flatpak = {
       enable = true;
@@ -42,9 +37,4 @@
     sonora.enable = true;
     uv.enable = true;
   };
-
-  # As Windows does: else each system shifts the other's clock
-  time.hardwareClockInLocalTime = true;
-
-  # Windows needs no boot entry: systemd-boot finds its bootloader in the shared ESP
 }

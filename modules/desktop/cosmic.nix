@@ -44,6 +44,10 @@
           system76-scheduler.enable = lib.mkIf config.modules.nixos.cachyos-settings.enable false;
         };
 
+        # The login screen without waiting for other boot jobs (`idle`: up to 5 s, for the Wi-Fi). Needs the
+        # GPU's driver by then: loaded in the initrd (hardware/graphics.nix)
+        systemd.services.greetd.serviceConfig.Type = lib.mkForce "simple";
+
         environment.cosmic.excludePackages = with pkgs; [
           cosmic-term
           cosmic-player

@@ -33,7 +33,7 @@
                 mountOptions = [ "umask=0077" ];
               };
             };
-            # No `content`: left unformatted for Windows Setup, which puts its bootloader in the ESP
+            # No `content`: left unformatted for Windows Setup, whose bootloader systemd-boot finds in the ESP
             msr = {
               priority = 600;
               type = "0C01"; # Microsoft reserved
@@ -81,6 +81,7 @@
 
           format = lib.mkOption {
             type = lib.types.enum [ "ext4" ];
+            default = "ext4";
             description = "Format of the main partition";
           };
 
@@ -128,6 +129,11 @@
 
       config = {
         disko.devices.disk = lib.mapAttrs mkDisk cfg.disks;
+
+        # As Windows does: else each system shifts the other's clock
+        time.hardwareClockInLocalTime = lib.mkIf (lib.any (disk: disk.windowsSize != null) (
+          lib.attrValues cfg.disks
+        )) (lib.mkDefault true);
       };
     };
 }

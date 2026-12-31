@@ -13,6 +13,13 @@
     {
       # Shared by every desktop
       config = lib.mkIf (cosmic.enable || plasma.enable) {
+        modules.nixos = {
+          audio.enable = lib.mkDefault true;
+          cursor.enable = lib.mkDefault true;
+          fonts.enable = lib.mkDefault true;
+          papirus.enable = lib.mkDefault true;
+        };
+
         programs.partition-manager.enable = true;
 
         # The desktops' terminal (Plasma's kdeglobals names it), installed by Home Manager
