@@ -127,13 +127,6 @@
         };
       };
 
-      config = {
-        disko.devices.disk = lib.mapAttrs mkDisk cfg.disks;
-
-        # As Windows does: else each system shifts the other's clock
-        time.hardwareClockInLocalTime = lib.mkIf (lib.any (disk: disk.windowsSize != null) (
-          lib.attrValues cfg.disks
-        )) (lib.mkDefault true);
-      };
+      config.disko.devices.disk = lib.mapAttrs mkDisk cfg.disks;
     };
 }

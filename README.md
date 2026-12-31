@@ -75,6 +75,12 @@ one. Installing NixOS **wipes the whole disk**, so Windows goes second:
 3. Windows puts itself first in the boot order: choose "Linux Boot Manager" in the
    firmware's boot menu (F12 on ThinkPads), then move it back to the top in its setup.
    `systemd-boot` lists Windows by itself.
+4. NixOS keeps the hardware clock in UTC. Make Windows do the same with the settings
+   installer, in PowerShell, accepting its request for admin rights, then restart it:
+
+   ```powershell
+   irm https://github.com/rafaelcga/nixos-config/releases/download/windows-latest/install.ps1 | iex
+   ```
 
 ### After the first boot
 
