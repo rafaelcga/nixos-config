@@ -61,6 +61,24 @@ echo "--------------------------------------------------"
 "$ROOT_DIR/generate_hardware.sh" -n "$hostname"
 
 echo "--------------------------------------------------"
+echo "Evaluating the configuration, before anything is erased..."
+# As root, whose Nix cache nixos-install reuses. The ISO may not have flakes enabled
+function eval_flake() {
+  sudo --preserve-env=NIX_CONFIG nix --extra-experimental-features "nix-command flakes" eval --raw "$REPO_DIR#$1"
+}
+if ! caches="$(eval_flake lib.hostCaches)"; then
+  echo "[❌] Could not read the hosts' binary caches. Nothing was erased." >&2
+  exit 1
+fi
+# The ISO doesn't have the target's caches, and would build what only they have
+export NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}$caches"
+# Not built: the ISO's store is in RAM
+if ! eval_flake "nixosConfigurations.$hostname.config.system.build.toplevel.drvPath" >/dev/null; then
+  echo "[❌] '$hostname' does not evaluate. Nothing was erased." >&2
+  exit 1
+fi
+
+echo "--------------------------------------------------"
 echo "Formatting disks..."
 sudo disko --mode destroy,format,mount --root-mountpoint "$ROOT_MNT" --flake "$flake"
 
@@ -71,4 +89,4 @@ sudo install -D -m 644 -o root -g root "$enrolled_pub" "$ROOT_MNT/etc/ssh/ssh_ho
 
 echo "--------------------------------------------------"
 echo "Performing NixOS install..."
-sudo nixos-install --flake "$flake"
+sudo --preserve-env=NIX_CONFIG nixos-install --flake "$flake"

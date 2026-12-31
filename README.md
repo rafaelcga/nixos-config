@@ -51,7 +51,8 @@ Then, on the target:
 ./scripts/local_install.sh -n <hostname> -k /path/to/usb/ssh_host_ed25519_key
 ```
 
-This also generates `hardware-configuration.nix` for the machine before installing.
+This also generates `hardware-configuration.nix` for the machine before installing, and
+checks that the configuration evaluates before erasing the disks.
 Delete the key from the USB drive afterwards.
 
 ### Remote (over SSH, with [`nixos-anywhere`](https://github.com/nix-community/nixos-anywhere))
