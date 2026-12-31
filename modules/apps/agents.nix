@@ -38,30 +38,25 @@
         }
         - Run any other missing tool with `nix shell nixpkgs#<pkg> -c <cmd>`; find the
           package with `nix search nixpkgs <term>`. Don't build a derivation just to run
-          something once.
-        ${
-          if osConfig.programs.nix-ld.enable then
-            "- Prebuilt dynamic binaries run through nix-ld, but prefer the nixpkgs package."
-          else
-            "- Prebuilt dynamic binaries don't run (no `/lib64` loader): use the nixpkgs package."
-        }
+          something once.${
+            lib.optionalString (
+              !osConfig.programs.nix-ld.enable
+            ) "\n- Prebuilt dynamic binaries don't run (no `/lib64` loader): use the nixpkgs package."
+          }
         - Never run `sudo`, `nixos-rebuild`, `home-manager switch`, `systemctl start/stop/restart`
           or anything else that changes system or user state: say what to run instead.
         - Never read or print secrets: `sops` files, `/run/secrets`, `~/.ssh`, keyrings,
           tokens. Ask the user to add a secret instead.
         - Run slow commands (big downloads, builds) in the background and say what is
           running. Add a timeout to commands that may never exit.
-        - Put throwaway files in a fresh `mktemp -d` dir, never in the project.
-        ${lib.optionalString osConfig.boot.tmp.useTmpfs "- `/tmp` is RAM-backed: use `mktemp -d -p /var/tmp` for large throwaway files."}
-        - Don't repeat a command or search whose result is already known.
+        - Put throwaway files in a fresh `mktemp -d` dir, never in the project${lib.optionalString osConfig.boot.tmp.useTmpfs "; large ones with `-p /var/tmp`, as `/tmp` is in RAM"}.
+        - Clones of other repos, and anything the user will review or keep, go in `~/Projects`.
 
         ## Nix projects
 
         - Flakes only see tracked files: `git add` new files before building or evaluating.
         - Check a change by building it (`nix build <installable> --no-link`). Run it with
           `--dry-run` first: if a big package would build from source, find a cheaper route.
-        - In builders, outputs go under `$out`; store paths are read-only, so stream them
-          (`sed ... src >$out/file`) rather than edit in place.
         - Format Nix with `nixfmt`.
 
         ## Research
@@ -98,8 +93,11 @@
         ''}
         ## Style
 
-        - Comments say why, not what, in one line where possible.
+        - Comments say why, not what, in one line; more only for workarounds, ordering or
+          security constraints.
         - Replies short; don't summarise what the diff already shows.
+        - After a code change, teach the design choice that matters most in 2-4 sentences: why,
+          the alternative, and the general programming rule. Skip it for trivial changes.
         - Commit only when asked.
       '';
     in
@@ -117,8 +115,6 @@
             [
               ".claude/CLAUDE.md"
               ".gemini/GEMINI.md"
-              ".codex/AGENTS.md"
-              ".config/opencode/AGENTS.md"
               ".config/zed/AGENTS.md"
             ]
             (_: {
