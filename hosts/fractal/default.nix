@@ -51,7 +51,6 @@
     };
     # Apps
     sonora.enable = true;
-    tor-browser.enable = true; # In disposable Whonix VMs
     steam = {
       enable = true;
       protonWayland.enable = true;
