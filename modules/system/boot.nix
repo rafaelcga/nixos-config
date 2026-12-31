@@ -33,7 +33,7 @@
               inherit (cfg) configurationLimit;
 
               # Servers reboot unattended: fall back after 3 failed boots of a new generation
-              bootCounting.enable = lib.mkDefault config.modules.nixos.upgrade.enable;
+              bootCounting.enable = lib.mkDefault config.modules.nixos.upgrade.reboot;
 
               # Highlight the last booted entry (`@saved`, which bypasses boot counting), or the new
               # generation after a rebuild. Store paths only: nh (>= 4.5) gives a minimal PATH

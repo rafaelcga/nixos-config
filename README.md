@@ -87,8 +87,17 @@ Regenerate the hardware configuration on the new system, then commit and push it
 ## Maintenance
 
 Once the system is deployed, use [`nh`](https://github.com/nix-community/nh) to
-rebuild and update it. Hosts with auto-upgrade follow the `deployed` branch, which CI
-moves to each commit on `main` whose builds pass: don't push to it by hand.
+rebuild and update it.
+
+Every host upgrades itself shortly after booting, and at 04:00 if it's on. It downloads the
+system that CI built for it from the last commit on `main` whose builds pass, listed in the
+[`systems`](https://github.com/rafaelcga/nixos-config/releases/tag/systems) release. The
+`deployed` branch points to that commit: don't push to it by hand.
+
+- Desktops get a notification after an upgrade, which tells if it needs a reboot.
+- A new kernel waits for the next reboot. Only hosts with `upgrade.reboot` do it by themselves.
+- After switching or rolling back by hand, a host stays as it is until the next deployment.
+- `sudo systemctl start nixos-upgrade` upgrades now; `journalctl -u nixos-upgrade` tells what it did.
 
 ```sh
 ./scripts/lint.sh  # formatting and lints, as in CI

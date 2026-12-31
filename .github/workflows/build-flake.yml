@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       hosts: ${{ steps.get-hosts.outputs.hosts }}
+      manifest: ${{ steps.get-hosts.outputs.manifest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -56,6 +57,7 @@ jobs:
         id: get-hosts
         run: |
           results=$(mktemp -d)
+          export results
           evaluate() { # <host>
             local out cached=false
             # Plain eval: iets hands `--apply` to Nix, ~4x slower
@@ -69,16 +71,21 @@ jobs:
               '{$host, $out, $cached}' >"$results/$1.json"
           }
 
-          pids=()
-          for dir in hosts/*/; do
-            evaluate "$(basename "$dir")" &
-            pids+=("$!")
-          done
-          for pid in "${pids[@]}"; do wait "$pid"; done
+          export -f evaluate
+          # 4 at a time: each takes 2-6 GB of the runner's 16
+          # shellcheck disable=SC2016 # Expanded by the inner shell
+          printf '%s\n' hosts/*/ | xargs -n 1 basename |
+            xargs -P 4 -I {} bash -euo pipefail -c 'evaluate "$1"' _ {}
 
           # The update PR's diff covers cached hosts too
           hosts=$(jq -sc 'map(select(env.UPDATE_PR == "true" or (.cached | not)))' "$results"/*.json)
           echo "hosts=$hosts" | tee -a "$GITHUB_OUTPUT"
+
+          # What hosts upgrade to (modules/system/upgrade.nix), published by `deploy`
+          caches=$(nix eval --raw .#lib.hostCaches)
+          manifest=$(jq -sc --arg rev "$GITHUB_SHA" --arg nixConfig "$caches" \
+            '{$rev, $nixConfig, systems: (map({(.host): .out}) | add)}' "$results"/*.json)
+          echo "manifest=$manifest" >>"$GITHUB_OUTPUT"
 
       - name: Build derivations shared between hosts
         # The host builds fail on the same derivations, and also report their own
@@ -90,13 +97,13 @@ jobs:
           ((${#hosts[@]} > 1)) || exit 0
 
           # `--dry-run` lists only uncached .drv files; keep those shared by 2+ hosts
-          pids=()
-          for host in "${hosts[@]}"; do
-            nix build --dry-run ".#nixosConfigurations.$host.config.system.build.toplevel" 2>&1 |
-              sed -n 's|^ *\(/nix/store/.*\.drv\)$|\1|p' | sort -u >"$RUNNER_TEMP/$host.drvs" &
-            pids+=("$!")
-          done
-          for pid in "${pids[@]}"; do wait "$pid"; done
+          missing() { # <host>
+            nix build --dry-run ".#nixosConfigurations.$1.config.system.build.toplevel" 2>&1 |
+              sed -n 's|^ *\(/nix/store/.*\.drv\)$|\1|p' | sort -u >"$RUNNER_TEMP/$1.drvs"
+          }
+          export -f missing
+          # shellcheck disable=SC2016 # Expanded by the inner shell
+          printf '%s\n' "${hosts[@]}" | xargs -P 4 -I {} bash -euo pipefail -c 'missing "$1"' _ {}
           sort "$RUNNER_TEMP"/*.drvs | uniq -d >"$RUNNER_TEMP/shared"
 
           if [[ ! -s "$RUNNER_TEMP/shared" ]]; then
@@ -136,8 +143,11 @@ jobs:
         env:
           BASE: github:${{ github.repository }}/${{ github.event.pull_request.base.sha }}
           NEW_OUT: ${{ matrix.out }}
+          HOSTS: ${{ strategy.job-total }}
         run: |
           md="$RUNNER_TEMP/$HOST.md"
+          # Comments are capped at 65536 chars, shared by all hosts
+          limit=$((60000 / HOSTS))
 
           # From its derivation: a bare output path can only be substituted, which fails for
           # revisions CI never built
@@ -158,10 +168,10 @@ jobs:
             1)
               {
                 printf '\n<details><summary><b>%s</b></summary>\n\n```\n' "$HOST"
-                # Comments are capped at 65536 chars; `sed '$a\'` ends with one newline
+                # `sed '$a\'` ends with one newline
                 # shellcheck disable=SC1003
-                head -c 15000 "$RUNNER_TEMP/diff" | sed '$a\'
-                if (($(wc -c <"$RUNNER_TEMP/diff") > 15000)); then echo '… (truncated)'; fi
+                head -c "$limit" "$RUNNER_TEMP/diff" | sed '$a\'
+                if (($(wc -c <"$RUNNER_TEMP/diff") > limit)); then echo '… (truncated)'; fi
                 printf '```\n\n</details>\n'
               } >"$md"
               ;;
@@ -210,11 +220,11 @@ jobs:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
-  # The branch hosts auto-upgrade from (modules/system/upgrade.nix): only commits that built
+  # What hosts auto-upgrade to (modules/system/upgrade.nix): only commits that built
   deploy:
-    name: Move the deployed branch
+    name: Deploy to the hosts
     runs-on: ubuntu-latest
-    needs: check-builds
+    needs: [prepare, check-builds]
     # Not the default success(): it's false when any earlier job was skipped
     if: ${{ !cancelled() && needs.check-builds.result == 'success' && github.ref == 'refs/heads/main' }}
     permissions:
@@ -222,7 +232,10 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           REFS: repos/${{ github.repository }}/git/refs
+          MANIFEST: ${{ needs.prepare.outputs.manifest }}
+          TAG: systems
         run: |
           if gh api "$REFS/heads/deployed" --silent 2>/dev/null; then
             # Without `force`, only fast-forwards
@@ -232,38 +245,10 @@ jobs:
           fi
           echo "::notice title=Deployed branch::Now at $GITHUB_SHA"
 
-  # Merged update PRs already built, so don't wait for the jobs above. Anything unproven is left
-  # to `deploy`: admins can merge past the required check
-  deploy-update:
-    name: Deploy a merged update PR
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    permissions:
-      checks: read
-      contents: write
-      pull-requests: read
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: repos/${{ github.repository }}
-        run: |
-          head=$(gh api "$REPO/commits/$GITHUB_SHA/pulls" --jq \
-            '.[] | select(.head.ref == "nix-flake-update" and .merge_commit_sha == env.GITHUB_SHA) | .head.sha')
-          if [[ -z "$head" ]]; then
-            echo "Not a merged update PR"
-            exit 0
+          # Dated now, not when it was evaluated: hosts compare it with their last switch
+          jq -e '.published = (now | floor)' <<<"$MANIFEST" >systems.json
+          if ! gh release view "$TAG" &>/dev/null; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "Deployed systems" \
+              --notes "The system CI built for each host, which they upgrade to by themselves."
           fi
-
-          # Same tree = the merge added nothing the PR's build didn't have
-          tree() { gh api "$REPO/commits/$1" --jq .commit.tree.sha; }
-          merged_tree=$(tree "$GITHUB_SHA")
-          built_tree=$(tree "$head")
-          built=$(gh api --method GET "$REPO/commits/$head/check-runs" -f check_name="Check builds" \
-            --jq '.check_runs | length > 0 and all(.conclusion == "success")')
-          if [[ "$merged_tree" != "$built_tree" || "$built" != true ]]; then
-            echo "::notice title=Deployed branch::Merge differs from what the PR built; waiting for this build"
-            exit 0
-          fi
-
-          gh api --method PATCH "$REPO/git/refs/heads/deployed" -f sha="$GITHUB_SHA" --silent
-          echo "::notice title=Deployed branch::Now at $GITHUB_SHA, built in its PR"
+          gh release upload "$TAG" --clobber systems.json

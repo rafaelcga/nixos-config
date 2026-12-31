@@ -6,7 +6,7 @@
       staticIp = "192.168.1.2";
       defaultInterface = "enp1s0";
     };
-    upgrade.enable = true;
+    upgrade.reboot = true;
     # Hardware
     graphics = {
       enable = true;
