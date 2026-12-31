@@ -64,6 +64,18 @@ Delete the key from the USB drive afterwards.
 
 Commit and push the enrollment afterwards.
 
+### Alongside Windows
+
+A disk with `windowsSize` in `disko.disks` gets a partition for Windows next to the NixOS
+one. Installing NixOS **wipes the whole disk**, so Windows goes second:
+
+1. Turn off Secure Boot, as `systemd-boot` isn't signed for it, and install NixOS as above.
+2. Boot the Windows installer and choose the partition of that size (100 GB on `thinker`).
+   Don't delete or format any other: the 1 GB system partition is shared with NixOS.
+3. Windows puts itself first in the boot order: choose "Linux Boot Manager" in the
+   firmware's boot menu (F12 on ThinkPads), then move it back to the top in its setup.
+   `systemd-boot` lists Windows by itself.
+
 ### After the first boot
 
 Regenerate the hardware configuration on the new system, then commit and push it:

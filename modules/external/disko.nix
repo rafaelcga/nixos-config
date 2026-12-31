@@ -18,10 +18,12 @@
             mountpoint
             isBootable
             destroy
+            windowsSize
             ;
           partitionName = if mountpoint == "/" then "root" else name;
           partitionTemplates = {
             efi = {
+              priority = 500; # First on the disk, before the Windows partitions
               type = "EF00";
               size = "1G";
               content = {
@@ -30,6 +32,17 @@
                 mountpoint = "/boot";
                 mountOptions = [ "umask=0077" ];
               };
+            };
+            # No `content`: left unformatted for Windows Setup, which puts its bootloader in the ESP
+            msr = {
+              priority = 600;
+              type = "0C01"; # Microsoft reserved
+              size = "16M";
+            };
+            windows = {
+              priority = 700;
+              type = "0700"; # Microsoft basic data
+              size = windowsSize;
             };
             ext4 = {
               size = "100%";
@@ -52,6 +65,8 @@
             type = "gpt";
             partitions = {
               ESP = lib.mkIf isBootable partitionTemplates.efi;
+              MSR = lib.mkIf (windowsSize != null) partitionTemplates.msr;
+              windows = lib.mkIf (windowsSize != null) partitionTemplates.windows;
               "${partitionName}" = partitionTemplates.${format};
             };
           };
@@ -79,6 +94,13 @@
             type = lib.types.bool;
             default = false;
             description = "Whether the disk has the /boot partition";
+          };
+
+          windowsSize = lib.mkOption {
+            type = lib.types.nullOr (lib.types.strMatching "[0-9]+[MGT]");
+            default = null;
+            example = "100G";
+            description = "Size of a partition left for Windows, installed after NixOS (null for none)";
           };
 
           destroy = lib.mkOption {

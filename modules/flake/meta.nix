@@ -51,6 +51,7 @@ in
     hosts = {
       fractal.user = "rafael";
       beelink.user = "rafael";
+      thinker.user = "rafael";
     };
 
     linuxVersion = "7.3";
