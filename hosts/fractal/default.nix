@@ -7,6 +7,7 @@
     scheduler.mode = "Gaming";
     boot.configurationLimit = 4; # The ESP (599 MiB) can't hold 5 distinct kernels and initrds
     networking.defaultInterface = "wlan0"; # Wi-Fi; the Ethernet port (enp8s0) is unused
+    agent-access.enable = false; # The agents run here
     fonts.enable = true;
     # Hardware
     audio.enable = true;

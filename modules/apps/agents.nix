@@ -17,12 +17,6 @@
       remoteHosts = lib.filterAttrs (
         name: host: name != hostName && host.config.modules.nixos.agent-access.enable
       ) inputs.self.nixosConfigurations;
-      hostAddress =
-        host:
-        let
-          inherit (host.config.modules.nixos.networking) staticIp;
-        in
-        if staticIp != null then staticIp else host.config.networking.hostName;
 
       instructions = ''
         # Host: ${hostName} (NixOS ${release})
@@ -91,7 +85,9 @@
             key; never read or print it yourself.
           - Hosts: ${
             lib.concatStringsSep ", " (
-              lib.mapAttrsToList (name: host: "${name} (`${hostAddress host}`)") remoteHosts
+              lib.mapAttrsToList (
+                name: host: "${name} (`${host.config.modules.nixos.agent-access.address}`)"
+              ) remoteHosts
             )
           }.
           - The same rules apply there: inspect, never change state. No sudo.
