@@ -30,6 +30,8 @@
 
         services.xserver.xkb.layout = cfg.layout;
         console.keyMap = cfg.layout;
+        # COSMIC's login screen has no layout of its own: libxkbcommon then falls back to this
+        environment.sessionVariables.XKB_DEFAULT_LAYOUT = cfg.layout;
 
         time.timeZone = cfg.timeZone;
       };
