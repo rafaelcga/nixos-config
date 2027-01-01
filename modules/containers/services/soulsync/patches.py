@@ -268,6 +268,15 @@ def shrink_discover_refill():
     WatchlistScanner.populate_discovery_pool = populate_discovery_pool
 
 
+def apply(patch, applied, failed):
+    """Run a patch: the image follows `latest`, whose changes must not keep SoulSync from starting."""
+    try:
+        patch()
+        logger.info(applied)
+    except Exception:
+        logger.exception(failed)
+
+
 def install():
     from core.startup_application import StartupApplication  # ty: ignore[import-not-found]
 
@@ -278,30 +287,26 @@ def install():
             # Migrates the data folder, which must precede the settings these patches import
             import web_server  # noqa: F401  # ty: ignore[import-not-found]
 
-            try:
-                trust_tidal()
-                logger.info("Tidal downloads pass AcoustID verification")
-            except Exception:
-                logger.exception(
-                    "Tidal downloads are not trusted: SoulSync's verifier changed"
-                )
-            try:
-                drop_repeated_tracks()
-                logger.info("Deezer's repeated tracks are dropped")
-            except Exception:
-                logger.exception("Deezer's repeated tracks stay: SoulSync changed")
-            try:
-                list_albums_without_login()
-                logger.info("Spotify's artist pages outlast its quota")
-            except Exception:
-                logger.exception(
-                    "Spotify's artist pages fail without quota: SoulSync changed"
-                )
-            try:
-                shrink_discover_refill()
-                logger.info("Discover is refilled from fewer artists")
-            except Exception:
-                logger.exception("Discover uses up Spotify's quota: SoulSync changed")
+            apply(
+                trust_tidal,
+                "Tidal downloads pass AcoustID verification",
+                "Tidal downloads are not trusted: SoulSync's verifier changed",
+            )
+            apply(
+                drop_repeated_tracks,
+                "Deezer's repeated tracks are dropped",
+                "Deezer's repeated tracks stay: SoulSync changed",
+            )
+            apply(
+                list_albums_without_login,
+                "Spotify's artist pages outlast its quota",
+                "Spotify's artist pages fail without quota: SoulSync changed",
+            )
+            apply(
+                shrink_discover_refill,
+                "Discover is refilled from fewer artists",
+                "Discover uses up Spotify's quota: SoulSync changed",
+            )
             return loader()
 
         load(self, load_app)
@@ -309,23 +314,21 @@ def install():
     StartupApplication._load = load_patched
 
 
-# The image follows `latest`: an upstream change must not keep SoulSync from starting
 # Before the bans' patch, which would store a used-up quota as a ban on every call
-try:
-    spare_spotify_quota()
-    logger.info("Spotify's artist album lists are rationed")
-except Exception:
-    logger.exception("Spotify's artist album lists may run out: a library changed")
-
-try:
-    respect_spotify_bans()
-    logger.info("Spotify's bans are waited out in full")
-except Exception:
-    logger.exception("Spotify's bans are guessed: spotipy changed")
-
-try:
-    install()
-except Exception:
-    logger.exception("SoulSync's startup changed: only Spotify's bans are patched")
+apply(
+    spare_spotify_quota,
+    "Spotify's artist album lists are rationed",
+    "Spotify's artist album lists may run out: a library changed",
+)
+apply(
+    respect_spotify_bans,
+    "Spotify's bans are waited out in full",
+    "Spotify's bans are guessed: spotipy changed",
+)
+apply(
+    install,
+    "SoulSync's startup is patched",
+    "SoulSync's startup changed: only Spotify's bans are patched",
+)
 
 from wsgi import application  # noqa: F401  # ty: ignore[import-not-found]
