@@ -6,8 +6,7 @@
     boot.configurationLimit = 5; # Both GPUs' firmware in each initrd: 10 could fill the ESP (1 GiB)
     networking.defaultInterface = "wlan0"; # Wi-Fi; iwd keeps the kernel's name
     # Hardware
-    asus.enable = true; # Keyboard lights and fans
-    battery.enable = true;
+    asus.enable = true; # Lights, fans, power profiles and charge limit
     graphics = {
       enable = true;
       enable32Bit = true;
