@@ -119,7 +119,7 @@
                       rm -rf "${localFontDir}"
                       mkdir -p "${localFontDir}"
                       cp -rL "$src/." "${localFontDir}"
-                      chmod -R 755 "${localFontDir}"
+                      chmod -R u=rwX,go=rX "${localFontDir}"
                       echo "$current" >"$stamp"
                     fi
 
