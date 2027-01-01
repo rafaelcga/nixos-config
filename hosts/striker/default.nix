@@ -4,6 +4,8 @@
   modules.nixos = {
     # System
     boot.configurationLimit = 5; # Both GPUs' firmware in each initrd: 10 could fill the ESP (1 GiB)
+    # Uses every core: `Auto` packs light work on a few so the rest sleep, which `max_cstate` below prevents
+    scheduler.mode = "Gaming";
     networking.defaultInterface = "wlan0"; # Wi-Fi; iwd keeps the kernel's name
     # Hardware
     asus.enable = true; # Lights, fans, power profiles and charge limit
