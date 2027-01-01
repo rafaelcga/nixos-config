@@ -45,19 +45,7 @@
           }
         ];
 
-        programs.rog-control-center.enable = true; # With `asusd`
-
-        # Its `autoStart` opens the window
-        environment.systemPackages = [
-          (pkgs.makeAutostartItem {
-            name = "org.opengamingcollective.rog-control-center";
-            package = pkgs.asusctl;
-            appendExtraArgs = [
-              "--autostart"
-              "--background"
-            ];
-          })
-        ];
+        programs.rog-control-center.enable = true; # With `asusd`, which applies the settings without the app
 
         systemd = {
           tmpfiles.settings.asus = {
