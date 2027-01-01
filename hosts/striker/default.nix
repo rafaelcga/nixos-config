@@ -4,7 +4,7 @@
   modules.nixos = {
     # System
     boot.configurationLimit = 5; # Both GPUs' firmware in each initrd: 10 could fill the ESP (1 GiB)
-    networking.defaultInterface = "enp2s0"; # Ethernet: the Wi-Fi card is disabled below
+    networking.defaultInterface = "wlan0"; # Wi-Fi; iwd keeps the kernel's name
     # Hardware
     battery.enable = true;
     graphics = {
@@ -48,8 +48,8 @@
     uv.enable = true;
   };
 
-  # The Wi-Fi card (Intel AX200) freezes the laptop. Bluetooth is on the same card
-  boot.kernelParams = [ "module_blacklist=iwlwifi,btusb" ];
+  # Deeper CPU sleep states freeze the laptop
+  boot.kernelParams = [ "processor.max_cstate=1" ];
 
   # The NVIDIA GPU sleeps until an app asks for it: Steam, or `nvidia-offload <app>`
   hardware.nvidia = {
