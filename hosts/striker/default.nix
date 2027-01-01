@@ -4,7 +4,7 @@
   modules.nixos = {
     # System
     boot.configurationLimit = 5; # Both GPUs' firmware in each initrd: 10 could fill the ESP (1 GiB)
-    # Uses every core: `Auto` packs light work on a few so the rest sleep, which `max_cstate` below prevents
+    # Uses every core: `Auto` packs light work on a few so the rest sleep deeply, which is off here (see below)
     scheduler.mode = "Gaming";
     networking.defaultInterface = "wlan0"; # Wi-Fi; iwd keeps the kernel's name
     # Hardware
@@ -50,7 +50,8 @@
     uv.enable = true;
   };
 
-  # Deeper CPU sleep states freeze the laptop
+  # Deeper CPU sleep states freeze the laptop. Also off in the firmware (hidden `Global C-state Control`), but
+  # a BIOS update or reset can turn them back on, so keep this
   boot.kernelParams = [ "processor.max_cstate=1" ];
 
   # The NVIDIA GPU sleeps until an app asks for it: Steam, or `nvidia-offload <app>`
