@@ -43,43 +43,32 @@ get() {
   ' "$1"
 }
 
-provision() {
-  local name="$1" config="$2" secrets_file="$3"
-  [[ $name =~ ^[a-z0-9_-]+$ ]] || fail "Invalid VPN name: $name"
-  [[ -f $config ]] || fail "$config not found"
+(($# == 2 || $# == 3)) || usage
+name="$1"
+[[ $name =~ ^[a-z0-9_-]+$ ]] || fail "Invalid VPN name: $name"
+[[ -f $2 ]] || fail "$2 not found"
+config="$(realpath "$2")" # Relative to where it was called from
+cd "$REPO_DIR"
+secrets_file="${3:-secrets/beelink.yaml}"
+[[ -f $secrets_file ]] || fail "$secrets_file not found"
 
-  local private_key public_key endpoint host port
-  private_key="$(get "$config" Interface PrivateKey)"
-  public_key="$(get "$config" Peer PublicKey)"
-  endpoint="$(get "$config" Peer Endpoint)"
-  host="${endpoint%:*}"
-  port="${endpoint##*:}"
+private_key="$(get "$config" Interface PrivateKey)"
+public_key="$(get "$config" Peer PublicKey)"
+endpoint="$(get "$config" Peer Endpoint)"
+host="${endpoint%:*}"
+port="${endpoint##*:}"
 
-  local base64_key='^[A-Za-z0-9+/]{43}=$'
-  [[ $private_key =~ $base64_key ]] || fail "No valid [Interface] PrivateKey in $config"
-  [[ $public_key =~ $base64_key ]] || fail "No valid [Peer] PublicKey in $config"
-  [[ $host =~ ^[A-Za-z0-9.:-]+$ ]] || fail "No valid [Peer] Endpoint in $config"
-  [[ $port == "$ENDPOINT_PORT" ]] || fail "Endpoint port $port, but the module uses $ENDPOINT_PORT"
+base64_key='^[A-Za-z0-9+/]{43}=$'
+[[ $private_key =~ $base64_key ]] || fail "No valid [Interface] PrivateKey in $config"
+[[ $public_key =~ $base64_key ]] || fail "No valid [Peer] PublicKey in $config"
+[[ $host =~ ^[A-Za-z0-9.:-]+$ ]] || fail "No valid [Peer] Endpoint in $config"
+[[ $port == "$ENDPOINT_PORT" ]] || fail "Endpoint port $port, but the module uses $ENDPOINT_PORT"
 
-  # Proton notes its options as comments, e.g. "# NAT-PMP (Port Forwarding) = on"
-  if ! grep -qiE '^#[[:space:]]*NAT-PMP.*=[[:space:]]*on' "$config"; then
-    echo "[⚠️] NAT-PMP doesn't look enabled in $config: fine only for masking VPNs" >&2
-  fi
+# Proton notes its options as comments, e.g. "# NAT-PMP (Port Forwarding) = on"
+if ! grep -qiE '^#[[:space:]]*NAT-PMP.*=[[:space:]]*on' "$config"; then
+  echo "[⚠️] NAT-PMP doesn't look enabled in $config: fine only for masking VPNs" >&2
+fi
 
-  store "$secrets_file" "$(index "$name" private_key)" "$private_key"
-  store "$secrets_file" "$(index "$name" public_key)" "$public_key"
-  store "$secrets_file" "$(index "$name" endpoint)" "$host"
-}
-
-case "${1:-}" in
-  "" | -h | --help) usage ;;
-  *)
-    (($# == 2 || $# == 3)) || usage
-    [[ -f $2 ]] || fail "$2 not found"
-    config="$(realpath "$2")" # Relative to where it was called from
-    cd "$REPO_DIR"
-    secrets_file="${3:-secrets/beelink.yaml}"
-    [[ -f $secrets_file ]] || fail "$secrets_file not found"
-    provision "$1" "$config" "$secrets_file"
-    ;;
-esac
+store "$secrets_file" "$(index "$name" private_key)" "$private_key"
+store "$secrets_file" "$(index "$name" public_key)" "$public_key"
+store "$secrets_file" "$(index "$name" endpoint)" "$host"

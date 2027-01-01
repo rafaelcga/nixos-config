@@ -9,7 +9,7 @@ FLAKE="$REPO_DIR/modules/flake/meta.nix"
 UPDATE_COOLDOWN=14
 
 echo "Fetching latest Linux kernel releases from endoflife.date..."
-releases="$(curl -sSf https://endoflife.date/api/v1/products/linux/)"
+releases="$(curl -sSf --retry 3 --max-time 30 https://endoflife.date/api/v1/products/linux/)"
 
 IFS=$'\t' read -r latest latest_date previous previous_eol < <(
   jq -r '.result.releases | [.[0].name, .[0].releaseDate, .[1].name, .[1].isEol] | @tsv' <<<"$releases"
