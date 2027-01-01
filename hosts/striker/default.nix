@@ -6,6 +6,7 @@
     boot.configurationLimit = 5; # Both GPUs' firmware in each initrd: 10 could fill the ESP (1 GiB)
     networking.defaultInterface = "wlan0"; # Wi-Fi; iwd keeps the kernel's name
     # Hardware
+    asus.enable = true; # Keyboard lights and fans
     battery.enable = true;
     graphics = {
       enable = true;
@@ -53,6 +54,7 @@
 
   # The NVIDIA GPU sleeps until an app asks for it: Steam, or `nvidia-offload <app>`
   hardware.nvidia = {
+    dynamicBoost.enable = true; # Up to 130 W when the CPU has power to spare, not 115
     powerManagement = {
       enable = true; # Keeps its memory through suspend
       finegrained = true;
@@ -67,4 +69,10 @@
       nvidiaBusId = "PCI:1:0:0";
     };
   };
+
+  # Else COSMIC's power daemon (system76-power) takes the GPU for the only one, and keeps it awake
+  environment.etc."prime-discrete".text = "on-demand\n";
+
+  # Over the 50M of `cachyos-settings`, which holds few boots: too little to trace the freezes
+  services.journald.settings.Journal.SystemMaxUse = "500M";
 }
