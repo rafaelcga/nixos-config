@@ -70,8 +70,13 @@
           ];
 
           users.users.${cfg.user} = {
-            isNormalUser = true;
+            # Else, being first by name, it takes UID 1000 on a new host: the login screen's default
+            isSystemUser = true;
+            group = cfg.user;
             description = "Coding agents (read-only)";
+            home = "/home/${cfg.user}";
+            createHome = true;
+            useDefaultShell = true; # ssh runs its commands through it
             # Locked: the key is the only way in, and there's nothing to authenticate with
             hashedPassword = "!";
             # The whole journal, including the containers'
@@ -81,6 +86,7 @@
               key: ''from="${lib.concatStringsSep "," sourceSubnets}",restrict ${key}''
             ) cfg.authorizedKeys;
           };
+          users.groups.${cfg.user} = { };
         })
       ];
     };
