@@ -104,7 +104,7 @@ in
                 {
                   assertion = cfg.serverHostName != null && lib.elem cfg.serverHostName (lib.attrNames hosts);
                   message = ''
-                    The specified `serverHostName` (${cfg.serverHostName}) is not
+                    The specified `serverHostName` (${toString cfg.serverHostName}) is not
                     a valid host.
                   '';
                 }
