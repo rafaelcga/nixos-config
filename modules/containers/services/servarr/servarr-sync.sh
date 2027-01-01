@@ -94,13 +94,13 @@ sync_root_folders() {
   done < <(jq -r --arg a "$app" '.[$a].rootFolders // [] | .[]' <<<"$state")
 }
 
-# Sets tag_ids to { label: id }, after creating the missing tags
+# Sets tag_ids to { label: id }, after creating the missing tags. Fails if they can't be read
 sync_tags() {
   local app=$1 tags label
   tag_ids='{}'
   tags=$(call "$app" GET tag) || {
     fail "$app: could not read tags"
-    return
+    return 1
   }
   while IFS= read -r label; do
     [[ -z $label ]] && continue
@@ -111,7 +111,10 @@ sync_tags() {
       fail "$app: could not add tag $label"
     fi
   done < <(jq -r --arg a "$app" '.[$a].tags // [] | .[]' <<<"$state")
-  tag_ids=$(call "$app" GET tag | jq -c 'map({(.label): .id}) | add // {}') || fail "$app: could not read tags"
+  tag_ids=$(call "$app" GET tag | jq -c 'map({(.label): .id}) | add // {}') || {
+    fail "$app: could not read tags"
+    return 1
+  }
 }
 
 sync_resources() {
@@ -187,7 +190,8 @@ for app in $(jq -r 'keys[]' <<<"$state"); do
   fi
   sync_config "$app"
   sync_root_folders "$app"
-  sync_tags "$app"
+  # Without the tags' IDs, resources would lose theirs
+  sync_tags "$app" || continue
   sync_resources "$app" "$tag_ids"
 done
 
