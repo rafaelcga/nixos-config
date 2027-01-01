@@ -44,6 +44,14 @@
           description = "Address agents reach this host at";
         };
 
+        remoteAddresses = lib.mkOption {
+          type = lib.types.attrsOf lib.types.str;
+          default = lib.mapAttrs (_: host: host.config.modules.nixos.agent-access.address) remoteHosts;
+          readOnly = true;
+          internal = true;
+          description = "`address` of each other host letting agents in";
+        };
+
         authorizedKeys = lib.mkOption {
           type = lib.types.listOf lib.types.str;
           default = [
@@ -56,10 +64,10 @@
       config = lib.mkMerge [
         {
           # Agents can't answer ssh's prompt to trust a new host
-          programs.ssh.knownHosts = lib.mapAttrs (name: host: {
-            hostNames = [ host.config.modules.nixos.agent-access.address ];
+          programs.ssh.knownHosts = lib.mapAttrs (name: address: {
+            hostNames = [ address ];
             publicKeyFile = ../../hosts + "/${name}/ssh_host_ed25519_key.pub";
-          }) remoteHosts;
+          }) cfg.remoteAddresses;
         }
         (lib.mkIf cfg.enable {
           assertions = [

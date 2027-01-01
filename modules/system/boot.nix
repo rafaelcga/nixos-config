@@ -62,10 +62,7 @@
             };
           };
 
-          tmp = {
-            useTmpfs = true;
-            cleanOnBoot = true;
-          };
+          tmp.useTmpfs = true;
         };
 
         # Builds go to $TMPDIR: large ones could fill the RAM-backed /tmp

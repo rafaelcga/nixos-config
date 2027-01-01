@@ -20,7 +20,7 @@
         {
           # Only the selected theme, with the Nix logo on the splash screen
           nixpkgs.overlays = [
-            (final: prev: {
+            (_: prev: {
               catppuccin-kde =
                 (prev.catppuccin-kde.override {
                   flavour = [ flavor ];

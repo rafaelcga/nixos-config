@@ -1,4 +1,3 @@
-{ inputs, ... }:
 {
   flake.modules.homeManager.agents =
     {
@@ -11,12 +10,7 @@
       cfg = config.modules.home-manager.agents;
       inherit (osConfig.networking) hostName;
       inherit (osConfig.system.nixos) release;
-      inherit (osConfig.modules.nixos.agent-access) user keyFile;
-
-      # Other hosts letting agents in; `name` first, so this host's config isn't forced
-      remoteHosts = lib.filterAttrs (
-        name: host: name != hostName && host.config.modules.nixos.agent-access.enable
-      ) inputs.self.nixosConfigurations;
+      inherit (osConfig.modules.nixos.agent-access) user keyFile remoteAddresses;
 
       instructions = ''
         # Host: ${hostName} (NixOS ${release})
@@ -73,16 +67,14 @@
           accepted fixes.
         - When a choice rests on upstream code, name the file and rev in the reply.
 
-        ${lib.optionalString (remoteHosts != { }) ''
+        ${lib.optionalString (remoteAddresses != { }) ''
           ## Other hosts
 
           - Read-only SSH as `${user}`: `ssh -i ${keyFile} ${user}@<host> <cmd>`. ssh reads the
             key; never read or print it yourself.
           - Hosts: ${
             lib.concatStringsSep ", " (
-              lib.mapAttrsToList (
-                name: host: "${name} (`${host.config.modules.nixos.agent-access.address}`)"
-              ) remoteHosts
+              lib.mapAttrsToList (name: address: "${name} (`${address}`)") remoteAddresses
             )
           }.
           - The same rules apply there: inspect, never change state. No sudo.

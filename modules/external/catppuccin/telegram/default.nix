@@ -17,22 +17,7 @@
       color = import ../_color.nix lib;
       inherit (color) towards tint;
       c = lib.mapAttrs (_: color: color.rgb) palette.colors;
-      named = lib.attrNames (
-        lib.removeAttrs c [
-          "text"
-          "subtext1"
-          "subtext0"
-          "overlay2"
-          "overlay1"
-          "overlay0"
-          "surface2"
-          "surface1"
-          "surface0"
-          "base"
-          "mantle"
-          "crust"
-        ]
-      );
+      named = lib.attrNames (lib.filterAttrs (_: color: color.accent) palette.colors);
 
       # Each tint stops where `text` drops below 6:1 (4.5:1 on selections). Latte's outgoing bubble
       # is tinted less, to stay lighter than the chat background

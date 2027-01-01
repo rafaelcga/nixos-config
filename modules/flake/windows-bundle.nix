@@ -59,8 +59,8 @@
       };
 
       # Catppuccin's flavor and accent, as on NixOS
-      inherit (host.catppuccin) flavor accent sources;
-      flavorData = (lib.importJSON "${sources.palette}/palette.json").${flavor};
+      inherit (host.catppuccin) accent;
+      flavorData = host.modules.nixos.catppuccin.palette;
       palette = lib.mapAttrs (_: color: color.hex) flavorData.colors;
 
       # Windows Terminal fragment; a `colorScheme` in settings.json still wins
@@ -111,36 +111,24 @@
       windowsColors =
         let
           accentHex = palette.${accent};
-          channel = hex: i: lib.fromHexString (builtins.substring (1 + 2 * i) 2 hex);
+          color = import ../external/catppuccin/_color.nix lib;
+          # The accent at `percent`, over a grey of this level (0-255)
           mix =
-            other: percent:
-            "#"
-            +
-              lib.concatMapStrings
-                (
-                  i:
-                  lib.fixedWidthString 2 "0" (
-                    lib.toLower (
-                      lib.toHexString ((channel accentHex i * percent + channel other i * (100 - percent)) / 100)
-                    )
-                  )
-                )
-                [
-                  0
-                  1
-                  2
-                ];
+            level: percent:
+            color.toHex (
+              lib.mapAttrs (_: c: (c * percent + level * (100 - percent)) / 100) flavorData.colors.${accent}.rgb
+            );
         in
         {
           inherit (flavorData) dark;
           accentPalette = [
-            (mix "#ffffff" 50)
+            (mix 255 50)
             accentHex
             accentHex
             accentHex
             accentHex
-            (mix "#000000" 60)
-            (mix "#000000" 35)
+            (mix 0 60)
+            (mix 0 35)
             palette.overlay0
           ];
         };

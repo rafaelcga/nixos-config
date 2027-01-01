@@ -13,22 +13,15 @@
       inherit (osConfig.catppuccin) flavor accent;
       inherit (osConfig.modules.nixos.catppuccin) palette;
 
-      hex = palette.colors.${accent}.hex;
-      byte = n: lib.toLower (lib.fixedWidthString 2 "0" (lib.toHexString n));
+      inherit (palette.colors.${accent}) hex rgb;
+      color = import ../../external/catppuccin/_color.nix lib;
 
       # Sonora's own hover: 25% towards white at b3 on dark flavors, 15% darker at d5 on Latte
       hover =
         let
           shift = c: if palette.dark then (3 * c + 257) / 4 else (85 * c + 50) / 100;
-          inherit (palette.colors.${accent}) rgb;
         in
-        "#${
-          lib.concatMapStrings (c: byte (shift c)) [
-            rgb.r
-            rgb.g
-            rgb.b
-          ]
-        }${if palette.dark then "b3" else "d5"}";
+        color.toHex (lib.mapAttrs (_: shift) rgb) + (if palette.dark then "b3" else "d5");
 
       # The bundled flavor with its mauve accent replaced; same id, so it takes its place
       bundled = lib.importJSON "${inputs.sonora}/assets/themes/catppuccin/${flavor}.json";

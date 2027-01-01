@@ -10,7 +10,7 @@
     let
       cfg_containers = config.modules.nixos.containers.services;
       cfg = cfg_containers.vert;
-      vertd = cfg_containers.vertd;
+      inherit (cfg_containers) vertd;
       localLib = config.lib.local;
       inherit (config.modules.nixos.containers) user;
 

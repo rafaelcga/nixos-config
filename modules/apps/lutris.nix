@@ -13,7 +13,7 @@
     in
     {
       options.modules.home-manager.lutris = {
-        enable = lib.mkEnableOption "Toggle module";
+        enable = lib.mkEnableOption "Enable Lutris";
       };
 
       config = lib.mkIf cfg.enable {

@@ -1,10 +1,10 @@
-{ lib, localLib }:
+lib:
 let
   mkServiceData =
     name: data:
     let
       defaultData = {
-        displayName = localLib.capitalizeFirst name;
+        displayName = lib.toSentenceCase name;
         icon = name;
         description = "";
         type = name;

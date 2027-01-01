@@ -1,6 +1,6 @@
 # Edifier MR4 speakers (Monitor mode, trimmers at 0) and an Audio-Technica AT2040 (Scarlett 2i2, input 1).
 # Modes and types are always set: EasyEffects keeps the previous preset's for any left out.
-{ lib, ... }:
+{ config, lib, ... }:
 let
   mkEqualizer =
     inputGain: filters:
@@ -30,14 +30,8 @@ let
       right = bands;
     };
 
-  limiter = {
-    mode = "Herm Thin";
-    oversampling = "None";
-    dithering = "None";
-    sidechain-type = "Internal";
-    threshold = -1;
-    gain-boost = false;
-  };
+  # The default preset's (modules/services/easyeffects.nix)
+  limiter = config.services.easyeffects.extraPresets.default.output."limiter#0";
 
   mkSpeakers =
     { inputGain, bassGain }:

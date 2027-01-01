@@ -76,5 +76,5 @@ if ! $do_test; then
   echo "--------------------------------------------------"
   echo "[⚠️] Commit and push the enrollment now: the installed system (and its"
   echo "     auto-upgrade) can only decrypt secrets from a revision that has it."
-  echo "    git commit -m \"(sops) enroll $hostname\" && git push"
+  echo "    git commit -m \"(sops) Enroll $hostname\" && git push"
 fi

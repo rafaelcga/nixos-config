@@ -1,11 +1,5 @@
 { lib, ... }:
-let
-  upperFirst = str: lib.toUpper (lib.substring 0 1 str);
-  lowerOther = str: lib.toLower (lib.substring 1 (lib.stringLength str - 1) str);
-in
 rec {
-  capitalizeFirst = str: if str == "" then "" else upperFirst str + lowerOther str;
-
   addToLastOctet =
     address: num:
     let

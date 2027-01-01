@@ -7,7 +7,6 @@
       ...
     }:
     let
-      localLib = config.lib.local;
       inherit (config.catppuccin) flavor accent;
       cfg = config.modules.nixos.catppuccin;
     in
@@ -16,16 +15,11 @@
       imports = [ inputs.catppuccin.nixosModules.catppuccin ];
 
       options.modules.nixos.catppuccin = {
-        themeName =
-          let
-            upperFlavor = localLib.capitalizeFirst flavor;
-            upperAccent = localLib.capitalizeFirst accent;
-          in
-          lib.mkOption {
-            type = lib.types.str;
-            default = "Catppuccin-${upperFlavor}-${upperAccent}";
-            readOnly = true;
-          };
+        themeName = lib.mkOption {
+          type = lib.types.str;
+          default = "Catppuccin-${lib.toSentenceCase flavor}-${lib.toSentenceCase accent}";
+          readOnly = true;
+        };
 
         colorScheme = lib.mkOption {
           type = lib.types.str;

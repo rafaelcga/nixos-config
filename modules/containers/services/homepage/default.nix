@@ -15,7 +15,7 @@
 
       hostLocalIp = config.modules.nixos.networking.staticIp;
       caddyAdminUrl = "http://${bridge.ipv4.host}:${toString caddy.adminProxyPort}";
-      serviceData = import ./_service-data.nix { inherit lib localLib; };
+      serviceData = import ./_service-data.nix lib;
 
       needsSecret =
         data:
@@ -157,7 +157,7 @@
                 (service: {
                   type = service;
                   service_group = "Library";
-                  service_name = localLib.capitalizeFirst service;
+                  service_name = lib.toSentenceCase service;
                   params.unmonitored = false;
                 })
                 [
@@ -402,7 +402,7 @@
                 {
                   resources = {
                     label = "Storage";
-                    disk = [ "/" ] ++ lib.unique (lib.attrNames cfg.userMounts);
+                    disk = [ "/" ] ++ lib.attrNames cfg.userMounts;
                   };
                 }
               ];
