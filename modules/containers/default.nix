@@ -323,15 +323,6 @@ in
                   };
                 };
               })
-              # Joined at start: re-create on network changes
-              (lib.mapAttrs' (
-                _: containerConfig:
-                lib.nameValuePair containerConfig.serviceName {
-                  restartTriggers = [
-                    config.environment.etc."containers/networks/${containerConfig.ociNetwork}.json".source
-                  ];
-                }
-              ) ociContainers)
               (lib.mkIf (withUserMounts != { }) {
                 "setfacl-user-mounts" = rec {
                   description = "Set the current and default ACL to rwX for user mounts";
@@ -357,32 +348,32 @@ in
                 };
               })
 
-              # Time to shut down cleanly (databases), whatever the host's default; NixOS gives OCI ones 120 s
-              (lib.mapAttrs' (
-                _: containerConfig:
-                lib.nameValuePair containerConfig.serviceName {
-                  serviceConfig.TimeoutStopSec = "90s";
-                }
-              ) nspawnContainers)
-
-              # nspawn only: OCI containers run in a scope of their own (see `--memory`)
               (lib.mapAttrs' (
                 _: containerConfig:
                 lib.nameValuePair containerConfig.serviceName {
                   serviceConfig = {
+                    # Time to shut down cleanly (databases), whatever the host's default; NixOS gives OCI ones 120 s
+                    TimeoutStopSec = "90s";
+                  }
+                  # nspawn only: OCI containers run in a scope of their own (see `--memory`)
+                  // lib.optionalAttrs (containerConfig.memoryLimit != null) {
                     # Slows it down and reclaims before the OOM killer steps in
                     MemoryHigh = "${toString (containerConfig.memoryLimit * 1024 * 9 / 10)}M";
                     MemoryMax = "${toString containerConfig.memoryLimit}G";
                     MemorySwapMax = "${toString containerConfig.memoryLimit}G";
                   };
                 }
-              ) (lib.filterAttrs (_: containerConfig: containerConfig.memoryLimit != null) nspawnContainers))
+              ) nspawnContainers)
 
-              # `podman run --rm` can remove the container before upstream's preStop runs, whose
-              # `podman stop` then exits 125 and fails (and alerts) every stop
               (lib.mapAttrs' (
                 name: containerConfig:
                 lib.nameValuePair containerConfig.serviceName {
+                  # Joined at start: re-create on network changes
+                  restartTriggers = [
+                    config.environment.etc."containers/networks/${containerConfig.ociNetwork}.json".source
+                  ];
+                  # `podman run --rm` can remove the container before upstream's preStop runs, whose
+                  # `podman stop` then exits 125 and fails (and alerts) every stop
                   preStop = lib.mkForce "podman stop --ignore --cidfile=/run/${name}/ctr-id || true";
                   # Images without a SIGTERM handler exit 128 + 15
                   serviceConfig.SuccessExitStatus = [ 143 ];
@@ -473,6 +464,9 @@ in
 
               config = lib.mkMerge [
                 {
+                  # Reused, not instantiated again for each container
+                  nixpkgs = { inherit pkgs; };
+
                   services.journald.settings.Journal.SystemMaxUse = "200M";
 
                   # Built and updated by the host
