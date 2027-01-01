@@ -86,13 +86,13 @@ class Settings(dict[str, Any]):
             (key, Settings(value) if isinstance(value, dict) else value)
             for key, value in data.items()
         )
-        self.read: set[str] = set()
+        self.read: set[object] = set()
 
     def __getitem__(self, key: str) -> Any:
         self.read.add(key)
         return super().__getitem__(key)
 
-    def get(self, key: str, default: Any = None) -> Any:
+    def get(self, key: object, default: Any = None, /) -> Any:
         self.read.add(key)
         return super().get(key, default)
 
