@@ -51,13 +51,14 @@
             echo "Already notified about $1 recently, muted"
             exit 0
           fi
-          touch "$stamp"
 
           {
             journalctl --unit "$1" --lines 15 --no-pager --output cat
             echo
             echo "Further failures of $1 are muted for ${toString (cfg.muteFor / 60)} min."
           } | ntfy-publish -t "${config.networking.hostName}: $1 failed" -p high -g warning
+          # Last: a failure that couldn't be published isn't muted
+          touch "$stamp"
         '';
       };
     in
