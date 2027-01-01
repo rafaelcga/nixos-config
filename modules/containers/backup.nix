@@ -125,6 +125,8 @@
                     echo "Initializing the restic repository at $RESTIC_REPOSITORY..."
                     restic init
                   }
+                  # Left by an interrupted run: `forget` would fail on it every night. Only removes stale ones
+                  restic unlock
 
                   # Stop running containers for a consistent copy; restart them even if it fails
                   stopped=()
