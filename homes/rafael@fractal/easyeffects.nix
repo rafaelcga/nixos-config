@@ -1,6 +1,6 @@
 # Edifier MR4 speakers (Monitor mode, trimmers at 0) and an Audio-Technica AT2040 (Scarlett 2i2, input 1).
 # Modes and types are always set: EasyEffects keeps the previous preset's for any left out.
-{ lib, pkgs, ... }:
+{ lib, ... }:
 let
   mkEqualizer =
     inputGain: filters:
@@ -78,9 +78,6 @@ let
 in
 {
   services.easyeffects = {
-    # DPDFNet's plugin instead of DeepFilterNet's, for the Deep Noise Remover
-    package = pkgs.easyeffects.override { deepfilternet = pkgs.local.dpdfnet-ladspa; };
-
     preset = {
       output = "mr4";
       input = "at2040";
