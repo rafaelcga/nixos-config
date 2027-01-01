@@ -268,8 +268,8 @@
                 isReadOnly = false;
               };
             }
-            (lib.mkIf cfg_containers.qbittorrent.enable {
-              "${cfg_containers.qbittorrent.dataDir}/downloads" = {
+            (lib.mkIf qbittorrent.enable {
+              "${qbittorrent.dataDir}/downloads" = {
                 hostPath = "${dataDir}/qbittorrent/downloads";
                 isReadOnly = false;
               };

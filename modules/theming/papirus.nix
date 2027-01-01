@@ -12,7 +12,7 @@
     in
     {
       options.modules.nixos.papirus = {
-        enable = lib.mkEnableOption "Enable Papirus Icon Theme";
+        enable = lib.mkEnableOption "Papirus Icon Theme";
 
         package = lib.mkOption {
           type = lib.types.package;

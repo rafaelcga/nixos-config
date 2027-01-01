@@ -95,7 +95,7 @@
     in
     {
       options.modules.home-manager.agents = {
-        enable = lib.mkEnableOption "Host-level instructions for coding agents" // {
+        enable = lib.mkEnableOption "host-level instructions for coding agents" // {
           default = true;
         };
       };

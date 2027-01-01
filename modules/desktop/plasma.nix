@@ -14,7 +14,7 @@
     in
     {
       options.modules.nixos.plasma = {
-        enable = lib.mkEnableOption "Enable KDE Plasma desktop";
+        enable = lib.mkEnableOption "KDE Plasma desktop";
 
         x11AppsScaleThemselves = lib.mkOption {
           type = lib.types.bool;

@@ -21,7 +21,7 @@
     in
     {
       options.modules.home-manager.easyeffects = {
-        enable = lib.mkEnableOption "Enable EasyEffects";
+        enable = lib.mkEnableOption "EasyEffects";
       };
 
       config = lib.mkIf cfg.enable {

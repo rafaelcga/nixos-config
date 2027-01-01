@@ -31,7 +31,7 @@ Template (`<group>/<name>.nix`):
       imports = [ inputs.some-flake.nixosModules.default ]; # If needed
 
       options.modules.nixos.name = {
-        enable = lib.mkEnableOption "Toggle module";
+        enable = lib.mkEnableOption "the feature";
 
         optionName = lib.mkOption {
           type = lib.types.bool;

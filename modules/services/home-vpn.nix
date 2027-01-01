@@ -61,7 +61,7 @@ in
       in
       {
         options.modules.nixos.home-vpn = {
-          enable = lib.mkEnableOption "Enable remote access home VPN";
+          enable = lib.mkEnableOption "remote access home VPN";
 
           interfaceName = lib.mkOption {
             type = lib.types.str;

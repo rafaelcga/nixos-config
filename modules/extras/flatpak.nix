@@ -15,7 +15,7 @@
       imports = [ inputs.nix-flatpak.nixosModules.nix-flatpak ];
 
       options.modules.nixos.flatpak = {
-        enable = lib.mkEnableOption "Enable Flatpak support using nix-flatpak";
+        enable = lib.mkEnableOption "Flatpak support using nix-flatpak";
 
         packages = lib.mkOption {
           type = with lib.types; listOf (either str (attrsOf str));

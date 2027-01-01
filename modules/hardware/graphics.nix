@@ -26,7 +26,7 @@
     in
     {
       options.modules.nixos.graphics = {
-        enable = lib.mkEnableOption "Enable graphics";
+        enable = lib.mkEnableOption "graphics";
 
         enable32Bit = lib.mkOption {
           default = false;

@@ -13,7 +13,7 @@
     in
     {
       options.modules.home-manager.lutris = {
-        enable = lib.mkEnableOption "Enable Lutris";
+        enable = lib.mkEnableOption "Lutris";
       };
 
       config = lib.mkIf cfg.enable {

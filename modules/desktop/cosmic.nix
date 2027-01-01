@@ -29,7 +29,7 @@
     in
     {
       options.modules.nixos.cosmic = {
-        enable = lib.mkEnableOption "Enable COSMIC Desktop Environment";
+        enable = lib.mkEnableOption "COSMIC Desktop Environment";
 
         toolkit = lib.mkOption {
           type = lib.types.attrsOf lib.types.str;

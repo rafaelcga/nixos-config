@@ -269,7 +269,7 @@
     in
     {
       options.modules.home-manager.zed-editor = {
-        enable = lib.mkEnableOption "Enable Zed Editor";
+        enable = lib.mkEnableOption "Zed Editor";
       };
 
       config = lib.mkIf cfg.enable {

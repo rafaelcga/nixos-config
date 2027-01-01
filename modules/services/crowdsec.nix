@@ -109,7 +109,7 @@
     in
     {
       options.modules.nixos.crowdsec = {
-        enable = lib.mkEnableOption "Enable CrowdSec";
+        enable = lib.mkEnableOption "CrowdSec";
 
         lapiPort = lib.mkOption {
           default = 8080;
@@ -132,7 +132,7 @@
               { name, config, ... }:
               {
                 options = {
-                  enable = lib.mkEnableOption "Enable bouncer";
+                  enable = lib.mkEnableOption "the bouncer";
 
                   bouncerName = lib.mkOption {
                     type = lib.types.nonEmptyStr;

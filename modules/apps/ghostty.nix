@@ -12,7 +12,7 @@
     in
     {
       options.modules.home-manager.ghostty = {
-        enable = lib.mkEnableOption "Enable Ghostty terminal";
+        enable = lib.mkEnableOption "Ghostty terminal";
       };
 
       config = lib.mkIf cfg.enable {

@@ -11,7 +11,7 @@
     in
     {
       options.modules.nixos.virt-manager = {
-        enable = lib.mkEnableOption "Enable virt-manager";
+        enable = lib.mkEnableOption "virt-manager";
       };
 
       config = lib.mkIf cfg.enable {

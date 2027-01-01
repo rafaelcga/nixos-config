@@ -11,7 +11,7 @@
     in
     {
       options.modules.home-manager.firefox = {
-        enable = lib.mkEnableOption "Enable Firefox with debloating and hardening policies";
+        enable = lib.mkEnableOption "Firefox with debloating and hardening policies";
       };
 
       config = lib.mkIf cfg.enable {

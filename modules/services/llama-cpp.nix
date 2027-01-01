@@ -33,7 +33,7 @@
     in
     {
       options.modules.nixos.llama-cpp = {
-        enable = lib.mkEnableOption "Enable a local llama.cpp server (CUDA)";
+        enable = lib.mkEnableOption "a local llama.cpp server (CUDA)";
 
         port = mkOption {
           type = types.port;

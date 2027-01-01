@@ -12,7 +12,7 @@
     in
     {
       options.modules.nixos.audio = {
-        enable = lib.mkEnableOption "Enable audio through PipeWire";
+        enable = lib.mkEnableOption "audio through PipeWire";
 
         sampleRate = lib.mkOption {
           type = lib.types.int;

@@ -12,7 +12,7 @@
     in
     {
       options.modules.nixos.steam = {
-        enable = lib.mkEnableOption "Enable Steam";
+        enable = lib.mkEnableOption "Steam";
 
         protonWayland.enable = lib.mkOption {
           type = lib.types.bool;

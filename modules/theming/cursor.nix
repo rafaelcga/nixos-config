@@ -11,7 +11,7 @@
     in
     {
       options.modules.nixos.cursor = {
-        enable = lib.mkEnableOption "Enable cursor theming";
+        enable = lib.mkEnableOption "cursor theming";
 
         name = lib.mkOption {
           type = lib.types.str;

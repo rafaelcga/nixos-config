@@ -12,7 +12,7 @@
     in
     {
       options.modules.nixos.winboat = {
-        enable = lib.mkEnableOption "Enable the WinBoat app";
+        enable = lib.mkEnableOption "the WinBoat app";
       };
 
       config = lib.mkIf cfg.enable {

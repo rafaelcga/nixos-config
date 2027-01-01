@@ -281,7 +281,7 @@
     in
     {
       options.modules.nixos.caddy = {
-        enable = lib.mkEnableOption "Enable Caddy web server";
+        enable = lib.mkEnableOption "Caddy web server";
 
         adminPort = lib.mkOption {
           type = lib.types.port;
@@ -336,18 +336,20 @@
             };
 
             sops = {
-              # Rerun on secret rotation (rewrites the env file, reloads Caddy if needed)
-              templates."caddy-env".restartUnits = [ "${envServiceName}.service" ];
               secrets = {
                 "porkbun/api_key" = { };
                 "porkbun/api_secret_key" = { };
               };
 
-              templates."caddy-env".content = ''
-                DOMAIN=${config.sops.placeholder."web_domain"}
-                PORKBUN_API_KEY=${config.sops.placeholder."porkbun/api_key"}
-                PORKBUN_API_SECRET_KEY=${config.sops.placeholder."porkbun/api_secret_key"}
-              '';
+              templates."caddy-env" = {
+                # Rerun on secret rotation (rewrites the env file, reloads Caddy if needed)
+                restartUnits = [ "${envServiceName}.service" ];
+                content = ''
+                  DOMAIN=${config.sops.placeholder."web_domain"}
+                  PORKBUN_API_KEY=${config.sops.placeholder."porkbun/api_key"}
+                  PORKBUN_API_SECRET_KEY=${config.sops.placeholder."porkbun/api_secret_key"}
+                '';
+              };
             };
 
             systemd = {

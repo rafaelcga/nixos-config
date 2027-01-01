@@ -81,7 +81,7 @@
                 inherit protocol;
               };
             in
-            lib.map mkDnsPort [
+            map mkDnsPort [
               "tcp"
               "udp"
             ];

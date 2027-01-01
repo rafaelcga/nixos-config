@@ -214,7 +214,7 @@
         { config, name, ... }:
         {
           options = {
-            enable = lib.mkEnableOption "Enable container@${name}";
+            enable = lib.mkEnableOption "container@${name}";
 
             name = lib.mkOption {
               type = lib.types.str;

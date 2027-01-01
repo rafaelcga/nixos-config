@@ -11,7 +11,7 @@
     in
     {
       options.modules.nixos.uv = {
-        enable = lib.mkEnableOption "Enable the uv Python package manager";
+        enable = lib.mkEnableOption "the uv Python package manager";
       };
 
       config = lib.mkIf cfg.enable {

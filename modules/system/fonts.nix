@@ -13,7 +13,7 @@
     in
     {
       options.modules.nixos.fonts = {
-        enable = lib.mkEnableOption "Install a default set of fonts";
+        enable = lib.mkEnableOption "installing a default set of fonts";
 
         sansSerif = {
           family = lib.mkOption {

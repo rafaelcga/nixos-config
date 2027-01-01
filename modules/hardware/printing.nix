@@ -26,7 +26,7 @@
     in
     {
       options.modules.nixos.printing = {
-        enable = lib.mkEnableOption "Enable printing and scanning support";
+        enable = lib.mkEnableOption "printing and scanning support";
 
         vendors = lib.mkOption {
           default = [ ];

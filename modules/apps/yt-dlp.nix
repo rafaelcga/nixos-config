@@ -35,7 +35,7 @@
     in
     {
       options.modules.home-manager.yt-dlp = {
-        enable = lib.mkEnableOption "Enable yt-dlp";
+        enable = lib.mkEnableOption "yt-dlp";
       };
 
       config = lib.mkIf cfg.enable {

@@ -7,7 +7,7 @@
     in
     {
       options.modules.nixos.sonora = {
-        enable = lib.mkEnableOption "Enable the Sonora music streaming client";
+        enable = lib.mkEnableOption "the Sonora music streaming client";
       };
 
       config = lib.mkIf cfg.enable {
