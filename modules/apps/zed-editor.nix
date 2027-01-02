@@ -34,6 +34,23 @@
         };
         agent = {
           dock = "right";
+          # For local models on web pages, which can carry injections: no terminal, no code in the page.
+          # The `browser` server (Playwright MCP) is set per project
+          profiles.browse = {
+            name = "Browse";
+            tools = lib.genAttrs [ "read_file" "edit_file" ] (_: true);
+            enable_all_context_servers = false;
+            context_servers.browser.tools = lib.genAttrs [
+              "browser_snapshot"
+              "browser_click"
+              "browser_type"
+              "browser_select_option"
+              "browser_press_key"
+              "browser_take_screenshot"
+              "browser_wait_for"
+              "browser_tabs"
+            ] (_: true);
+          };
           # Unsandboxed: bwrap blocks nix's daemon socket. tool_permissions is the only guard: it
           # catches mistakes and naive injections, not a model set on bypassing it (`uv run python
           # -c`), and read_file/grep aren't gated at all
