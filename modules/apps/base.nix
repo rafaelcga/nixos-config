@@ -8,6 +8,7 @@
     }:
     let
       usesNvidia = lib.elem "nvidia" osConfig.modules.nixos.graphics.vendors;
+      hasDesktop = osConfig.services.graphical-desktop.enable;
     in
     {
       programs = {
@@ -42,6 +43,16 @@
         fzf = {
           enable = true;
           enableFishIntegration = false;
+        };
+
+        # Loads a project's dev shell on `cd`; only the desktops are developed on
+        direnv = lib.mkIf hasDesktop {
+          enable = true;
+          enableGitIntegration = true;
+          config.global = {
+            hide_env_diff = true; # A dev shell exports dozens of variables
+            warn_timeout = "1m"; # Over the default 5s, which a first `use flake` easily exceeds
+          };
         };
 
         gh.enable = true;
